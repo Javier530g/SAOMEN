@@ -591,3 +591,82 @@ textarea.celda-input { resize: none; overflow: hidden; }
   color: var(--texto-2);
 }
 .selector-que button.activo { border-color: var(--marca); background: var(--marca-suave); color: var(--marca); }
+
+/* ---------- Ficha de pieza ---------- */
+
+.ficha { display: flex; flex-direction: column; gap: 14px; }
+.ficha-titulo { display: inline-flex; align-items: center; gap: 8px; }
+.ficha .formulario { grid-template-columns: 1fr 1fr; }
+.ficha .formulario .campo-completo { grid-column: 1 / -1; }
+.ficha-input-titulo {
+  font-size: 1.3rem !important;
+  font-weight: 700;
+  border-color: transparent !important;
+  padding-left: 4px !important;
+  background: transparent !important;
+}
+.ficha-input-titulo:focus { border-color: var(--marca) !important; background: var(--superficie) !important; }
+.selector-tipo-ficha { display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; }
+.selector-tipo-ficha button {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  min-height: 52px;
+  border: 1.5px solid var(--borde);
+  border-radius: var(--radio-s);
+  background: var(--superficie);
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: var(--texto-2);
+  cursor: pointer;
+}
+.selector-tipo-ficha button.activo { border-color: var(--color-cliente, var(--marca)); color: var(--texto); background: var(--superficie-2); }
+
+.botones-rapidos { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.boton-rapido {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 52px;
+  border: 1.5px solid var(--borde-fuerte);
+  border-radius: var(--radio);
+  background: var(--superficie);
+  font-size: 1rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+.boton-rapido.hecho.estado-grabado { background: var(--e-grabado); border-color: var(--e-grabado); color: #3d2e00; }
+.boton-rapido.hecho.estado-subido { background: var(--e-subido); border-color: var(--e-subido); color: #fff; }
+
+.pasos-estado { display: grid; grid-template-columns: repeat(4, 1fr); gap: 3px; }
+.paso {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  padding: 6px 2px;
+  border: none;
+  border-bottom: 4px solid var(--borde);
+  background: none;
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: var(--texto-3);
+  cursor: pointer;
+}
+.paso.paso-hecho { color: var(--texto); background: none !important; }
+.paso.paso-hecho.estado-pendiente { border-bottom-color: var(--e-pendiente); }
+.paso.paso-hecho.estado-grabado { border-bottom-color: var(--e-grabado); }
+.paso.paso-hecho.estado-editado { border-bottom-color: var(--e-editado); }
+.paso.paso-hecho.estado-subido { border-bottom-color: var(--e-subido); }
+.paso.paso-actual { font-weight: 800; }
+
+.avisos-ficha { display: flex; gap: 8px; flex-wrap: wrap; }
+.avisos-ficha .toggle-aviso { min-height: 38px; font-size: 0.85rem; padding: 0 12px; }
+.campo-cabecera { display: flex; align-items: center; gap: 8px; min-height: 32px; }
+.campo-cabecera .campo-etiqueta { margin-right: auto; }
+.contador { font-size: 0.78rem; color: var(--texto-3); }
+.ficha-guion { min-height: 140px !important; font-size: 1.02rem; line-height: 1.55; }
+.input-con-boton { display: flex; gap: 6px; }
+.ficha-pie { text-align: center; }

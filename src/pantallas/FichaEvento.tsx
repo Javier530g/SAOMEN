@@ -1,3 +1,119 @@
+import { useState } from 'react';
+import type { Evento } from '../modelo/tipos';
+import { TIPOS_EVENTO } from '../modelo/tipos';
+import { ETIQUETA_TIPO_EVENTO } from '../modelo/catalogo';
+import { useDatos } from '../estado/DatosProvider';
+import { useTrabajo } from '../estado/Trabajo';
+import { Modal } from '../componentes/Modal';
+import { Campo, TextoAuto } from '../componentes/comunes';
+import { Icono } from '../componentes/Icono';
+import { useAviso } from '../componentes/Avisos';
+import { nuevoId } from '../logica/util';
+
+/** Ficha de una tarea de producción (grabación, reunión, entrega…). */
 export function FichaEvento() {
-  return null;
+  const { datos, acciones } = useDatos();
+  const { eventoAbierto, abrirEvento } = useTrabajo();
+  const aviso = useAviso();
+  const [borrador, setBorrador] = useState<Evento | null>(null);
+  const [previo, setPrevio] = useState(eventoAbierto);
+
+  if (eventoAbierto !== previo) {
+    setPrevio(eventoAbierto);
+    if (eventoAbierto && 'nuevo' in eventoAbierto) {
+      setBorrador({
+        id: nuevoId(),
+        clienteId: eventoAbierto.nuevo.clienteId,
+        tipo: 'grabacion',
+        titulo: '',
+        fecha: eventoAbierto.nuevo.fecha,
+        hora: null,
+        hecho: false,
+        notas: '',
+      });
+    } else setBorrador(null);
+  }
+
+  const existente = eventoAbierto && 'id' in eventoAbierto ? datos.eventos.find((e) => e.id === eventoAbierto.id) : undefined;
+  const e = existente ?? borrador;
+  if (!eventoAbierto || !e) return null;
+  const esNuevo = !existente;
+  const cerrar = () => abrirEvento(null);
+  // Los existentes se guardan al momento; los nuevos al pulsar "Crear".
+  const set = (c: Partial<Evento>) => (esNuevo ? setBorrador({ ...e, ...c }) : acciones.guardarEvento({ ...e, ...c }));
+
+  return (
+    <Modal
+      abierto
+      titulo={esNuevo ? 'Nueva tarea' : ETIQUETA_TIPO_EVENTO[e.tipo]}
+      onCerrar={cerrar}
+      ancho={520}
+      pie={
+        esNuevo ? (
+          <button
+            className="boton boton-primario"
+            disabled={!e.titulo.trim()}
+            onClick={() => {
+              acciones.guardarEvento(e);
+              cerrar();
+            }}
+          >
+            Crear
+          </button>
+        ) : (
+          <>
+            <button
+              className="boton"
+              onClick={() => {
+                acciones.eliminarEvento(e.id);
+                cerrar();
+                aviso('Tarea eliminada', 'ok', () => acciones.guardarEvento(e));
+              }}
+            >
+              <Icono nombre="papelera" tam={18} /> Eliminar
+            </button>
+            <button className={`boton ${e.hecho ? '' : 'boton-primario'}`} onClick={() => set({ hecho: !e.hecho })}>
+              <Icono nombre="check" tam={18} /> {e.hecho ? 'Marcar pendiente' : 'Marcar hecha'}
+            </button>
+          </>
+        )
+      }
+    >
+      <div className="formulario">
+        <Campo etiqueta="Qué hay que hacer" ancho="completo">
+          <input autoFocus={esNuevo} value={e.titulo} onChange={(x) => set({ titulo: x.target.value })} placeholder="Grabar montaje de Navidad" />
+        </Campo>
+        <Campo etiqueta="Tipo">
+          <select value={e.tipo} onChange={(x) => set({ tipo: x.target.value as Evento['tipo'] })}>
+            {TIPOS_EVENTO.map((t) => (
+              <option key={t} value={t}>
+                {ETIQUETA_TIPO_EVENTO[t]}
+              </option>
+            ))}
+          </select>
+        </Campo>
+        <Campo etiqueta="Cliente">
+          <select value={e.clienteId ?? ''} onChange={(x) => set({ clienteId: x.target.value || null })}>
+            <option value="">Sin cliente</option>
+            {datos.clientes
+              .filter((c) => c.activo || c.id === e.clienteId)
+              .map((c) => (
+                <option key={c.id} value={c.id}>
+                  {c.nombreComercial}
+                </option>
+              ))}
+          </select>
+        </Campo>
+        <Campo etiqueta="Fecha">
+          <input type="date" value={e.fecha} onChange={(x) => x.target.value && set({ fecha: x.target.value })} />
+        </Campo>
+        <Campo etiqueta="Hora">
+          <input type="time" value={e.hora ?? ''} onChange={(x) => set({ hora: x.target.value || null })} />
+        </Campo>
+        <Campo etiqueta="Notas" ancho="completo">
+          <TextoAuto value={e.notas} onChange={(x) => set({ notas: x.target.value })} placeholder="Qué llevar, planos, material…" />
+        </Campo>
+      </div>
+    </Modal>
+  );
 }
