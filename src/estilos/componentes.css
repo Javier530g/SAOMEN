@@ -59,9 +59,10 @@ body.sin-scroll { overflow: hidden; }
 
 /* ---------- Formularios ---------- */
 
-input:not([type='checkbox']):not([type='radio']):not([type='color']),
-select,
-textarea {
+/* :where() deja la especificidad en 0 para que cualquier clase pueda ajustar el ancho */
+:where(input:not([type='checkbox']):not([type='radio']):not([type='color'])),
+:where(select),
+:where(textarea) {
   width: 100%;
   min-height: var(--toque);
   padding: 9px 12px;

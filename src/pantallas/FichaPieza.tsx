@@ -107,10 +107,11 @@ export function FichaPieza() {
           ))}
         </div>
 
-        <input
+        <TextoAuto
           className="ficha-input-titulo"
           value={p.titulo}
-          onChange={(e) => set({ titulo: e.target.value })}
+          onChange={(e) => set({ titulo: e.target.value.replace(/\n/g, ' ') })}
+          onKeyDown={(e) => e.key === 'Enter' && e.preventDefault()}
           placeholder={`Título del ${ETIQUETA_TIPO[p.tipo].toLowerCase()}`}
           aria-label="Título"
         />

@@ -100,9 +100,9 @@ function CalendarioGrande(p: Props & { porDia: Map<FechaISO, ItemDia[]> }) {
             ))}
             {items.map((it) =>
               it.clase === 'pieza' ? (
-                <ChipPieza key={it.pieza.id} pieza={it.pieza} {...p} arrastrable />
+                <ChipPieza key={it.pieza.id} pieza={it.pieza} {...p} mostrarCliente={false} arrastrable />
               ) : (
-                <ChipEvento key={it.evento.id} evento={it.evento} {...p} arrastrable />
+                <ChipEvento key={it.evento.id} evento={it.evento} {...p} mostrarCliente={false} arrastrable />
               ),
             )}
           </div>
@@ -123,7 +123,8 @@ export function ChipPieza({
   const color = c?.color ?? '#888';
   const retrasada = estaRetrasada(pieza);
   const estilo = { '--color-cliente': color, '--texto-chip': colorTextoSobre(color) } as CSSProperties;
-  const titulo = `${ETIQUETA_TIPO[pieza.tipo]} · ${tituloVisible(pieza)}${c && mostrarCliente ? ` · ${c.nombreComercial}` : ''} · ${etiquetaEstado(pieza.estado, pieza.tipo)}`;
+  // El tooltip siempre incluye el cliente, aunque la etiqueta solo muestre el color.
+  const titulo = `${c ? `${c.nombreComercial} · ` : ''}${ETIQUETA_TIPO[pieza.tipo]} · ${tituloVisible(pieza)} · ${etiquetaEstado(pieza.estado, pieza.tipo)}`;
   return (
     <button
       className={`chip chip-${pieza.estado} ${retrasada ? 'chip-retrasada' : ''}`}

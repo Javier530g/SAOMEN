@@ -89,11 +89,12 @@ function FilaEditable({ pieza: p, ajustes }: { pieza: Pieza; ajustes: Ajustes })
       </div>
 
       <div className="celda celda-contenido">
-        <input
+        <TextoAuto
           className="celda-input celda-titulo"
           value={p.titulo}
           placeholder={`Título del ${ETIQUETA_TIPO[p.tipo].toLowerCase()}`}
-          onChange={(e) => set({ titulo: e.target.value })}
+          onChange={(e) => set({ titulo: e.target.value.replace(/\n/g, ' ') })}
+          onKeyDown={(e) => e.key === 'Enter' && e.preventDefault()}
           aria-label="Título"
         />
         {ve('contenido') && (
