@@ -670,3 +670,33 @@ textarea.celda-input { resize: none; overflow: hidden; }
 .ficha-guion { min-height: 140px !important; font-size: 1.02rem; line-height: 1.55; }
 .input-con-boton { display: flex; gap: 6px; }
 .ficha-pie { text-align: center; }
+
+/* ---------- Ajustes ---------- */
+
+.ajustes { max-width: 900px; }
+.seccion { display: flex; flex-direction: column; gap: 12px; }
+.seccion h3 { margin-top: 6px; font-size: 0.95rem; }
+.seccion-cabecera { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
+.matriz-campos { display: flex; flex-direction: column; }
+.matriz-fila {
+  display: grid;
+  grid-template-columns: 1fr repeat(4, 52px);
+  align-items: center;
+  min-height: var(--toque);
+  border-top: 1px solid var(--borde);
+}
+@media (min-width: 720px) { .matriz-fila { grid-template-columns: 1fr repeat(4, 110px); } }
+.matriz-cabecera { border-top: none; font-size: 0.8rem; font-weight: 700; color: var(--texto-2); }
+.matriz-cabecera span { display: inline-flex; align-items: center; justify-content: center; gap: 6px; }
+.matriz-cabecera span:first-child { justify-content: flex-start; }
+.matriz-celda { display: grid; place-items: center; min-height: var(--toque); cursor: pointer; }
+.chip-borrable { padding-right: 4px; }
+.chip-borrable button { display: grid; place-items: center; width: 28px; height: 28px; border: none; border-radius: 50%; background: none; cursor: pointer; color: var(--texto-2); }
+.chip-borrable button:hover { background: var(--superficie-2); }
+.lista-simple { list-style: none; margin: 0; padding: 0; }
+.lista-simple li { display: flex; align-items: center; justify-content: space-between; gap: 8px; border-top: 1px solid var(--borde); min-height: var(--toque); }
+.fila-fecha-propia { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.fila-fecha-propia input:not([type='checkbox']) { flex: 1 1 180px; width: auto; }
+.fila-botones-izq { display: flex; flex-wrap: wrap; gap: 8px; }
+.texto-peligro { color: var(--peligro); }
+.boton-peligro-suave { color: var(--peligro); border-color: color-mix(in srgb, var(--peligro) 40%, transparent); }

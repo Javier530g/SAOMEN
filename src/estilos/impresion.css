@@ -1,0 +1,31 @@
+/* ==========================================================
+   Impresión: solo se imprime el doc del mes (formato del doc mensual).
+   ========================================================== */
+
+.doc-imprimible { display: none; }
+
+@media print {
+  @page { size: A4; margin: 14mm; }
+  body { background: #fff; color: #000; }
+  .app > *:not(.contenido),
+  .contenido > .pantalla > *:not(.doc-imprimible),
+  .avisos,
+  .modal-fondo { display: none !important; }
+  .app { display: block; }
+  .contenido { padding: 0; }
+  .doc-imprimible { display: block; font-size: 10.5pt; }
+  .doc-cabecera .marca { font-size: 30pt; color: #6e1414; }
+  .doc-titulo {
+    margin: 10mm 0 8mm;
+    text-align: center;
+    font-size: 20pt;
+    font-style: italic;
+    color: #6e1414;
+  }
+  .doc-tabla { width: 100%; border-collapse: collapse; }
+  .doc-tabla th,
+  .doc-tabla td { border: 1px solid #000; padding: 6px 7px; vertical-align: top; text-align: left; }
+  .doc-tabla th { text-align: center; font-weight: 500; }
+  .doc-tabla tr { break-inside: avoid; }
+  .doc-copy { white-space: pre-wrap; }
+}

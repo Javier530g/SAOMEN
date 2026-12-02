@@ -10,13 +10,14 @@ import { AltaRapida } from '../componentes/AltaRapida';
 import { MenuExportar } from '../componentes/MenuExportar';
 import { filtrarPiezas, FILTROS_VACIOS, hayFiltros, type Filtros } from '../logica/piezas';
 import { hoyISO, mesDeFecha, nombreMes } from '../logica/fechas';
+import { datosDemo } from '../datos/demo';
 
 /**
  * Calendario general: todos los clientes en un solo sitio (lo que antes
  * estaba en Google Calendar), con filtros y vista de lista.
  */
 export function PantallaCalendario() {
-  const { datos } = useDatos();
+  const { datos, acciones } = useDatos();
   const { mes, setMes } = useTrabajo();
   const clientes = useClientesPorId();
   const [filtros, setFiltros] = useState<Filtros>(FILTROS_VACIOS);
@@ -58,9 +59,15 @@ export function PantallaCalendario() {
         </header>
         <Vacio titulo="Empieza creando tus clientes">
           <p>Cada cliente tiene su color y su plan. Después genera su mes y aparecerá aquí.</p>
-          <Link to="/clientes" className="boton boton-primario">
-            <Icono nombre="clientes" /> Ir a clientes
-          </Link>
+          <div className="fila-botones">
+            <Link to="/clientes" className="boton boton-primario">
+              <Icono nombre="clientes" /> Ir a clientes
+            </Link>
+            <button className="boton" onClick={() => acciones.reemplazarTodo(datosDemo(mes))}>
+              Probar con datos de ejemplo
+            </button>
+          </div>
+          <p className="tenue pequeno">Los datos de ejemplo se pueden borrar después en Ajustes.</p>
         </Vacio>
       </div>
     );
