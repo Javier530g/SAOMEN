@@ -7,7 +7,7 @@ import react from '@vitejs/plugin-react';
  * debe construirse con esa ruta base. Si renombras el repositorio,
  * cambia solo esta constante.
  */
-const NOMBRE_REPOSITORIO = 'saomen';
+const NOMBRE_REPOSITORIO = 'SAOMEN';
 
 export default defineConfig(({ command }) => ({
   plugins: [react()],

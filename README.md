@@ -33,14 +33,14 @@ Para probar sin datos reales: en la pantalla Calendario vacía, pulsa **«Probar
 
 El despliegue es automático con GitHub Actions ([.github/workflows/deploy.yml](.github/workflows/deploy.yml)): cada `push` a `main` ejecuta los tests, construye la app y la publica.
 
-1. Crea un repositorio en GitHub llamado **`saomen`**. Si eliges otro nombre, cambia `NOMBRE_REPOSITORIO` en [vite.config.ts](vite.config.ts).
+1. Crea un repositorio en GitHub llamado **`SAOMEN`** (las mayúsculas importan). Si eliges otro nombre, cambia `NOMBRE_REPOSITORIO` en [vite.config.ts](vite.config.ts).
 2. Sube el código:
    ```bash
-   git remote add origin https://github.com/<tu-usuario>/saomen.git
+   git remote add origin https://github.com/<tu-usuario>/SAOMEN.git
    git push -u origin main
    ```
 3. En GitHub: **Settings → Pages → Build and deployment → Source: GitHub Actions**.
-4. Espera a que termine la acción (pestaña *Actions*). La app quedará en `https://<tu-usuario>.github.io/saomen/`.
+4. Espera a que termine la acción (pestaña *Actions*). La app quedará en `https://<tu-usuario>.github.io/SAOMEN/`.
 
 > GitHub Pages gratuito necesita que el repositorio sea **público**. El código no contiene datos de clientes: los datos viven solo en el navegador de cada persona.
 
@@ -88,4 +88,3 @@ Los componentes no cambian.
 - **Un solo estado para todos los tipos** (pendiente → grabado → editado → subido), como en el doc. En carruseles y publicaciones se muestra como «Material listo» y «Diseñado». Al marcar *subido* se guarda la fecha real de subida.
 - **Modelo de pieza plano.** Todos los tipos tienen todos los campos y *Ajustes* decide cuáles se ven. Así se puede cambiar una historia a reel sin perder lo escrito.
 - **Rutas con `#`** (`/#/clientes`), para que GitHub Pages no dé 404 al recargar.
-# SAOMEN
