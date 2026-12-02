@@ -250,3 +250,8 @@ export function filtrarPiezas(ps: Pieza[], f: Filtros, nombreCliente: (id: Id) =
     return true;
   });
 }
+
+/** Cambia la fecha manteniendo el mes coherente (si se mueve a otro mes, la pieza pasa a ese mes). */
+export function conFecha(p: Pieza, fecha: FechaISO | null): Pieza {
+  return { ...p, fecha, mes: fecha ? fecha.slice(0, 7) : p.mes };
+}

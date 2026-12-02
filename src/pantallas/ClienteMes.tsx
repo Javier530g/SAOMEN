@@ -1,3 +1,258 @@
+import { useMemo, useState, type CSSProperties } from 'react';
+import { Link, Navigate, useParams, useSearchParams } from 'react-router-dom';
+import type { Cliente, Mes } from '../modelo/tipos';
+import { ESTADOS_MES } from '../modelo/tipos';
+import { ETIQUETA_ESTADO_MES } from '../modelo/catalogo';
+import { useDatos } from '../estado/DatosProvider';
+import { useTrabajo } from '../estado/Trabajo';
+import { useAccionesMes } from '../estado/useAccionesMes';
+import { BarraProgreso, Campo, SelectorMes, TextoAuto, Vacio, resumenPlan } from '../componentes/comunes';
+import { Icono } from '../componentes/Icono';
+import { Menu } from '../componentes/Menu';
+import { Modal } from '../componentes/Modal';
+import { TablaMes } from '../componentes/TablaMes';
+import { GuionesMes } from '../componentes/GuionesMes';
+import { VistaCalendario } from '../componentes/VistaCalendario';
+import { MenuExportar } from '../componentes/MenuExportar';
+import { DocImprimible } from '../componentes/DocImprimible';
+import { FormularioCliente } from './Clientes';
+import { mesDeFecha, nombreMes, nombreMesCapital, sumarMeses } from '../logica/fechas';
+import { cantidadesDelMes } from '../logica/piezas';
+import { esEnlace } from '../logica/util';
+
+type Pestana = 'tabla' | 'calendario' | 'guiones';
+
+/**
+ * El mes de un cliente: sustituye al "MENSUAL DICIEMBRE" de Google Docs.
+ * Tres vistas de las mismas piezas: tabla (como el doc), calendario y guiones.
+ */
 export function PantallaClienteMes() {
-  return <h1>ClienteMes</h1>;
+  const { id } = useParams();
+  const { datos, acciones } = useDatos();
+  const { mes, setMes } = useTrabajo();
+  const { generar, rehacer, vaciar } = useAccionesMes();
+  const [params, setParams] = useSearchParams();
+  const pestana = (params.get('vista') as Pestana) || 'tabla';
+  const [editando, setEditando] = useState<Cliente | null>(null);
+  const [copiando, setCopiando] = useState(false);
+  const [verNotas, setVerNotas] = useState(false);
+
+  const cliente = datos.clientes.find((c) => c.id === id);
+  const piezas = useMemo(() => datos.piezas.filter((p) => p.clienteId === id && p.mes === mes), [datos.piezas, id, mes]);
+  const eventos = useMemo(
+    () => datos.eventos.filter((e) => e.clienteId === id && mesDeFecha(e.fecha) === mes),
+    [datos.eventos, id, mes],
+  );
+  if (!cliente) return <Navigate to="/clientes" replace />;
+
+  const plan = datos.planes.find((p) => p.id === cliente.planId);
+  const infoMes = datos.meses.find((m) => m.clienteId === cliente.id && m.mes === mes);
+  const estadoMes = infoMes?.estado ?? 'borrador';
+  const previsto = plan ? Object.values(cantidadesDelMes(plan, mes)).reduce((a, b) => a + b, 0) : 0;
+  const cambiarPestana = (p: Pestana) => setParams({ vista: p }, { replace: true });
+
+  return (
+    <div className="pantalla" style={{ '--color-cliente': cliente.color } as CSSProperties}>
+      <header className="cabecera cabecera-cliente">
+        <Link to="/clientes" className="boton-icono" aria-label="Volver a clientes">
+          <Icono nombre="izq" />
+        </Link>
+        <div className="cabecera-cliente-nombre">
+          <h1>
+            <span className="punto-cliente" /> {cliente.nombreComercial}
+          </h1>
+          <span className="tenue pequeno">
+            {plan ? `${plan.nombre} · ${resumenPlan(plan)}` : 'Sin plan'}
+            {!cliente.activo && ' · Archivado'}
+          </span>
+        </div>
+        <SelectorMes mes={mes} onCambiar={setMes} />
+        <div className="cabecera-acciones">
+          {esEnlace(cliente.enlaceDocMensual) && (
+            <a className="boton" href={cliente.enlaceDocMensual} target="_blank" rel="noreferrer">
+              <Icono nombre="externo" tam={18} /> <span className="texto-boton">Doc</span>
+            </a>
+          )}
+          <MenuExportar
+            piezas={piezas}
+            eventos={eventos}
+            nombre={`${cliente.nombreComercial}-${mes}`}
+            alImprimir={() => window.print()}
+          />
+          <Menu
+            opciones={[
+              { texto: 'Editar cliente', icono: 'editar', alPulsar: () => setEditando(cliente) },
+              { texto: 'Copiar este mes a…', icono: 'copiar', alPulsar: () => setCopiando(true) },
+              { texto: 'Rehacer desde el plan', icono: 'planes', alPulsar: () => rehacer(cliente, mes) },
+              { texto: 'Vaciar el mes', icono: 'papelera', peligro: true, alPulsar: () => vaciar(cliente, mes) },
+            ]}
+          />
+        </div>
+      </header>
+
+      <section className="panel-mes">
+        <div className="panel-mes-estado">
+          <span className="campo-etiqueta">Planificación de {nombreMes(mes, false)}</span>
+          <div className="segmentado">
+            {ESTADOS_MES.map((e) => (
+              <button
+                key={e}
+                className={estadoMes === e ? 'activo' : ''}
+                onClick={() => acciones.cambiarEstadoMes(cliente.id, mes, e)}
+              >
+                {estadoMes === e && <Icono nombre="check" tam={14} />}
+                {ETIQUETA_ESTADO_MES[e]}
+              </button>
+            ))}
+          </div>
+        </div>
+        <div className="panel-mes-progreso">
+          <span className="campo-etiqueta">
+            Progreso · {piezas.length} piezas{plan ? ` (plan: ${previsto})` : ''}
+          </span>
+          <BarraProgreso piezas={piezas} compacta />
+        </div>
+        <div className="panel-mes-acciones">
+          {plan && piezas.length < previsto && (
+            <button className="boton boton-primario" onClick={() => generar(cliente, mes)}>
+              <Icono nombre="mas" /> {piezas.length === 0 ? 'Generar mes' : 'Completar según plan'}
+            </button>
+          )}
+          <button className={`boton ${infoMes?.notas ? 'boton-suave' : ''}`} onClick={() => setVerNotas((v) => !v)}>
+            <Icono nombre="editar" tam={18} /> Notas del mes
+          </button>
+        </div>
+        {verNotas && (
+          <TextoAuto
+            className="notas-mes"
+            autoFocus
+            value={infoMes?.notas ?? ''}
+            placeholder="Campañas, ideas, información pendiente del cliente…"
+            onChange={(e) => acciones.guardarNotasMes(cliente.id, mes, e.target.value)}
+          />
+        )}
+        {!verNotas && infoMes?.notas && <p className="notas-mes-vista" onClick={() => setVerNotas(true)}>{infoMes.notas}</p>}
+        {cliente.notas && <p className="notas-cliente tenue pequeno">📌 {cliente.notas}</p>}
+      </section>
+
+      <div className="pestanas" role="tablist">
+        {(
+          [
+            ['tabla', 'Tabla', 'lista'],
+            ['calendario', 'Calendario', 'calendario'],
+            ['guiones', 'Guiones', 'guion'],
+          ] as const
+        ).map(([valor, texto, icono]) => (
+          <button
+            key={valor}
+            role="tab"
+            aria-selected={pestana === valor}
+            className={pestana === valor ? 'activo' : ''}
+            onClick={() => cambiarPestana(valor)}
+          >
+            <Icono nombre={icono} tam={18} /> {texto}
+          </button>
+        ))}
+      </div>
+
+      {piezas.length === 0 && pestana !== 'calendario' ? (
+        <Vacio titulo={`${nombreMesCapital(mes)} está vacío`}>
+          {plan ? (
+            <>
+              <p>
+                Genera las {previsto} piezas del plan {plan.nombre} repartidas por el mes, o cópialas de otro mes.
+              </p>
+              <div className="fila-botones">
+                <button className="boton boton-primario" onClick={() => generar(cliente, mes)}>
+                  <Icono nombre="mas" /> Generar mes
+                </button>
+                <button className="boton" onClick={() => setCopiando(true)}>
+                  <Icono nombre="copiar" /> Copiar de otro mes
+                </button>
+              </div>
+            </>
+          ) : (
+            <p>Asigna un plan al cliente para generar el mes automáticamente.</p>
+          )}
+        </Vacio>
+      ) : null}
+      {piezas.length === 0 && pestana !== 'calendario' ? (
+        <TablaMes piezas={[]} clienteId={cliente.id} mes={mes} />
+      ) : pestana === 'tabla' ? (
+        <TablaMes piezas={piezas} clienteId={cliente.id} mes={mes} />
+      ) : pestana === 'calendario' ? (
+        <VistaCalendario mes={mes} piezas={piezas} eventos={eventos} clienteFijo={cliente.id} />
+      ) : (
+        <GuionesMes piezas={piezas} />
+      )}
+
+      <DocImprimible cliente={cliente} mes={mes} piezas={piezas} />
+      <FormularioCliente cliente={editando} onCerrar={() => setEditando(null)} />
+      {copiando && <CopiarMes cliente={cliente} origen={mes} onCerrar={() => setCopiando(false)} />}
+    </div>
+  );
+}
+
+function CopiarMes({ cliente, origen, onCerrar }: { cliente: Cliente; origen: Mes; onCerrar: () => void }) {
+  const { datos } = useDatos();
+  const { copiar } = useAccionesMes();
+  const { setMes } = useTrabajo();
+  const tienePiezas = datos.piezas.some((p) => p.clienteId === cliente.id && p.mes === origen);
+  // Si el mes actual está vacío, lo normal es copiar DEL mes anterior A este.
+  const [desde, setDesde] = useState<Mes>(tienePiezas ? origen : sumarMeses(origen, -1));
+  const [hasta, setHasta] = useState<Mes>(tienePiezas ? sumarMeses(origen, 1) : origen);
+  const [reemplazar, setReemplazar] = useState(false);
+  const nDesde = datos.piezas.filter((p) => p.clienteId === cliente.id && p.mes === desde).length;
+  const nHasta = datos.piezas.filter((p) => p.clienteId === cliente.id && p.mes === hasta).length;
+
+  async function aceptar() {
+    if (await copiar(cliente, desde, hasta, reemplazar)) {
+      setMes(hasta);
+      onCerrar();
+    }
+  }
+
+  return (
+    <Modal
+      abierto
+      titulo="Copiar planificación"
+      onCerrar={onCerrar}
+      ancho={480}
+      pie={
+        <>
+          <button className="boton" onClick={onCerrar}>
+            Cancelar
+          </button>
+          <button className="boton boton-primario" onClick={aceptar} disabled={nDesde === 0 || desde === hasta}>
+            Copiar {nDesde} piezas
+          </button>
+        </>
+      }
+    >
+      <div className="formulario">
+        <Campo etiqueta="Desde" ayuda={`${nDesde} piezas`}>
+          <input type="month" value={desde} onChange={(e) => e.target.value && setDesde(e.target.value)} />
+        </Campo>
+        <Campo etiqueta="Hasta" ayuda={nHasta ? `Ya tiene ${nHasta} piezas` : 'Vacío'}>
+          <input type="month" value={hasta} onChange={(e) => e.target.value && setHasta(e.target.value)} />
+        </Campo>
+        {nHasta > 0 && (
+          <div className="campo campo-completo">
+            <span className="campo-etiqueta">Las piezas que ya hay en el mes de destino</span>
+            <div className="segmentado">
+              <button className={!reemplazar ? 'activo' : ''} onClick={() => setReemplazar(false)}>
+                Mantener y añadir
+              </button>
+              <button className={reemplazar ? 'activo' : ''} onClick={() => setReemplazar(true)}>
+                Reemplazar
+              </button>
+            </div>
+          </div>
+        )}
+        <p className="tenue pequeno campo-completo">
+          Se copian el tipo, el día del mes, los títulos, textos y guiones. Los estados, avisos y enlaces empiezan de cero.
+        </p>
+      </div>
+    </Modal>
+  );
 }
