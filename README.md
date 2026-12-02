@@ -88,3 +88,4 @@ Los componentes no cambian.
 - **Un solo estado para todos los tipos** (pendiente → grabado → editado → subido), como en el doc. En carruseles y publicaciones se muestra como «Material listo» y «Diseñado». Al marcar *subido* se guarda la fecha real de subida.
 - **Modelo de pieza plano.** Todos los tipos tienen todos los campos y *Ajustes* decide cuáles se ven. Así se puede cambiar una historia a reel sin perder lo escrito.
 - **Rutas con `#`** (`/#/clientes`), para que GitHub Pages no dé 404 al recargar.
+# SAOMEN
