@@ -1,0 +1,252 @@
+import type {
+  EstadoPieza,
+  FechaISO,
+  Id,
+  Mes,
+  Pieza,
+  Plan,
+  TipoPieza,
+} from '../modelo/tipos';
+import { TIPOS_PIEZA } from '../modelo/tipos';
+import { ETIQUETA_TIPO } from '../modelo/catalogo';
+import { aISO, diasDelMes, hoyISO, partesFecha, partesMes, semanasDelMes } from './fechas';
+import { ahora, normalizar, nuevoId } from './util';
+
+/** Crea una pieza vacía con valores por defecto. */
+export function nuevaPieza(
+  datos: Pick<Pieza, 'clienteId' | 'mes' | 'tipo'> & Partial<Pieza>,
+): Pieza {
+  const t = ahora();
+  return {
+    id: nuevoId(),
+    titulo: '',
+    fecha: null,
+    hora: null,
+    estado: 'pendiente',
+    objetivo: '',
+    contenido: '',
+    guion: '',
+    copy: '',
+    necesitaInfo: false,
+    preparacionPrevia: false,
+    enlaceMaterial: '',
+    musica: '',
+    cantidad: 1,
+    numSlides: datos.tipo === 'carrusel' ? 5 : 0,
+    subidoEn: null,
+    notas: '',
+    orden: 0,
+    creadoEn: t,
+    actualizadoEn: t,
+    ...datos,
+  };
+}
+
+/** Título para mostrar: si no tiene, el tipo. */
+export function tituloVisible(p: Pieza): string {
+  return p.titulo.trim() || `${ETIQUETA_TIPO[p.tipo]} sin título`;
+}
+
+/** Reparte n elementos de forma uniforme sobre una lista de días. */
+export function repartir(dias: FechaISO[], n: number): FechaISO[] {
+  if (n <= 0 || dias.length === 0) return [];
+  return Array.from({ length: n }, (_, i) => dias[Math.floor(((i + 0.5) * dias.length) / n)]);
+}
+
+/** Huecos (tipo + fecha) que el plan prevé para un mes, ordenados por fecha. */
+export function huecosDelPlan(plan: Plan, mes: Mes): { tipo: TipoPieza; fecha: FechaISO }[] {
+  const huecos: { tipo: TipoPieza; fecha: FechaISO }[] = [];
+  const [a, m] = partesMes(mes);
+  const bloques =
+    plan.periodo === 'semana'
+      ? semanasDelMes(mes)
+      : [Array.from({ length: diasDelMes(mes) }, (_, i) => aISO(a, m, i + 1))];
+  for (const dias of bloques) {
+    for (const tipo of TIPOS_PIEZA) {
+      for (const fecha of repartir(dias, plan.incluye[tipo])) huecos.push({ tipo, fecha });
+    }
+  }
+  return huecos.sort((x, y) => x.fecha.localeCompare(y.fecha));
+}
+
+/** Cuántas piezas de cada tipo incluye el plan en un mes concreto. */
+export function cantidadesDelMes(plan: Plan, mes: Mes): Record<TipoPieza, number> {
+  const r = { reel: 0, historia: 0, carrusel: 0, post: 0 };
+  for (const h of huecosDelPlan(plan, mes)) r[h.tipo]++;
+  return r;
+}
+
+const distanciaDias = (a: FechaISO, b: FechaISO) => {
+  const [a1, m1, d1] = partesFecha(a);
+  const [a2, m2, d2] = partesFecha(b);
+  return Math.abs(Date.UTC(a1, m1 - 1, d1) - Date.UTC(a2, m2 - 1, d2)) / 86400000;
+};
+
+export type ModoGenerar = 'completar' | 'reemplazar';
+
+/**
+ * Genera las piezas del mes según el plan.
+ * - "completar": solo añade lo que falta; las piezas ya creadas ocupan el
+ *   hueco más cercano de su mismo tipo.
+ * - "reemplazar": borra las piezas del mes y crea todas de nuevo.
+ */
+export function generarMes(
+  clienteId: Id,
+  plan: Plan,
+  mes: Mes,
+  existentes: Pieza[],
+  modo: ModoGenerar,
+): { crear: Pieza[]; eliminar: Id[] } {
+  const delMes = existentes.filter((p) => p.clienteId === clienteId && p.mes === mes);
+  const eliminar = modo === 'reemplazar' ? delMes.map((p) => p.id) : [];
+  const quedan = modo === 'reemplazar' ? [] : delMes;
+
+  const crear: Pieza[] = [];
+  const huecos = huecosDelPlan(plan, mes);
+  for (const tipo of TIPOS_PIEZA) {
+    let libres = huecos.filter((h) => h.tipo === tipo).map((h) => h.fecha);
+    const mismas = quedan.filter((p) => p.tipo === tipo);
+    for (const p of mismas.filter((p) => p.fecha)) {
+      if (libres.length === 0) break;
+      let mejor = 0;
+      libres.forEach((f, i) => {
+        if (distanciaDias(f, p.fecha!) < distanciaDias(libres[mejor], p.fecha!)) mejor = i;
+      });
+      libres = libres.filter((_, i) => i !== mejor);
+    }
+    const sinFecha = mismas.filter((p) => !p.fecha).length;
+    libres = libres.slice(0, Math.max(0, libres.length - sinFecha));
+    for (const fecha of libres) {
+      crear.push(nuevaPieza({ clienteId, mes, tipo, fecha }));
+    }
+  }
+  crear.sort((a, b) => (a.fecha ?? '').localeCompare(b.fecha ?? ''));
+  const base = quedan.reduce((max, p) => Math.max(max, p.orden), 0);
+  crear.forEach((p, i) => (p.orden = base + i + 1));
+  return { crear, eliminar };
+}
+
+/**
+ * Duplica la planificación de un mes en otro. Se mantiene el día del mes
+ * (ajustado si el mes destino es más corto), el tipo y los textos; se
+ * reinician estado, avisos, enlaces y fecha de subida.
+ */
+export function copiarMes(origen: Pieza[], mesDestino: Mes, clienteDestino?: Id): Pieza[] {
+  const ultimo = diasDelMes(mesDestino);
+  const [a, m] = partesMes(mesDestino);
+  return origen.map((p) => {
+    let fecha: FechaISO | null = null;
+    if (p.fecha) fecha = aISO(a, m, Math.min(partesFecha(p.fecha)[2], ultimo));
+    return nuevaPieza({
+      clienteId: clienteDestino ?? p.clienteId,
+      mes: mesDestino,
+      tipo: p.tipo,
+      titulo: p.titulo,
+      fecha,
+      hora: p.hora,
+      objetivo: p.objetivo,
+      contenido: p.contenido,
+      guion: p.guion,
+      copy: p.copy,
+      musica: p.musica,
+      cantidad: p.cantidad,
+      numSlides: p.numSlides,
+      notas: p.notas,
+      orden: p.orden,
+    });
+  });
+}
+
+/** Ordena por fecha (sin fecha al final), luego hora y orden. */
+export function ordenarPiezas(ps: Pieza[]): Pieza[] {
+  return ps.slice().sort((a, b) => {
+    if (a.fecha !== b.fecha) {
+      if (!a.fecha) return 1;
+      if (!b.fecha) return -1;
+      return a.fecha.localeCompare(b.fecha);
+    }
+    return (a.hora ?? '99').localeCompare(b.hora ?? '99') || a.orden - b.orden;
+  });
+}
+
+// ---------- Progreso ----------
+
+const NIVEL: Record<EstadoPieza, number> = { pendiente: 0, grabado: 1, editado: 2, subido: 3 };
+
+export function estadoAlMenos(p: Pieza, e: EstadoPieza): boolean {
+  return NIVEL[p.estado] >= NIVEL[e];
+}
+
+export interface Progreso {
+  total: number;
+  grabadas: number;
+  editadas: number;
+  subidas: number;
+  pctGrabadas: number;
+  pctSubidas: number;
+}
+
+export function calcularProgreso(ps: Pieza[]): Progreso {
+  const total = ps.length;
+  const grabadas = ps.filter((p) => estadoAlMenos(p, 'grabado')).length;
+  const editadas = ps.filter((p) => estadoAlMenos(p, 'editado')).length;
+  const subidas = ps.filter((p) => p.estado === 'subido').length;
+  const pct = (n: number) => (total ? Math.round((n / total) * 100) : 0);
+  return { total, grabadas, editadas, subidas, pctGrabadas: pct(grabadas), pctSubidas: pct(subidas) };
+}
+
+/** Pieza con fecha pasada que todavía no se ha subido. */
+export function estaRetrasada(p: Pieza, hoy = hoyISO()): boolean {
+  return p.estado !== 'subido' && p.fecha !== null && p.fecha < hoy;
+}
+
+/**
+ * Cambia el estado y mantiene coherente la fecha de subida real: se rellena
+ * al marcar subido y se borra si se vuelve atrás.
+ */
+export function conEstado(p: Pieza, estado: EstadoPieza, hoy = hoyISO()): Pieza {
+  return {
+    ...p,
+    estado,
+    subidoEn: estado === 'subido' ? (p.subidoEn ?? hoy) : null,
+  };
+}
+
+// ---------- Filtros ----------
+
+export interface Filtros {
+  clientes: Id[];
+  tipos: TipoPieza[];
+  estados: EstadoPieza[];
+  texto: string;
+  soloAvisos: boolean;
+}
+
+export const FILTROS_VACIOS: Filtros = {
+  clientes: [],
+  tipos: [],
+  estados: [],
+  texto: '',
+  soloAvisos: false,
+};
+
+export function hayFiltros(f: Filtros): boolean {
+  return f.clientes.length + f.tipos.length + f.estados.length > 0 || f.texto.trim() !== '' || f.soloAvisos;
+}
+
+export function filtrarPiezas(ps: Pieza[], f: Filtros, nombreCliente: (id: Id) => string = () => ''): Pieza[] {
+  const q = normalizar(f.texto.trim());
+  return ps.filter((p) => {
+    if (f.clientes.length && !f.clientes.includes(p.clienteId)) return false;
+    if (f.tipos.length && !f.tipos.includes(p.tipo)) return false;
+    if (f.estados.length && !f.estados.includes(p.estado)) return false;
+    if (f.soloAvisos && !p.necesitaInfo && !p.preparacionPrevia) return false;
+    if (q) {
+      const texto = normalizar(
+        [p.titulo, p.contenido, p.guion, p.copy, p.objetivo, p.musica, p.notas, nombreCliente(p.clienteId)].join(' '),
+      );
+      if (!texto.includes(q)) return false;
+    }
+    return true;
+  });
+}

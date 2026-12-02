@@ -1,0 +1,141 @@
+import { describe, expect, it } from 'vitest';
+import { PLANES_INICIALES } from '../datos/semilla';
+import type { Plan } from '../modelo/tipos';
+import {
+  calcularProgreso,
+  cantidadesDelMes,
+  conEstado,
+  copiarMes,
+  filtrarPiezas,
+  FILTROS_VACIOS,
+  generarMes,
+  nuevaPieza,
+  repartir,
+} from './piezas';
+import { domingoDePascua, semanasDelMes, sumarMeses } from './fechas';
+import { fechasDelAnio } from './fechasSenaladas';
+
+const presencia = PLANES_INICIALES[0];
+const referente = PLANES_INICIALES[2];
+
+describe('fechas', () => {
+  it('suma meses cruzando el año', () => {
+    expect(sumarMeses('2026-12', 1)).toBe('2027-01');
+    expect(sumarMeses('2026-01', -1)).toBe('2025-12');
+  });
+
+  it('semanas del mes con criterio ISO (jueves dentro del mes)', () => {
+    // Diciembre 2026: jueves 3, 10, 17, 24 y 31 → 5 semanas
+    const s = semanasDelMes('2026-12');
+    expect(s).toHaveLength(5);
+    expect(s[0][0]).toBe('2026-12-01'); // el lunes 30 nov no cuenta
+    expect(s[4]).toEqual(['2026-12-28', '2026-12-29', '2026-12-30', '2026-12-31']);
+    // Febrero 2027: jueves 4, 11, 18, 25 → 4 semanas
+    expect(semanasDelMes('2027-02')).toHaveLength(4);
+  });
+
+  it('calcula la Pascua', () => {
+    expect(domingoDePascua(2026)).toBe('2026-04-05');
+    expect(domingoDePascua(2027)).toBe('2027-03-28');
+  });
+
+  it('fechas comerciales móviles', () => {
+    const f = fechasDelAnio(2026);
+    expect(f.find((x) => x.nombre === 'Black Friday')?.fecha).toBe('2026-11-27');
+    expect(f.find((x) => x.nombre === 'Día de la Madre')?.fecha).toBe('2026-05-03');
+    expect(f.find((x) => x.nombre === 'Viernes Santo')?.fecha).toBe('2026-04-03');
+  });
+});
+
+describe('generar mes', () => {
+  it('reparte de forma uniforme', () => {
+    const dias = ['L', 'M', 'X', 'J', 'V', 'S', 'D'];
+    expect(repartir(dias, 1)).toEqual(['J']);
+    expect(repartir(dias, 2)).toEqual(['M', 'S']);
+    expect(repartir(dias, 3)).toEqual(['M', 'J', 'S']);
+  });
+
+  it('plan semanal: Presencia en diciembre 2026 (5 semanas)', () => {
+    expect(cantidadesDelMes(presencia, '2026-12')).toEqual({ reel: 5, historia: 10, carrusel: 0, post: 0 });
+    const { crear } = generarMes('c1', presencia, '2026-12', [], 'completar');
+    expect(crear).toHaveLength(15);
+    expect(crear.every((p) => p.mes === '2026-12' && p.fecha?.startsWith('2026-12'))).toBe(true);
+  });
+
+  it('plan mensual', () => {
+    const mensual: Plan = { ...presencia, periodo: 'mes', incluye: { reel: 4, historia: 0, carrusel: 2, post: 0 } };
+    const { crear } = generarMes('c1', mensual, '2027-02', [], 'completar');
+    expect(crear.filter((p) => p.tipo === 'reel')).toHaveLength(4);
+    expect(crear.filter((p) => p.tipo === 'carrusel')).toHaveLength(2);
+  });
+
+  it('completar solo añade lo que falta', () => {
+    const primera = generarMes('c1', referente, '2026-12', [], 'completar').crear;
+    const quitadas = primera.filter((p) => p.tipo === 'reel').slice(0, 2);
+    const quedan = primera.filter((p) => !quitadas.includes(p));
+    const segunda = generarMes('c1', referente, '2026-12', quedan, 'completar');
+    expect(segunda.crear).toHaveLength(2);
+    expect(segunda.crear.every((p) => p.tipo === 'reel')).toBe(true);
+    expect(segunda.eliminar).toHaveLength(0);
+  });
+
+  it('completar no duplica cuando ya está todo', () => {
+    const primera = generarMes('c1', presencia, '2026-12', [], 'completar').crear;
+    expect(generarMes('c1', presencia, '2026-12', primera, 'completar').crear).toHaveLength(0);
+  });
+
+  it('reemplazar borra y crea todo', () => {
+    const primera = generarMes('c1', presencia, '2026-12', [], 'completar').crear;
+    const r = generarMes('c1', presencia, '2026-12', primera, 'reemplazar');
+    expect(r.eliminar).toHaveLength(primera.length);
+    expect(r.crear).toHaveLength(primera.length);
+  });
+});
+
+describe('copiar mes', () => {
+  it('mantiene el día, ajusta meses cortos y reinicia estados', () => {
+    const p = conEstado(
+      nuevaPieza({ clienteId: 'c1', mes: '2027-01', tipo: 'reel', fecha: '2027-01-31', titulo: 'Rebajas' }),
+      'subido',
+    );
+    const [c] = copiarMes([{ ...p, necesitaInfo: true, enlaceMaterial: 'https://x' }], '2027-02');
+    expect(c.fecha).toBe('2027-02-28');
+    expect(c.titulo).toBe('Rebajas');
+    expect(c.estado).toBe('pendiente');
+    expect(c.subidoEn).toBeNull();
+    expect(c.necesitaInfo).toBe(false);
+    expect(c.enlaceMaterial).toBe('');
+    expect(c.id).not.toBe(p.id);
+  });
+});
+
+describe('progreso y filtros', () => {
+  const ps = [
+    nuevaPieza({ clienteId: 'a', mes: '2026-12', tipo: 'reel', estado: 'grabado', titulo: 'Escaparate de Navidad' }),
+    nuevaPieza({ clienteId: 'a', mes: '2026-12', tipo: 'historia', estado: 'subido' }),
+    nuevaPieza({ clienteId: 'b', mes: '2026-12', tipo: 'historia', necesitaInfo: true }),
+    nuevaPieza({ clienteId: 'b', mes: '2026-12', tipo: 'post', estado: 'editado' }),
+  ];
+
+  it('calcula porcentajes', () => {
+    const p = calcularProgreso(ps);
+    expect(p.grabadas).toBe(3);
+    expect(p.subidas).toBe(1);
+    expect(p.pctGrabadas).toBe(75);
+    expect(p.pctSubidas).toBe(25);
+  });
+
+  it('filtra por cliente, tipo, estado, avisos y texto sin tildes', () => {
+    expect(filtrarPiezas(ps, { ...FILTROS_VACIOS, clientes: ['b'] })).toHaveLength(2);
+    expect(filtrarPiezas(ps, { ...FILTROS_VACIOS, tipos: ['historia'] })).toHaveLength(2);
+    expect(filtrarPiezas(ps, { ...FILTROS_VACIOS, estados: ['subido', 'editado'] })).toHaveLength(2);
+    expect(filtrarPiezas(ps, { ...FILTROS_VACIOS, soloAvisos: true })).toHaveLength(1);
+    expect(filtrarPiezas(ps, { ...FILTROS_VACIOS, texto: 'navidad' })).toHaveLength(1);
+  });
+
+  it('marca la fecha de subida al subir y la quita al volver atrás', () => {
+    const p = conEstado(ps[0], 'subido', '2026-12-02');
+    expect(p.subidoEn).toBe('2026-12-02');
+    expect(conEstado(p, 'editado').subidoEn).toBeNull();
+  });
+});

@@ -1,0 +1,75 @@
+import type { EstadoPieza, TipoPieza } from '../modelo/tipos';
+
+/** Iconos SVG propios (trazo de 24 px) para no depender de librerías. */
+const TRAZOS = {
+  reel: 'M4 5h16v14H4zM4 9h16M8 5l2 4M13 5l2 4M10 12.5v4l3.5-2z',
+  historia: 'M12 3a9 9 0 1 0 9 9M12 3a9 9 0 0 1 6.4 2.6M21 12a9 9 0 0 0-.7-3.4M12 8v4l2.5 2',
+  carrusel: 'M7 6h10v12H7zM3 8v8M21 8v8',
+  post: 'M4 4h16v16H4zM4 15l4.5-4.5 4 4 2.5-2.5L20 17M15 8.5h.01',
+  calendario: 'M4 6h16v14H4zM4 10h16M8 3v4M16 3v4',
+  clientes: 'M9 11a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7zM2.5 20a6.5 6.5 0 0 1 13 0M16 4.5a3.5 3.5 0 0 1 0 6.5M18 14a6 6 0 0 1 3.5 6',
+  planes: 'M5 4h14v16H5zM9 9h6M9 13h6M9 17h3',
+  ajustes:
+    'M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z',
+  mas: 'M12 5v14M5 12h14',
+  check: 'M5 12.5l4.5 4.5L19 7',
+  camara: 'M3 8h3l2-3h8l2 3h3v11H3zM12 17a4 4 0 1 0 0-8 4 4 0 0 0 0 8z',
+  tijera: 'M6 9a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM6 21a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM20 4L8.1 15.9M14.5 14.5L20 20M8.1 8.1L12 12',
+  subir: 'M12 16V4M7 9l5-5 5 5M4 16v4h16v-4',
+  circulo: 'M12 20a8 8 0 1 0 0-16 8 8 0 0 0 0 16z',
+  alerta: 'M12 3l9.5 17h-19zM12 10v4M12 17h.01',
+  enlace: 'M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1',
+  cerrar: 'M6 6l12 12M18 6L6 18',
+  izq: 'M15 5l-7 7 7 7',
+  der: 'M9 5l7 7-7 7',
+  buscar: 'M11 18a7 7 0 1 0 0-14 7 7 0 0 0 0 14zM20 20l-4-4',
+  filtro: 'M3 5h18l-7 8.5V19l-4 2v-7.5z',
+  papelera: 'M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v6M14 11v6',
+  copiar: 'M9 9h11v11H9zM5 15H4V4h11v1',
+  descargar: 'M12 4v12M7 11l5 5 5-5M4 20h16',
+  imprimir: 'M7 9V3h10v6M7 17H4v-8h16v8h-3M7 14h10v7H7z',
+  guion: 'M6 3h9l4 4v14H6zM14 3v5h5M9 12h7M9 15.5h7M9 19h4',
+  editar: 'M4 20h4L19 9l-4-4L4 16zM13.5 6.5l4 4',
+  mas_vert: 'M12 6h.01M12 12h.01M12 18h.01',
+  lista: 'M8 6h12M8 12h12M8 18h12M4 6h.01M4 12h.01M4 18h.01',
+  cuadricula: 'M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z',
+  externo: 'M14 4h6v6M20 4l-9 9M18 14v6H4V6h6',
+  hoy: 'M4 6h16v14H4zM4 10h16M8 3v4M16 3v4M12 13v4',
+  archivo: 'M3 5h18v4H3zM5 9v11h14V9M10 13h4',
+  pantalla: 'M4 4h6M4 4v6M20 4h-6M20 4v6M4 20h6M4 20v-6M20 20h-6M20 20v-6',
+} as const;
+
+export type NombreIcono = keyof typeof TRAZOS;
+
+export function Icono({ nombre, tam = 20, className }: { nombre: NombreIcono; tam?: number; className?: string }) {
+  return (
+    <svg
+      width={tam}
+      height={tam}
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth={1.9}
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+      className={className}
+    >
+      <path d={TRAZOS[nombre]} />
+    </svg>
+  );
+}
+
+export const ICONO_TIPO: Record<TipoPieza, NombreIcono> = {
+  reel: 'reel',
+  historia: 'historia',
+  carrusel: 'carrusel',
+  post: 'post',
+};
+
+export const ICONO_ESTADO: Record<EstadoPieza, NombreIcono> = {
+  pendiente: 'circulo',
+  grabado: 'camara',
+  editado: 'tijera',
+  subido: 'check',
+};
