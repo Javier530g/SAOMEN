@@ -3,6 +3,7 @@ import { createRoot } from 'react-dom/client';
 import { HashRouter } from 'react-router-dom';
 import App from './App';
 import { AvisosProvider } from './componentes/Avisos';
+import { ConfirmarProvider } from './componentes/Modal';
 import { DatosProvider } from './estado/DatosProvider';
 import './estilos/base.css';
 import './estilos/componentes.css';
@@ -15,9 +16,11 @@ createRoot(document.getElementById('root')!).render(
   <StrictMode>
     <HashRouter>
       <AvisosProvider>
-        <DatosProvider>
-          <App />
-        </DatosProvider>
+        <ConfirmarProvider>
+          <DatosProvider>
+            <App />
+          </DatosProvider>
+        </ConfirmarProvider>
       </AvisosProvider>
     </HashRouter>
   </StrictMode>,

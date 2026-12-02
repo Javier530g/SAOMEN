@@ -1,0 +1,177 @@
+import { useEffect, useLayoutEffect, useRef, type ReactNode, type TextareaHTMLAttributes } from 'react';
+import type { EstadoPieza, Mes, Pieza, Plan, TipoPieza } from '../modelo/tipos';
+import { TIPOS_PIEZA } from '../modelo/tipos';
+import { COLOR_ESTADO, ETIQUETA_TIPO, ETIQUETA_TIPO_PLURAL, etiquetaEstado } from '../modelo/catalogo';
+import { mesActual, nombreMesCapital, sumarMeses } from '../logica/fechas';
+import { calcularProgreso } from '../logica/piezas';
+import { Icono, ICONO_ESTADO, ICONO_TIPO } from './Icono';
+
+// ---------- Selector de mes ----------
+
+export function SelectorMes({ mes, onCambiar }: { mes: Mes; onCambiar: (m: Mes) => void }) {
+  const actual = mesActual();
+  return (
+    <div className="selector-mes">
+      <button className="boton-icono" onClick={() => onCambiar(sumarMeses(mes, -1))} aria-label="Mes anterior">
+        <Icono nombre="izq" />
+      </button>
+      <label className="selector-mes-texto">
+        <span>{nombreMesCapital(mes)}</span>
+        <input
+          type="month"
+          value={mes}
+          onChange={(e) => e.target.value && onCambiar(e.target.value)}
+          aria-label="Elegir mes"
+        />
+      </label>
+      <button className="boton-icono" onClick={() => onCambiar(sumarMeses(mes, 1))} aria-label="Mes siguiente">
+        <Icono nombre="der" />
+      </button>
+      {mes !== actual && (
+        <button className="boton boton-pequeno" onClick={() => onCambiar(actual)}>
+          Hoy
+        </button>
+      )}
+    </div>
+  );
+}
+
+// ---------- Progreso ----------
+
+/** Barra apilada por estado + texto con el % de grabadas y subidas. */
+export function BarraProgreso({ piezas, compacta = false }: { piezas: Pieza[]; compacta?: boolean }) {
+  const p = calcularProgreso(piezas);
+  if (p.total === 0) return <div className="progreso-vacio">Sin piezas este mes</div>;
+  const segmento = (n: number, estado: EstadoPieza) =>
+    n > 0 && <span style={{ width: `${(n / p.total) * 100}%`, background: COLOR_ESTADO[estado] }} title={`${etiquetaEstado(estado)}: ${n}`} />;
+  const soloGrabadas = p.grabadas - p.editadas;
+  const soloEditadas = p.editadas - p.subidas;
+  return (
+    <div className={`progreso ${compacta ? 'progreso-compacto' : ''}`}>
+      <div className="progreso-barra" role="img" aria-label={`${p.pctGrabadas}% grabadas, ${p.pctSubidas}% subidas`}>
+        {segmento(p.subidas, 'subido')}
+        {segmento(soloEditadas, 'editado')}
+        {segmento(soloGrabadas, 'grabado')}
+      </div>
+      <div className="progreso-texto">
+        <span>
+          <b>{p.pctGrabadas}%</b> grabadas <span className="tenue">({p.grabadas}/{p.total})</span>
+        </span>
+        <span>
+          <b>{p.pctSubidas}%</b> subidas <span className="tenue">({p.subidas}/{p.total})</span>
+        </span>
+      </div>
+    </div>
+  );
+}
+
+// ---------- Etiquetas de tipo y estado ----------
+
+export function EtiquetaTipo({ tipo, corta = false }: { tipo: TipoPieza; corta?: boolean }) {
+  return (
+    <span className={`etiqueta-tipo tipo-${tipo}`}>
+      <Icono nombre={ICONO_TIPO[tipo]} tam={16} />
+      {!corta && ETIQUETA_TIPO[tipo]}
+    </span>
+  );
+}
+
+export function EtiquetaEstado({ estado, tipo }: { estado: EstadoPieza; tipo?: TipoPieza }) {
+  return (
+    <span className={`etiqueta-estado estado-${estado}`}>
+      <Icono nombre={ICONO_ESTADO[estado]} tam={14} />
+      {etiquetaEstado(estado, tipo)}
+    </span>
+  );
+}
+
+/** Puntos de aviso (naranja = info necesaria, verde = preparación previa). */
+export function PuntosAviso({ pieza }: { pieza: Pieza }) {
+  if (!pieza.necesitaInfo && !pieza.preparacionPrevia) return null;
+  return (
+    <span className="puntos-aviso">
+      {pieza.necesitaInfo && <span className="punto punto-info" title="Información necesaria" />}
+      {pieza.preparacionPrevia && <span className="punto punto-prep" title="Preparación previa" />}
+    </span>
+  );
+}
+
+// ---------- Planes ----------
+
+export function resumenPlan(plan: Plan | undefined): string {
+  if (!plan) return 'Sin plan';
+  const partes = TIPOS_PIEZA.filter((t) => plan.incluye[t] > 0).map((t) => {
+    const n = plan.incluye[t];
+    return `${n} ${(n === 1 ? ETIQUETA_TIPO[t] : ETIQUETA_TIPO_PLURAL[t]).toLowerCase()}`;
+  });
+  if (partes.length === 0) return 'Sin piezas';
+  return `${partes.join(' · ')} / ${plan.periodo === 'semana' ? 'semana' : 'mes'}`;
+}
+
+// ---------- Formularios ----------
+
+export function Campo({ etiqueta, ayuda, children, ancho }: { etiqueta: ReactNode; ayuda?: ReactNode; children: ReactNode; ancho?: 'completo' }) {
+  return (
+    <label className={`campo ${ancho === 'completo' ? 'campo-completo' : ''}`}>
+      <span className="campo-etiqueta">{etiqueta}</span>
+      {children}
+      {ayuda && <span className="campo-ayuda">{ayuda}</span>}
+    </label>
+  );
+}
+
+/** Textarea que crece con el contenido. */
+export function TextoAuto(props: TextareaHTMLAttributes<HTMLTextAreaElement>) {
+  const ref = useRef<HTMLTextAreaElement>(null);
+  useLayoutEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    el.style.height = 'auto';
+    el.style.height = `${el.scrollHeight + 2}px`;
+  }, [props.value]);
+  return <textarea rows={1} {...props} ref={ref} />;
+}
+
+export function NumeroPasos({ valor, onCambiar, min = 0, max = 99, etiqueta }: { valor: number; onCambiar: (n: number) => void; min?: number; max?: number; etiqueta: string }) {
+  return (
+    <div className="numero-pasos">
+      <button type="button" className="boton-icono" onClick={() => onCambiar(Math.max(min, valor - 1))} aria-label={`Menos ${etiqueta}`}>
+        −
+      </button>
+      <input
+        type="number"
+        inputMode="numeric"
+        value={valor}
+        min={min}
+        max={max}
+        aria-label={etiqueta}
+        onChange={(e) => onCambiar(Math.min(max, Math.max(min, Number(e.target.value) || 0)))}
+      />
+      <button type="button" className="boton-icono" onClick={() => onCambiar(Math.min(max, valor + 1))} aria-label={`Más ${etiqueta}`}>
+        +
+      </button>
+    </div>
+  );
+}
+
+export function Vacio({ titulo, children, icono = 'calendario' }: { titulo: string; children?: ReactNode; icono?: Parameters<typeof Icono>[0]['nombre'] }) {
+  return (
+    <div className="vacio">
+      <Icono nombre={icono} tam={36} />
+      <h2>{titulo}</h2>
+      {children}
+    </div>
+  );
+}
+
+/** Cierra un menú al pulsar fuera. */
+export function useClickFuera(ref: React.RefObject<HTMLElement | null>, activo: boolean, alPulsarFuera: () => void) {
+  useEffect(() => {
+    if (!activo) return;
+    const f = (e: PointerEvent) => {
+      if (ref.current && !ref.current.contains(e.target as Node)) alPulsarFuera();
+    };
+    document.addEventListener('pointerdown', f);
+    return () => document.removeEventListener('pointerdown', f);
+  }, [ref, activo, alPulsarFuera]);
+}

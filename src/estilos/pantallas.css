@@ -1,0 +1,61 @@
+/* ==========================================================
+   Pantallas
+   ========================================================== */
+
+.pantalla { display: flex; flex-direction: column; gap: 14px; }
+
+.cabecera {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px 14px;
+}
+.cabecera h1 { margin-right: auto; }
+.cabecera-acciones { display: flex; gap: 8px; flex-wrap: wrap; }
+@media (max-width: 719px) {
+  .cabecera .selector-mes { order: 3; width: 100%; justify-content: space-between; }
+  .cabecera-acciones .texto-boton { display: none; }
+}
+
+.intro { max-width: 70ch; }
+
+.barra-herramientas {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+/* ---------- Clientes ---------- */
+
+.tarjeta-cliente {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  cursor: pointer;
+  border-top: 4px solid var(--color-cliente);
+  transition: transform 0.12s, box-shadow 0.12s;
+}
+.tarjeta-cliente:hover { transform: translateY(-1px); box-shadow: var(--sombra-alta); }
+.tarjeta-cliente-cabecera { display: flex; align-items: flex-start; gap: 10px; }
+.tarjeta-cliente-cabecera .punto-cliente { margin-top: 5px; }
+.tarjeta-cliente-nombre { flex: 1; min-width: 0; }
+.tarjeta-cliente-nombre .tenue { font-size: 0.88rem; }
+.tarjeta-cliente-mes { display: flex; align-items: center; gap: 10px; }
+
+/* ---------- Planes ---------- */
+
+.tarjeta-plan { display: flex; flex-direction: column; gap: 10px; cursor: pointer; }
+.tarjeta-plan-cabecera { display: flex; justify-content: space-between; gap: 8px; }
+.plan-incluye {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+}
+.plan-incluye li { display: inline-flex; align-items: center; gap: 6px; }
+.lista-cantidades { display: flex; flex-direction: column; gap: 8px; }
+.fila-cantidad { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.fila-cantidad span { display: inline-flex; align-items: center; gap: 8px; font-weight: 550; }
