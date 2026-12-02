@@ -2,8 +2,9 @@ import type { Repositorio } from './Repositorio';
 import { RepositorioLocal } from './RepositorioLocal';
 
 /**
- * Punto único donde se elige la implementación del repositorio.
- * Para usar Firebase: `export const repositorio = new RepositorioFirebase(...)`.
+ * Repositorio por defecto (modo local). Cuál se usa de verdad lo decide
+ * <Acceso> (src/estado/Acceso.tsx): Firebase si está configurado en
+ * src/datos/firebaseConfig.ts, localStorage si no.
  */
 export function crearRepositorio(): Repositorio {
   return new RepositorioLocal();

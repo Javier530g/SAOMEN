@@ -5,6 +5,7 @@ import App from './App';
 import { AvisosProvider } from './componentes/Avisos';
 import { ConfirmarProvider } from './componentes/Modal';
 import { DatosProvider } from './estado/DatosProvider';
+import { Acceso } from './estado/Acceso';
 import './estilos/base.css';
 import './estilos/componentes.css';
 import './estilos/pantallas.css';
@@ -17,9 +18,13 @@ createRoot(document.getElementById('root')!).render(
     <HashRouter>
       <AvisosProvider>
         <ConfirmarProvider>
-          <DatosProvider>
-            <App />
-          </DatosProvider>
+          <Acceso>
+            {(repositorio) => (
+              <DatosProvider repositorio={repositorio}>
+                <App />
+              </DatosProvider>
+            )}
+          </Acceso>
         </ConfirmarProvider>
       </AvisosProvider>
     </HashRouter>

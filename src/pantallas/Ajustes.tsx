@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { Ajustes, CampoOpcional, TipoPieza } from '../modelo/tipos';
 import { CAMPOS_OPCIONALES, TIPOS_PIEZA } from '../modelo/tipos';
 import { CAMPOS, ETIQUETA_TIPO } from '../modelo/catalogo';
@@ -13,6 +13,9 @@ import { generarCsv } from '../exportar/csv';
 import { generarIcs } from '../exportar/ics';
 import { hoyISO, partesFecha } from '../logica/fechas';
 import { nuevoId } from '../logica/util';
+import { useSesion } from '../estado/Acceso';
+import { RepositorioLocal } from '../datos/RepositorioLocal';
+import type { DatosApp } from '../modelo/tipos';
 
 const CLAVE_ULTIMA_COPIA = 'saomen:ultimaCopia';
 
@@ -22,11 +25,86 @@ export function PantallaAjustes() {
       <header className="cabecera">
         <h1>Ajustes</h1>
       </header>
+      <SeccionCuenta />
       <SeccionCampos />
       <SeccionObjetivos />
       <SeccionFechas />
       <SeccionCopia />
     </div>
+  );
+}
+
+// ---------- Cuenta (modo compartido) ----------
+
+function SeccionCuenta() {
+  const sesion = useSesion();
+  const { acciones } = useDatos();
+  const confirmar = useConfirmar();
+  const aviso = useAviso();
+  const [locales, setLocales] = useState<DatosApp | null>(null);
+
+  useEffect(() => {
+    if (sesion.modo !== 'nube') return;
+    new RepositorioLocal().cargarTodo().then((d) => setLocales(d.clientes.length > 0 ? d : null));
+  }, [sesion.modo]);
+
+  if (sesion.modo === 'local') {
+    return (
+      <section className="tarjeta seccion">
+        <h2>Modo local</h2>
+        <p className="tenue pequeno">
+          Los datos solo están en este navegador. Para trabajar en equipo y ver todos lo mismo, conecta Firebase (lo explica el
+          README).
+        </p>
+      </section>
+    );
+  }
+
+  async function subir() {
+    if (!locales) return;
+    const ok = await confirmar({
+      titulo: 'Subir los datos de este navegador',
+      mensaje: (
+        <>
+          Se reemplazará lo que hay en la nube por los datos de este navegador: {locales.clientes.length} clientes y{' '}
+          {locales.piezas.length} piezas. <b>Lo verán todas las personas del equipo.</b>
+        </>
+      ),
+      aceptar: 'Subir y reemplazar',
+      peligro: true,
+    });
+    if (!ok) return;
+    await acciones.reemplazarTodo(locales);
+    aviso('Datos subidos a la nube');
+    setLocales(null);
+  }
+
+  return (
+    <section className="tarjeta seccion">
+      <header className="seccion-cabecera">
+        <div>
+          <h2>Cuenta</h2>
+          <p className="tenue pequeno">
+            {sesion.nombre ? `${sesion.nombre} · ` : ''}
+            {sesion.email} · Datos compartidos con el equipo en tiempo real
+          </p>
+        </div>
+        <button className="boton boton-pequeno" onClick={sesion.cerrarSesion}>
+          Cerrar sesión
+        </button>
+      </header>
+      {locales && (
+        <div className="aviso-local">
+          <p className="pequeno">
+            Este navegador tiene datos guardados antes de conectar la nube ({locales.clientes.length} clientes,{' '}
+            {locales.piezas.length} piezas).
+          </p>
+          <button className="boton boton-pequeno" onClick={subir}>
+            <Icono nombre="subir" tam={16} /> Subirlos a la nube
+          </button>
+        </div>
+      )}
+    </section>
   );
 }
 
@@ -213,6 +291,7 @@ function SeccionCopia() {
   const confirmar = useConfirmar();
   const aviso = useAviso();
   const input = useRef<HTMLInputElement>(null);
+  const { modo } = useSesion();
   const [ultima, setUltima] = useState(() => localStorage.getItem(CLAVE_ULTIMA_COPIA));
 
   function exportar() {
@@ -254,7 +333,10 @@ function SeccionCopia() {
   async function borrarTodo() {
     const ok = await confirmar({
       titulo: '¿Borrar todos los datos?',
-      mensaje: 'Se borrarán clientes, piezas, tareas y ajustes de este navegador y se restaurarán los planes de ejemplo. Exporta antes una copia si la necesitas.',
+      mensaje:
+        modo === 'nube'
+          ? 'Se borrarán clientes, piezas, tareas y ajustes PARA TODO EL EQUIPO y se restaurarán los planes de ejemplo. Exporta antes una copia.'
+          : 'Se borrarán clientes, piezas, tareas y ajustes de este navegador y se restaurarán los planes de ejemplo. Exporta antes una copia si la necesitas.',
       aceptar: 'Borrar todo',
       peligro: true,
     });
@@ -269,8 +351,9 @@ function SeccionCopia() {
     <section className="tarjeta seccion">
       <h2>Copia de seguridad</h2>
       <p className="tenue pequeno">
-        Los datos se guardan solo en este navegador. Exporta una copia de vez en cuando, y también para pasar los datos a otro
-        ordenador o móvil.
+        {modo === 'nube'
+          ? 'Los datos están en la nube y se comparten con el equipo. Aun así, exporta una copia de vez en cuando por si alguien borra algo por error.'
+          : 'Los datos se guardan solo en este navegador. Exporta una copia de vez en cuando, y también para pasar los datos a otro ordenador o móvil.'}
       </p>
       <p className={`pequeno ${dias === null || dias > 7 ? 'texto-retrasada' : 'tenue'}`}>
         {ultima ? `Última copia: hace ${dias} ${dias === 1 ? 'día' : 'días'}` : 'Todavía no has hecho ninguna copia.'}

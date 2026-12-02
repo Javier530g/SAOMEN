@@ -6,7 +6,10 @@ Aplicación web para planificar el contenido mensual de redes sociales de los cl
 - **Mes de cada cliente**: el doc mensual convertido en tabla editable (Tipo · Objetivo · Contenido · Copy · Fecha · Estado), con su calendario y una pestaña de **guiones** para el día de grabación.
 - **Estados** con los colores de siempre: pendiente → grabado → editado (cian) → subido (rosa). Avisos de *información necesaria* (naranja) y *preparación previa* (verde).
 
-Funciona en móvil, tablet y escritorio. Los datos se guardan en el navegador (localStorage), sin servidor.
+Funciona en móvil, tablet y escritorio. Tiene dos modos:
+
+- **Compartido (Firebase)**: el equipo entra con su cuenta de Google y todos ven lo mismo en tiempo real. Ver [Trabajar en equipo](#trabajar-en-equipo-firebase).
+- **Local**: si Firebase no está configurado, los datos se guardan solo en el navegador (localStorage).
 
 ---
 
@@ -42,12 +45,41 @@ El despliegue es automático con GitHub Actions ([.github/workflows/deploy.yml](
 3. En GitHub: **Settings → Pages → Build and deployment → Source: GitHub Actions**.
 4. Espera a que termine la acción (pestaña *Actions*). La app quedará en `https://<tu-usuario>.github.io/SAOMEN/`.
 
-> GitHub Pages gratuito necesita que el repositorio sea **público**. El código no contiene datos de clientes: los datos viven solo en el navegador de cada persona.
+> GitHub Pages gratuito necesita que el repositorio sea **público**. El código no contiene datos de clientes: están en Firebase (protegidos por las reglas) o en el navegador de cada persona.
+
+## Trabajar en equipo (Firebase)
+
+Para que varias personas escriban y vean lo mismo. El plan gratuito de Firebase (Spark) es más que suficiente para un estudio pequeño.
+
+**1. Crear el proyecto** (una vez, con tu cuenta de Google)
+1. Entra en <https://console.firebase.google.com> → **Crear un proyecto** (por ejemplo «sao-planificador»). Google Analytics no hace falta.
+2. **Compilación → Authentication → Comenzar → Google** → Habilitar → Guardar.
+3. En **Authentication → Configuración → Dominios autorizados**, añade `javier530g.github.io` (`localhost` ya viene).
+4. **Compilación → Firestore Database → Crear base de datos** → ubicación `europe-southwest1 (Madrid)` → modo **producción**.
+
+**2. Reglas de seguridad**
+- En **Firestore → Reglas**, pega el contenido de [firestore.rules](firestore.rules) y pulsa **Publicar**.
+
+**3. Lista de personas con acceso**
+- En **Firestore → Datos → Iniciar colección**: ID `config`, documento con ID `acceso`, campo `emails` de tipo **array** con los emails de Google del equipo, **en minúsculas** (uno por elemento).
+- Para dar o quitar acceso a alguien, edita esa lista. No hace falta tocar el código.
+
+**4. Conectar la app**
+1. **Configuración del proyecto (⚙) → Tus apps → Web (`</>`)** → registra la app (sin Hosting).
+2. Copia el objeto `firebaseConfig` y pégalo en [src/datos/firebaseConfig.ts](src/datos/firebaseConfig.ts) en lugar de `null`.
+3. Haz commit y push: GitHub Pages publica la nueva versión.
+
+**5. Pasar los datos que ya tenías**
+- Si ya habías metido datos en modo local, entra en la app con Google desde ese mismo navegador → **Ajustes → Cuenta → Subirlos a la nube**. También puedes importar una copia `.json`.
+
+La configuración de `firebaseConfig.ts` no es secreta: identifica el proyecto, pero quién puede leer y escribir lo deciden las reglas y la lista de emails.
 
 ## Datos y copias de seguridad
 
-- Los datos se guardan **en este navegador**. Otro navegador u otro dispositivo empieza vacío.
-- **Ajustes → Copia de seguridad** exporta e importa todo en un `.json`. Sirve como copia y también para pasar los datos a otro ordenador o al móvil. La app avisa si la última copia tiene más de 7 días.
+- **Con Firebase**: los datos están en la nube y se ven desde cualquier dispositivo. La app guarda además una copia en caché, así que abre al instante y aguanta cortes breves de conexión. Las ediciones se envían al medio segundo de dejar de escribir.
+- **En modo local**: los datos se guardan **en este navegador**. Otro navegador u otro dispositivo empieza vacío.
+- **Ajustes → Copia de seguridad** exporta e importa todo en un `.json`. Exporta una copia de vez en cuando también con Firebase, por si alguien borra algo por error. La app avisa si la última copia tiene más de 7 días.
+- Si dos personas editan **la misma pieza a la vez**, se queda la última versión guardada.
 - Por diseño **no se guardan datos sensibles** (teléfonos, emails, DNI, direcciones, datos bancarios). Solo nombre comercial, sector, color, plan, enlaces y notas de trabajo.
 
 ## Exportar
@@ -61,9 +93,10 @@ El despliegue es automático con GitHub Actions ([.github/workflows/deploy.yml](
 ```
 src/
 ├─ modelo/      tipos.ts (modelo de datos) · catalogo.ts (textos, colores, campos)
-├─ datos/       Repositorio.ts (interfaz) · RepositorioLocal.ts (localStorage)
+├─ datos/       Repositorio.ts (interfaz) · RepositorioLocal.ts (localStorage) · RepositorioFirebase.ts
+│               firebaseConfig.ts (configuración del proyecto o null)
 │               migraciones.ts (validación/normalización) · semilla.ts · demo.ts
-├─ estado/      DatosProvider (estado global) · Trabajo (mes y ficha abierta) · useAccionesMes
+├─ estado/      Acceso (login con Google y elección de repositorio) · DatosProvider (estado global) · Trabajo (mes y ficha abierta) · useAccionesMes
 ├─ logica/      funciones puras con tests: generar/copiar mes, progreso, filtros, fechas
 ├─ exportar/    ics.ts · csv.ts · descargar.ts
 ├─ componentes/ calendario, tabla del mes, guiones, filtros, modal, menú…
@@ -71,15 +104,9 @@ src/
 └─ estilos/     CSS propio, mobile-first, con modo oscuro automático
 ```
 
-### Pasar a Firebase más adelante
+### Capa de datos
 
-Toda la app accede a los datos a través de la interfaz `Repositorio` ([src/datos/Repositorio.ts](src/datos/Repositorio.ts)). Para usar Firebase:
-
-1. Crear `RepositorioFirebase` que implemente esa interfaz (una colección de Firestore por cada colección: planes, clientes, meses, piezas, eventos).
-2. Implementar `suscribir()` con `onSnapshot` para ver en directo los cambios de otras personas.
-3. Cambiar una línea en [src/datos/index.ts](src/datos/index.ts).
-
-Los componentes no cambian.
+Toda la app accede a los datos a través de la interfaz `Repositorio` ([src/datos/Repositorio.ts](src/datos/Repositorio.ts)). Hay dos implementaciones: localStorage y Firestore. En Firestore los datos están en `espacios/sao/{planes,clientes,meses,piezas,eventos}/{id}`, y los ajustes en `espacios/sao/config/ajustes`. [src/estado/Acceso.tsx](src/estado/Acceso.tsx) elige cuál usar; los componentes no saben de dónde vienen los datos.
 
 ## Decisiones principales
 
