@@ -1,17 +1,19 @@
 import type { FirebaseOptions } from 'firebase/app';
 
 /**
- * Configuración del proyecto de Firebase.
- *
- * Mientras sea `null`, la app funciona en modo local (datos solo en este
- * navegador). Para compartir datos entre varias personas, pega aquí el
- * objeto `firebaseConfig` que da la consola de Firebase (ver README).
- *
- * Estos valores no son secretos: identifican el proyecto, pero quién puede
- * leer y escribir lo deciden las reglas de seguridad (firestore.rules) y la
- * lista de emails con acceso.
+ * Proyecto de Firebase del equipo (consola: SAOMENN).
+ * Estos datos no son secretos: solo identifican el proyecto. Quién puede leer
+ * y escribir lo deciden firestore.rules y la lista config/acceso en Firestore.
+ * Pon `null` para volver al modo local (solo este navegador).
  */
-export const firebaseConfig: FirebaseOptions | null = null;
+export const firebaseConfig: FirebaseOptions | null = {
+  apiKey: 'AIzaSyDjBhMlBLy6ghPxm1yidNqqooUD287US4w',
+  authDomain: 'saomennn.firebaseapp.com',
+  projectId: 'saomennn',
+  storageBucket: 'saomennn.firebasestorage.app',
+  messagingSenderId: '131344110231',
+  appId: '1:131344110231:web:73988f02cf082dc5f1cfd2',
+};
 
-/** Nombre del espacio de trabajo dentro de Firestore (espacios/{ESPACIO}/…). */
+/** Espacio de trabajo dentro de Firestore (espacios/sao/...). */
 export const ESPACIO = 'sao';
