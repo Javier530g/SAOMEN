@@ -11,8 +11,8 @@ Aplicación web para planificar el contenido mensual de redes sociales de los cl
 
 Funciona en móvil, tablet y escritorio. Tiene dos modos:
 
-- **Compartido (Firebase)**: el equipo entra con su cuenta de Google y todos ven lo mismo en tiempo real. Ver [Trabajar en equipo](#trabajar-en-equipo-firebase).
-- **Local**: si Firebase no está configurado, los datos se guardan solo en el navegador (localStorage).
+- **Compartido (Supabase)**: el equipo entra con su cuenta de Google y todos ven lo mismo en tiempo real. Ver [Trabajar en equipo](#trabajar-en-equipo-supabase).
+- **Local**: si Supabase no está configurado, los datos se guardan solo en el navegador (localStorage).
 
 ---
 
@@ -48,40 +48,40 @@ El despliegue es automático con GitHub Actions ([.github/workflows/deploy.yml](
 3. En GitHub: **Settings → Pages → Build and deployment → Source: GitHub Actions**.
 4. Espera a que termine la acción (pestaña *Actions*). La app quedará en `https://<tu-usuario>.github.io/SAOMEN/`.
 
-> GitHub Pages gratuito necesita que el repositorio sea **público**. El código no contiene datos de clientes: están en Firebase (protegidos por las reglas) o en el navegador de cada persona.
+> GitHub Pages gratuito necesita que el repositorio sea **público**. El código no contiene datos de clientes: están en Supabase (protegidos por la política de acceso) o en el navegador de cada persona.
 
-## Trabajar en equipo (Firebase)
+## Trabajar en equipo (Supabase)
 
-Para que varias personas escriban y vean lo mismo. El plan gratuito de Firebase (Spark) es más que suficiente para un estudio pequeño.
+Para que varias personas escriban y vean lo mismo. El plan gratuito de Supabase no limita las lecturas ni las escrituras y da 500 MB de base de datos (la app gasta unos pocos MB al año).
 
-**1. Crear el proyecto** (una vez, con tu cuenta de Google)
-1. Entra en <https://console.firebase.google.com> → **Crear un proyecto** (por ejemplo «sao-planificador»). Google Analytics no hace falta.
-2. **Compilación → Authentication → Comenzar → Google** → Habilitar → Guardar.
-3. En **Authentication → Configuración → Dominios autorizados**, añade `javier530g.github.io` (`localhost` ya viene).
-4. **Compilación → Firestore Database → Crear base de datos** → ubicación `europe-southwest1 (Madrid)` → modo **producción**.
+**1. Crear el proyecto** (una vez)
+1. Entra en <https://supabase.com/dashboard> → **New project**. Nombre `saomen`, región **West EU (Paris)** o **Central EU (Frankfurt)**. Genera la contraseña de la base de datos y guárdala (la app no la usa).
+2. **SQL Editor → New query**: pega [supabase/esquema.sql](supabase/esquema.sql), cambia el email de la última línea por el tuyo y pulsa **Run**.
 
-**2. Reglas de seguridad**
-- En **Firestore → Reglas**, pega el contenido de [firestore.rules](firestore.rules) y pulsa **Publicar**.
+**2. Entrar con Google** (en Google Cloud, una vez)
+1. En <https://console.cloud.google.com>, elige o crea un proyecto → **APIs y servicios → Pantalla de consentimiento de OAuth** (Google Auth Platform): tipo **Externo**, nombre «Saó», tu email. En *Público*, pulsa **Publicar app**.
+2. **Clientes → Crear cliente → Aplicación web**. En *URI de redireccionamiento autorizados* pon `https://<ref>.supabase.co/auth/v1/callback`; lo encuentras en Supabase → **Authentication → Sign In / Providers → Google** como *Callback URL*.
+3. Copia el **ID de cliente** y el **secreto**. Pégalos en Supabase → **Authentication → Sign In / Providers → Google** → activar → **Save**.
+4. Supabase → **Authentication → URL Configuration**: *Site URL* `https://javier530g.github.io/SAOMEN/` y en *Redirect URLs* añade `https://javier530g.github.io/SAOMEN/` y `http://localhost:5173/`.
 
-**3. Lista de personas con acceso**
-- En **Firestore → Datos → Iniciar colección**: ID `config`, documento con ID `acceso`, campo `emails` de tipo **array** con los emails de Google del equipo, **en minúsculas** (uno por elemento).
-- Para dar o quitar acceso a alguien, edita esa lista. No hace falta tocar el código.
+**3. Conectar la app**
+- Supabase → **Project Settings → Data API / API Keys**: copia la *Project URL* y la clave *anon* / *publishable* y ponlas en [src/datos/supabaseConfig.ts](src/datos/supabaseConfig.ts) en lugar de `null`. Commit y push: GitHub Pages publica la nueva versión.
 
-**4. Conectar la app**
-1. **Configuración del proyecto (⚙) → Tus apps → Web (`</>`)** → registra la app (sin Hosting).
-2. Copia el objeto `firebaseConfig` y pégalo en [src/datos/firebaseConfig.ts](src/datos/firebaseConfig.ts) en lugar de `null`.
-3. Haz commit y push: GitHub Pages publica la nueva versión.
+**4. Lista de personas con acceso**
+- Supabase → **Table Editor → acceso → Insert row**: el email de Google de cada persona, **en minúsculas**. Para quitar a alguien, borra su fila. No hace falta tocar el código.
 
 **5. Pasar los datos que ya tenías**
-- Si ya habías metido datos en modo local, entra en la app con Google desde ese mismo navegador → **Ajustes → Cuenta → Subirlos a la nube**. También puedes importar una copia `.json`.
+- Si ya habías metido datos en modo local, entra con Google desde ese mismo navegador → **Ajustes → Cuenta → Subirlos a la nube**. También puedes importar una copia `.json`.
 
-La configuración de `firebaseConfig.ts` no es secreta: identifica el proyecto, pero quién puede leer y escribir lo deciden las reglas y la lista de emails.
+La URL y la clave *anon* no son secretas: identifican el proyecto, pero quién puede leer y escribir lo decide la política de [supabase/esquema.sql](supabase/esquema.sql) con la tabla `acceso`. La clave **service_role** / *secret* sí es secreta: no la pongas nunca en el código.
+
+> **Pausa por inactividad.** Supabase pausa los proyectos gratuitos que pasan **7 días sin usarse**. Si pasa, la app dirá que no puede conectar: entra en el panel de Supabase y pulsa **Restore project**. Los datos no se pierden.
 
 ## Datos y copias de seguridad
 
-- **Con Firebase**: los datos están en la nube y se ven desde cualquier dispositivo. La app guarda además una copia en caché, así que abre al instante y aguanta cortes breves de conexión. Las ediciones se envían al medio segundo de dejar de escribir.
+- **Con Supabase**: los datos están en la nube y se ven desde cualquier dispositivo. Al entrar se descarga todo y después solo llegan los cambios. Las ediciones se envían al medio segundo de dejar de escribir. Necesita conexión a internet.
 - **En modo local**: los datos se guardan **en este navegador**. Otro navegador u otro dispositivo empieza vacío.
-- **Ajustes → Copia de seguridad** exporta e importa todo en un `.json`. Exporta una copia de vez en cuando también con Firebase, por si alguien borra algo por error. La app avisa si la última copia tiene más de 7 días.
+- **Ajustes → Copia de seguridad** exporta e importa todo en un `.json`. Exporta una copia de vez en cuando también con Supabase, por si alguien borra algo por error. La app avisa si la última copia tiene más de 7 días.
 - Si dos personas editan **la misma pieza a la vez**, se queda la última versión guardada.
 - Por diseño **no se guardan datos sensibles** (teléfonos, emails, DNI, direcciones, datos bancarios). Solo nombre comercial, sector, color, plan, enlaces y notas de trabajo.
 
@@ -96,8 +96,8 @@ La configuración de `firebaseConfig.ts` no es secreta: identifica el proyecto, 
 ```
 src/
 ├─ modelo/      tipos.ts (modelo de datos) · catalogo.ts (textos, colores, campos)
-├─ datos/       Repositorio.ts (interfaz) · RepositorioLocal.ts (localStorage) · RepositorioFirebase.ts
-│               firebaseConfig.ts (configuración del proyecto o null)
+├─ datos/       Repositorio.ts (interfaz) · RepositorioLocal.ts (localStorage) · RepositorioSupabase.ts
+│               supabaseConfig.ts (configuración del proyecto o null)
 │               migraciones.ts (validación/normalización) · semilla.ts · demo.ts
 ├─ estado/      Acceso (login con Google y elección de repositorio) · DatosProvider (estado global) · Trabajo (mes y ficha abierta) · useAccionesMes
 ├─ logica/      funciones puras con tests: generar/copiar mes, progreso, filtros, fechas
@@ -109,7 +109,7 @@ src/
 
 ### Capa de datos
 
-Toda la app accede a los datos a través de la interfaz `Repositorio` ([src/datos/Repositorio.ts](src/datos/Repositorio.ts)). Hay dos implementaciones: localStorage y Firestore. En Firestore los datos están en `espacios/sao/{planes,clientes,meses,piezas,eventos}/{id}`, y los ajustes en `espacios/sao/config/ajustes`. [src/estado/Acceso.tsx](src/estado/Acceso.tsx) elige cuál usar; los componentes no saben de dónde vienen los datos.
+Toda la app accede a los datos a través de la interfaz `Repositorio` ([src/datos/Repositorio.ts](src/datos/Repositorio.ts)). Hay dos implementaciones: localStorage y Supabase. En Supabase todo está en la tabla `documentos` (`espacio`, `coleccion`, `id`, `datos` en JSON): una fila por plan, cliente, mes, pieza y evento, y los ajustes en la fila `config/ajustes`. Así el modelo puede crecer sin migraciones de tablas. [src/estado/Acceso.tsx](src/estado/Acceso.tsx) elige cuál usar; los componentes no saben de dónde vienen los datos.
 
 ## Decisiones principales
 

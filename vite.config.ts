@@ -12,7 +12,5 @@ const NOMBRE_REPOSITORIO = 'SAOMEN';
 export default defineConfig(({ command }) => ({
   plugins: [react()],
   base: command === 'build' ? `/${NOMBRE_REPOSITORIO}/` : '/',
-  // Con Firebase el paquete ocupa ~950 kB (~280 kB comprimido): normal para esta app.
-  build: { chunkSizeWarningLimit: 1200 },
   test: { environment: 'node' },
 }));

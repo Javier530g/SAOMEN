@@ -2,8 +2,8 @@ import type { Ajustes, Cliente, DatosApp, Evento, Id, MesCliente, Pieza, Plan } 
 
 /**
  * Capa de acceso a datos. La interfaz no depende de localStorage: para pasar
- * a Firebase basta con escribir otra clase que la implemente (p. ej.
- * RepositorioFirebase con Firestore) y cambiarla en `datos/index.ts`.
+ * a la nube basta con otra clase que la implemente (RepositorioSupabase)
+ * y elegirla en estado/Acceso.tsx.
  *
  * Todos los métodos son asíncronos aunque localStorage no lo necesite, para
  * que los componentes no cambien al usar un backend real.
@@ -30,7 +30,7 @@ export interface Repositorio {
   reemplazarTodo(datos: DatosApp): Promise<void>;
   /**
    * Avisa cuando los datos cambian desde fuera (otra pestaña con
-   * localStorage, otro usuario con Firebase). Devuelve la función para
+   * localStorage, otro usuario con Supabase). Devuelve la función para
    * cancelar la suscripción.
    */
   suscribir(alCambiar: () => void): () => void;

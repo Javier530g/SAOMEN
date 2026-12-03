@@ -14,7 +14,7 @@
     "@fontsource/amiko": "^5.3.0",
     "@fontsource/cormorant-garamond": "^5.3.0",
     "@react-pdf/renderer": "^4.9.2",
-    "firebase": "^13.4.0",
+    "@supabase/supabase-js": "^2.120.0",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
     "react-router-dom": "^7.18.7"
