@@ -1,6 +1,7 @@
 import { NavLink, Navigate, Route, Routes } from 'react-router-dom';
 import { Icono, type NombreIcono } from './componentes/Icono';
 import { TrabajoProvider } from './estado/Trabajo';
+import { useSesion } from './estado/Acceso';
 import { FichaPieza } from './pantallas/FichaPieza';
 import { FichaEvento } from './pantallas/FichaEvento';
 import { MoverPieza } from './componentes/MoverPieza';
@@ -39,6 +40,7 @@ export default function App() {
           ))}
         </nav>
         <main className="contenido">
+          <BandaConexion />
           <Routes>
             <Route path="/" element={<PantallaHoy />} />
             <Route path="/calendario" element={<PantallaCalendario />} />
@@ -54,5 +56,23 @@ export default function App() {
         <MoverPieza />
       </div>
     </TrabajoProvider>
+  );
+}
+
+/** Sin cobertura: se sigue trabajando con la copia del dispositivo y se avisa de lo pendiente. */
+function BandaConexion() {
+  const { conexion } = useSesion();
+  if (!conexion || conexion.enLinea) return null;
+  const n = conexion.pendientes;
+  return (
+    <div className="banda-conexion" role="status">
+      <Icono nombre="alerta" tam={16} />
+      <span>
+        <b>Sin conexión.</b>{' '}
+        {n
+          ? `${n === 1 ? '1 cambio se enviará' : `${n} cambios se enviarán`} en cuanto vuelva la red.`
+          : 'Puedes seguir trabajando: se guarda en este dispositivo.'}
+      </span>
+    </div>
   );
 }

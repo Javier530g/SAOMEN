@@ -38,7 +38,17 @@ export function DatosProvider({ children, repositorio }: { children: ReactNode; 
   datosRef.current = datos;
   const aviso = useAviso();
 
-  const recargar = useCallback(async () => setDatos(await repo.cargarTodo()), [repo]);
+  const [sinCarga, setSinCarga] = useState(false);
+  const recargar = useCallback(async () => {
+    try {
+      setDatos(await repo.cargarTodo());
+      setSinCarga(false);
+    } catch (e) {
+      // Solo pasa la primera vez en un dispositivo y sin conexión: no hay nada que enseñar.
+      console.error(e);
+      if (!datosRef.current) setSinCarga(true);
+    }
+  }, [repo]);
 
   useEffect(() => {
     recargar();
@@ -141,6 +151,17 @@ export function DatosProvider({ children, repositorio }: { children: ReactNode; 
     };
   }, [repo, recargar, aviso]);
 
+  if (!datos && sinCarga) {
+    return (
+      <div className="cargando cargando-error">
+        <p>No hay conexión y este dispositivo todavía no tiene los datos guardados.</p>
+        <p className="tenue pequeno">La primera vez hace falta internet; después la app funciona también sin cobertura.</p>
+        <button className="boton boton-primario" onClick={() => location.reload()}>
+          Reintentar
+        </button>
+      </div>
+    );
+  }
   if (!datos) return <div className="cargando">Cargando…</div>;
   return <Contexto.Provider value={{ datos, acciones }}>{children}</Contexto.Provider>;
 }

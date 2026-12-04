@@ -124,6 +124,23 @@ textarea {
   min-height: 100vh;
   color: var(--texto-2);
 }
+.cargando-error { align-content: center; gap: 10px; padding: 24px; text-align: center; color: var(--texto); }
+.cargando-error p { margin: 0; max-width: 34ch; }
+
+/* Sin cobertura */
+.banda-conexion {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 12px;
+  padding: 8px 12px;
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--e-grabado) 18%, var(--superficie));
+  color: var(--texto);
+  font-size: 0.88rem;
+  line-height: 1.35;
+}
+.banda-conexion svg { flex: none; color: color-mix(in srgb, var(--e-grabado) 60%, var(--texto)); }
 
 .oculto-visual {
   position: absolute !important;

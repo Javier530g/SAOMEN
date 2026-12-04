@@ -1,19 +1,31 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { SupabaseClient } from '@supabase/supabase-js';
-import { RepositorioSupabase } from './RepositorioSupabase';
+import { RepositorioSupabase as RepositorioReal } from './RepositorioSupabase';
+import { copiaEnMemoria, type CopiaLocal } from './copiaLocal';
 import { datosIniciales } from './semilla';
 
 type Fila = { espacio: string; coleccion: string; id: string; datos: unknown; origen: string | null };
 type Cambio = { eventType: 'INSERT' | 'UPDATE' | 'DELETE'; new: Partial<Fila>; old: Partial<Fila> };
 
-/** Supabase de mentira: una tabla en memoria y un canal de tiempo real. */
+/** En los tests la copia del dispositivo va en memoria. */
+class RepositorioSupabase extends RepositorioReal {
+  constructor(db: SupabaseClient, espacio: string, copia: CopiaLocal = copiaEnMemoria()) {
+    super(db, espacio, copia);
+  }
+}
+
+const SIN_RED = { message: 'TypeError: Failed to fetch' };
+
+/** Supabase de mentira: una tabla en memoria y un canal de tiempo real. Se le puede cortar la red y la sesión. */
 function falsoSupabase() {
   const tabla = new Map<string, Fila>();
+  const estado = { sinRed: false, sinSesion: false };
   const clave = (f: Pick<Fila, 'espacio' | 'coleccion' | 'id'>) => `${f.espacio}|${f.coleccion}|${f.id}`;
   let alCambiar: ((c: Cambio) => void) | null = null;
   const emitir = (c: Cambio) => alCambiar?.(c);
 
   const db = {
+    auth: { getSession: async () => ({ data: { session: estado.sinSesion ? null : {} } }) },
     channel: () => {
       const canal = {
         on: (_t: string, _f: unknown, cb: (c: Cambio) => void) => ((alCambiar = cb), canal),
@@ -34,9 +46,14 @@ function falsoSupabase() {
         in: (_k: string, ids: string[]) => ((enIds = ids), consulta),
         order: () => consulta,
         range: (a: number, b: number) => ((rango = [a, b]), consulta),
-        then: (ok: (r: { data: Fila[]; error: null }) => void) =>
-          ok({ data: [...tabla.values()].filter(coincide).slice(rango[0], rango[1] + 1), error: null }),
+        then: (ok: (r: { data: Fila[] | null; error: unknown }) => void) =>
+          ok(
+            estado.sinRed
+              ? { data: null, error: SIN_RED }
+              : { data: [...tabla.values()].filter(coincide).slice(rango[0], rango[1] + 1), error: null },
+          ),
         upsert: async (filas: Fila[]) => {
+          if (estado.sinRed) return { error: SIN_RED };
           for (const f of filas) {
             const existia = tabla.has(clave(f));
             const copia = structuredClone(f);
@@ -49,6 +66,7 @@ function falsoSupabase() {
           const borrar = {
             eq: (k: string, v: unknown) => (filtros.push([k, v]), borrar),
             in: (_k: string, ids: string[]) => {
+              if (estado.sinRed) return Promise.resolve({ error: SIN_RED });
               enIds = ids;
               for (const f of [...tabla.values()].filter(coincide)) {
                 tabla.delete(clave(f));
@@ -63,15 +81,22 @@ function falsoSupabase() {
       return consulta;
     },
   };
-  return { db: db as unknown as SupabaseClient, tabla, emitir };
+  return { db: db as unknown as SupabaseClient, tabla, emitir, estado };
 }
 
 const espera = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 describe('RepositorioSupabase', () => {
+  /** Eventos de la ventana (online, pagehide…) para poder lanzarlos a mano. */
+  let ventana: Record<string, (() => void)[]>;
   beforeEach(() => {
+    ventana = {};
     vi.stubGlobal('document', { visibilityState: 'visible', addEventListener() {}, removeEventListener() {} });
-    vi.stubGlobal('window', { addEventListener() {}, removeEventListener() {} });
+    vi.stubGlobal('window', {
+      addEventListener: (tipo: string, f: () => void) => (ventana[tipo] ??= []).push(f),
+      removeEventListener() {},
+    });
+    vi.spyOn(console, 'warn').mockImplementation(() => {});
   });
   afterEach(() => vi.unstubAllGlobals());
 
@@ -152,5 +177,94 @@ describe('RepositorioSupabase', () => {
     expect([...sb.tabla.keys()].filter((k) => k.startsWith('sao|planes|'))).toHaveLength(1);
     const otro = await new RepositorioSupabase(sb.db, 'sao').cargarTodo();
     expect(otro.planes).toHaveLength(1);
+  });
+
+  it('sin cobertura guarda el cambio en el dispositivo y lo envía al volver la red', async () => {
+    const sb = falsoSupabase();
+    const copia = copiaEnMemoria();
+    const repo = new RepositorioSupabase(sb.db, 'sao', copia);
+    await repo.cargarTodo();
+    const plan = (await repo.planes.listar())[0];
+    const conexion = vi.fn();
+    repo.suscribirConexion(conexion);
+
+    sb.estado.sinRed = true;
+    await repo.planes.guardar({ ...plan, nombre: 'Sin red' });
+    await espera(700);
+    expect((sb.tabla.get(`sao|planes|${plan.id}`)?.datos as { nombre: string }).nombre).toBe(plan.nombre);
+    expect(repo.estadoConexion()).toEqual({ enLinea: false, pendientes: 1 });
+    expect(copia.salida.has(`planes/${plan.id}`)).toBe(true);
+    expect((copia.docs.get(`planes/${plan.id}`) as { nombre: string }).nombre).toBe('Sin red');
+    expect(conexion).toHaveBeenCalled();
+
+    sb.estado.sinRed = false;
+    ventana.online.forEach((f) => f());
+    await espera(50);
+    expect((sb.tabla.get(`sao|planes|${plan.id}`)?.datos as { nombre: string }).nombre).toBe('Sin red');
+    expect(repo.estadoConexion()).toEqual({ enLinea: true, pendientes: 0 });
+    await espera(200);
+    expect(copia.salida.size).toBe(0);
+  });
+
+  it('abre sin cobertura con la copia del dispositivo, incluidos los cambios sin enviar', async () => {
+    const sb = falsoSupabase();
+    const copia = copiaEnMemoria();
+    const primero = new RepositorioSupabase(sb.db, 'sao', copia);
+    await primero.cargarTodo();
+    const plan = (await primero.planes.listar())[0];
+    sb.estado.sinRed = true;
+    await primero.planes.eliminar(plan.id);
+    primero.cerrar(); // se cierra la app sin haber podido enviarlo
+    await espera(200);
+
+    const segundo = new RepositorioSupabase(sb.db, 'sao', copia);
+    const datos = await segundo.cargarTodo();
+    expect(datos.planes.some((p) => p.id === plan.id)).toBe(false);
+    expect(datos.planes.length).toBe(datosIniciales().planes.length - 1);
+    expect(segundo.estadoConexion().pendientes).toBe(1);
+    expect(sb.tabla.has(`sao|planes|${plan.id}`)).toBe(true);
+
+    sb.estado.sinRed = false;
+    ventana.online.forEach((f) => f());
+    await espera(50);
+    expect(sb.tabla.has(`sao|planes|${plan.id}`)).toBe(false);
+  });
+
+  it('se pone al día con lo que otros cambiaron mientras no había cobertura', async () => {
+    const sb = falsoSupabase();
+    const copia = copiaEnMemoria();
+    await new RepositorioSupabase(sb.db, 'sao', copia).cargarTodo();
+    await espera(200);
+    const [a, b] = [...sb.tabla.values()].filter((f) => f.coleccion === 'planes');
+    sb.tabla.set(`sao|planes|${a.id}`, { ...a, datos: { ...(a.datos as object), nombre: 'Cambiado fuera' } });
+    sb.tabla.delete(`sao|planes|${b.id}`);
+
+    const repo = new RepositorioSupabase(sb.db, 'sao', copia);
+    const aviso = vi.fn();
+    repo.suscribir(aviso);
+    await repo.cargarTodo(); // abre con la copia…
+    await espera(50); // …y se actualiza por detrás
+    const planes = await repo.planes.listar();
+    expect(planes.find((p) => p.id === a.id)?.nombre).toBe('Cambiado fuera');
+    expect(planes.some((p) => p.id === b.id)).toBe(false);
+    expect(aviso).toHaveBeenCalled();
+  });
+
+  it('si Supabase no reconoce la sesión no vacía la copia ni siembra datos de ejemplo', async () => {
+    const sb = falsoSupabase();
+    const copia = copiaEnMemoria();
+    await new RepositorioSupabase(sb.db, 'sao', copia).cargarTodo();
+    await espera(200);
+    const antes = copia.docs.size;
+
+    sb.estado.sinSesion = true;
+    const repo = new RepositorioSupabase(sb.db, 'sao', copia);
+    const datos = await repo.cargarTodo();
+    await espera(50);
+    expect(datos.planes.length).toBe(datosIniciales().planes.length);
+    expect(copia.docs.size).toBe(antes);
+
+    // Primera vez en un dispositivo sin sesión válida: error, nada de datos de ejemplo.
+    await expect(new RepositorioSupabase(sb.db, 'sao').cargarTodo()).rejects.toThrow();
   });
 });

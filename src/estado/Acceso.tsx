@@ -2,7 +2,8 @@ import { createContext, useContext, useEffect, useMemo, useRef, useState, type R
 import { createClient, type SupabaseClient, type User } from '@supabase/supabase-js';
 import type { Repositorio } from '../datos/Repositorio';
 import { RepositorioLocal } from '../datos/RepositorioLocal';
-import { RepositorioSupabase } from '../datos/RepositorioSupabase';
+import { RepositorioSupabase, type EstadoConexion } from '../datos/RepositorioSupabase';
+import { copiaIndexedDB } from '../datos/copiaLocal';
 import { Isotipo } from '../componentes/Isotipo';
 import { ESPACIO, supabaseConfig } from '../datos/supabaseConfig';
 
@@ -13,6 +14,10 @@ import { ESPACIO, supabaseConfig } from '../datos/supabaseConfig';
  *   tabla `acceso`. Todos ven lo mismo en tiempo real.
  *
  * La sesión se guarda en el navegador y se renueva sola: no caduca por tiempo.
+ *
+ * Sin cobertura: si en este dispositivo ya se entró con acceso, se deja pasar
+ * con la copia guardada aunque no se pueda comprobar nada con Supabase; al
+ * volver la red, la sesión se renueva y los cambios se envían solos.
  */
 
 interface Sesion {
@@ -20,9 +25,11 @@ interface Sesion {
   email: string | null;
   nombre: string | null;
   cerrarSesion: () => void;
+  /** Solo en la nube: si hay conexión y cuántos cambios faltan por enviar. */
+  conexion: EstadoConexion | null;
 }
 
-const Contexto = createContext<Sesion>({ modo: 'local', email: null, nombre: null, cerrarSesion: () => {} });
+const Contexto = createContext<Sesion>({ modo: 'local', email: null, nombre: null, cerrarSesion: () => {}, conexion: null });
 export const useSesion = () => useContext(Contexto);
 
 let cliente: SupabaseClient | null = null;
@@ -34,6 +41,35 @@ function supabase() {
     auth: { flowType: 'pkce', persistSession: true, autoRefreshToken: true, detectSessionInUrl: true },
   });
   return cliente;
+}
+
+/** Última cuenta a la que Supabase confirmó el acceso en este dispositivo. */
+const CLAVE_ACCESO = 'saomen:acceso';
+const accesoRecordado = () => localStorage.getItem(CLAVE_ACCESO);
+
+/**
+ * Sin red, Supabase no da por buena una sesión cuyo token ha caducado (dura
+ * una hora) aunque la siga guardando para renovarla luego. Si es la de alguien
+ * que ya tenía acceso aquí, se usa esa persona mientras vuelve la conexión.
+ */
+function usuarioSinConexion(): User | null {
+  if (!supabaseConfig) return null;
+  try {
+    const ref = new URL(supabaseConfig.url).hostname.split('.')[0];
+    const guardada = JSON.parse(localStorage.getItem(`sb-${ref}-auth-token`) ?? 'null') as { user?: User } | null;
+    const usuario = guardada?.user;
+    return usuario && usuario.id === accesoRecordado() ? usuario : null;
+  } catch {
+    return null;
+  }
+}
+
+/** Olvida el acceso y borra la copia de los datos de este dispositivo. */
+function olvidarDispositivo() {
+  localStorage.removeItem(CLAVE_ACCESO);
+  copiaIndexedDB(ESPACIO)
+    .borrar()
+    .catch((e) => console.error(e));
 }
 
 /** Quita de la barra de direcciones lo que añade Google al volver (?code=…). */
@@ -67,7 +103,8 @@ export function Acceso({ children }: { children: (repo: Repositorio) => ReactNod
     const error = errorEnUrl();
     const { data } = sb.auth.onAuthStateChange((_evento, sesion) => {
       // Solo cambia el objeto si cambia la persona (la renovación del token no cuenta).
-      setUsuario((antes) => (antes && sesion?.user && antes.id === sesion.user.id ? antes : (sesion?.user ?? null)));
+      const actual = sesion?.user ?? usuarioSinConexion();
+      setUsuario((antes) => (antes && actual && antes.id === actual.id ? antes : actual));
       if (sesion) limpiarUrl();
       else if (error) setEstado({ fase: 'sin-sesion', error });
     });
@@ -88,9 +125,16 @@ export function Acceso({ children }: { children: (repo: Repositorio) => ReactNod
     sb.rpc('tiene_acceso').then(({ data, error }) => {
       if (!vigente) return;
       if (error) {
-        console.error(error);
-        setEstado({ fase: 'error', usuario });
-      } else setEstado({ fase: data ? 'dentro' : 'sin-permiso', usuario });
+        // Sin conexión: si ya entró antes en este dispositivo, adelante con la copia guardada.
+        console.warn(error);
+        setEstado({ fase: accesoRecordado() === usuario.id ? 'dentro' : 'error', usuario });
+      } else if (data) {
+        localStorage.setItem(CLAVE_ACCESO, usuario.id);
+        setEstado({ fase: 'dentro', usuario });
+      } else {
+        olvidarDispositivo();
+        setEstado({ fase: 'sin-permiso', usuario });
+      }
     });
     return () => {
       vigente = false;
@@ -109,7 +153,29 @@ export function Acceso({ children }: { children: (repo: Repositorio) => ReactNod
     anterior.current = repo;
   }, [repo]);
 
-  const salir = () => void sb?.auth.signOut();
+  // Si hay conexión y cambios por enviar (de los que el resto aún no sabe).
+  const [conexion, setConexion] = useState<EstadoConexion | null>(null);
+  useEffect(() => {
+    if (!(repo instanceof RepositorioSupabase)) return setConexion(null);
+    const actualizar = () => setConexion(repo.estadoConexion());
+    actualizar();
+    const quitar = repo.suscribirConexion(actualizar);
+    return () => void quitar();
+  }, [repo]);
+
+  const salir = () => {
+    const pendientes = repo instanceof RepositorioSupabase ? repo.estadoConexion().pendientes : 0;
+    if (
+      pendientes &&
+      !window.confirm(
+        `Hay ${pendientes === 1 ? '1 cambio' : `${pendientes} cambios`} sin enviar por falta de conexión. Si cierras sesión se perderán. ¿Cerrar sesión igualmente?`,
+      )
+    )
+      return;
+    if (repo instanceof RepositorioSupabase) repo.cerrar();
+    olvidarDispositivo();
+    void sb?.auth.signOut();
+  };
   const entrar = async () => {
     if (!sb) return;
     const { error } = await sb.auth.signInWithOAuth({
@@ -121,7 +187,7 @@ export function Acceso({ children }: { children: (repo: Repositorio) => ReactNod
 
   if (!sb && repo) {
     return (
-      <Contexto.Provider value={{ modo: 'local', email: null, nombre: null, cerrarSesion: () => {} }}>
+      <Contexto.Provider value={{ modo: 'local', email: null, nombre: null, cerrarSesion: () => {}, conexion: null }}>
         {children(repo)}
       </Contexto.Provider>
     );
@@ -136,6 +202,7 @@ export function Acceso({ children }: { children: (repo: Repositorio) => ReactNod
           email: estado.usuario.email ?? null,
           nombre: (meta.full_name ?? meta.name ?? null) as string | null,
           cerrarSesion: salir,
+          conexion,
         }}
       >
         {children(repo)}

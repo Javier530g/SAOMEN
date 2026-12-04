@@ -71,15 +71,16 @@ Para que varias personas escriban y vean lo mismo. El plan gratuito de Supabase 
 - Supabase → **Table Editor → acceso → Insert row**: el email de Google de cada persona, **en minúsculas**. Para quitar a alguien, borra su fila. No hace falta tocar el código.
 
 **5. Pasar los datos que ya tenías**
-- Si ya habías metido datos en modo local, entra con Google desde ese mismo navegador → **Ajustes → Cuenta → Subirlos a la nube**. También puedes importar una copia `.json`.
+- **Desde Firebase** (la versión anterior): antes de publicar el cambio, en la app de siempre → **Ajustes → Copia de seguridad → Exportar**. Ya con Supabase, entra → **Ajustes → Copia de seguridad → Importar** ese `.json`.
+- Si habías metido datos en modo local, entra con Google desde ese mismo navegador → **Ajustes → Cuenta → Subirlos a la nube**.
 
 La URL y la clave *anon* no son secretas: identifican el proyecto, pero quién puede leer y escribir lo decide la política de [supabase/esquema.sql](supabase/esquema.sql) con la tabla `acceso`. La clave **service_role** / *secret* sí es secreta: no la pongas nunca en el código.
 
-> **Pausa por inactividad.** Supabase pausa los proyectos gratuitos que pasan **7 días sin usarse**. Si pasa, la app dirá que no puede conectar: entra en el panel de Supabase y pulsa **Restore project**. Los datos no se pierden.
+> **Pausa por inactividad.** Supabase pausa los proyectos gratuitos que pasan **7 días sin usarse**. Para que no pase en vacaciones, la tarea de GitHub [Mantener Supabase despierto](.github/workflows/supabase-despierto.yml) hace una consulta mínima cada día. GitHub desactiva las tareas programadas de un repositorio que lleva **60 días sin cambios** (avisa por email); se reactiva en **Actions → Mantener Supabase despierto → Enable workflow**. Si aun así se pausara, en el panel de Supabase → **Restore project**; los datos no se pierden.
 
 ## Datos y copias de seguridad
 
-- **Con Supabase**: los datos están en la nube y se ven desde cualquier dispositivo. Al entrar se descarga todo y después solo llegan los cambios. Las ediciones se envían al medio segundo de dejar de escribir. Necesita conexión a internet.
+- **Con Supabase**: los datos están en la nube y se ven desde cualquier dispositivo. Cada dispositivo guarda además una copia (IndexedDB), así que la app abre al momento y **funciona sin cobertura**: lo que se cambia se guarda en el dispositivo y se envía solo cuando vuelve la red (arriba sale «Sin conexión» mientras tanto). La primera vez en un dispositivo sí hace falta internet. Al cerrar sesión se borra la copia de ese dispositivo.
 - **En modo local**: los datos se guardan **en este navegador**. Otro navegador u otro dispositivo empieza vacío.
 - **Ajustes → Copia de seguridad** exporta e importa todo en un `.json`. Exporta una copia de vez en cuando también con Supabase, por si alguien borra algo por error. La app avisa si la última copia tiene más de 7 días.
 - Si dos personas editan **la misma pieza a la vez**, se queda la última versión guardada.
