@@ -10,7 +10,7 @@ import { BarraProgreso, Campo, SelectorMes, TextoAuto, Vacio, resumenPlan } from
 import { Icono } from '../componentes/Icono';
 import { Menu } from '../componentes/Menu';
 import { Modal } from '../componentes/Modal';
-import { TablaMes } from '../componentes/TablaMes';
+import { TablaMes, useTablaCompacta } from '../componentes/TablaMes';
 import { GuionesMes } from '../componentes/GuionesMes';
 import { VistaCalendario } from '../componentes/VistaCalendario';
 import { MenuExportar } from '../componentes/MenuExportar';
@@ -36,6 +36,7 @@ export function PantallaClienteMes() {
   const [editando, setEditando] = useState<Cliente | null>(null);
   const [copiando, setCopiando] = useState(false);
   const [verNotas, setVerNotas] = useState(false);
+  const [compacta, setCompacta] = useTablaCompacta();
 
   const cliente = datos.clientes.find((c) => c.id === id);
   const piezas = useMemo(() => datos.piezas.filter((p) => p.clienteId === id && p.mes === mes), [datos.piezas, id, mes]);
@@ -153,6 +154,16 @@ export function PantallaClienteMes() {
             <Icono nombre={icono} tam={18} /> {texto}
           </button>
         ))}
+        {pestana === 'tabla' && piezas.length > 0 && (
+          <button
+            className="pestanas-extra boton-icono"
+            onClick={() => setCompacta(!compacta)}
+            aria-label={compacta ? 'Ver en tarjetas' : 'Ver compacta'}
+            title={compacta ? 'Ver en tarjetas' : 'Ver compacta'}
+          >
+            <Icono nombre={compacta ? 'cuadricula' : 'lista'} tam={18} />
+          </button>
+        )}
       </div>
 
       {piezas.length === 0 && pestana !== 'calendario' ? (
@@ -178,7 +189,7 @@ export function PantallaClienteMes() {
       {piezas.length === 0 && pestana !== 'calendario' ? (
         <TablaMes piezas={[]} clienteId={cliente.id} mes={mes} />
       ) : pestana === 'tabla' ? (
-        <TablaMes piezas={piezas} clienteId={cliente.id} mes={mes} />
+        <TablaMes piezas={piezas} clienteId={cliente.id} mes={mes} compacta={compacta} />
       ) : pestana === 'calendario' ? (
         <VistaCalendario mes={mes} piezas={piezas} eventos={eventos} clienteFijo={cliente.id} />
       ) : (

@@ -405,12 +405,75 @@
 .celda-copy:empty, .celda-objetivo:empty { display: none; }
 
 /* Estados con los colores del doc: editado = cian, subido = rosa */
-.fila-tabla.fila-editado { background: color-mix(in srgb, var(--e-editado) 14%, var(--superficie)); border-color: color-mix(in srgb, var(--e-editado) 45%, var(--borde)); }
-.fila-tabla.fila-subido { background: color-mix(in srgb, var(--e-subido) 10%, var(--superficie)); border-color: color-mix(in srgb, var(--e-subido) 35%, var(--borde)); }
+:is(.fila-tabla, .fila-compacta).fila-editado { background: color-mix(in srgb, var(--e-editado) 14%, var(--superficie)); }
+:is(.fila-tabla, .fila-compacta).fila-subido { background: color-mix(in srgb, var(--e-subido) 10%, var(--superficie)); }
+:is(.fila-tabla, .fila-compacta).fila-grabado { background: color-mix(in srgb, var(--e-grabado) 10%, var(--superficie)); }
+:is(.fila-tabla, .fila-compacta).fila-retrasada { box-shadow: inset 4px 0 0 var(--peligro); }
+.fila-tabla.fila-editado { border-color: color-mix(in srgb, var(--e-editado) 45%, var(--borde)); }
+.fila-tabla.fila-subido { border-color: color-mix(in srgb, var(--e-subido) 35%, var(--borde)); }
 .fila-tabla.fila-subido .celda-titulo,
-.fila-tabla.fila-subido .celda-contenido textarea { text-decoration: line-through; color: var(--texto-2); }
-.fila-tabla.fila-grabado { background: color-mix(in srgb, var(--e-grabado) 10%, var(--superficie)); }
-.fila-tabla.fila-retrasada { box-shadow: inset 4px 0 0 var(--peligro); }
+.fila-tabla.fila-subido .celda-contenido textarea,
+.fila-compacta.fila-subido .fila-compacta-titulo { text-decoration: line-through; color: var(--texto-2); }
+
+/* Móvil y tablet, vista compacta: una línea por pieza dentro de un solo bloque */
+.tabla-compacta {
+  gap: 0;
+  border: 1px solid var(--borde);
+  border-radius: var(--radio);
+  background: var(--superficie);
+  overflow: hidden;
+}
+.fila-compacta {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding-right: 8px;
+  border-top: 1px solid var(--borde);
+}
+.fila-compacta:first-child { border-top: none; }
+.fila-compacta-cuerpo {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 54px;
+  padding: 7px 4px 7px 12px;
+  border: none;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.fila-compacta-cuerpo > svg { flex: none; color: var(--color-cliente, var(--texto-2)); }
+.fila-compacta-textos { min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.fila-compacta-titulo {
+  font-weight: 650;
+  line-height: 1.25;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  overflow: hidden;
+}
+.fila-compacta-meta { display: flex; align-items: center; gap: 4px; min-width: 0; font-size: 0.8rem; color: var(--texto-2); white-space: nowrap; }
+.fila-compacta .select-estado { flex: none; min-height: 30px !important; padding: 2px 10px !important; font-size: 0.8rem !important; }
+.tabla-compacta .alta-tabla { border-radius: 0; border-top: 1px solid var(--borde); }
+
+/* Botón compacta/tarjetas: solo donde no cabe la tabla */
+.pestanas .pestanas-extra { display: inline-grid; margin-left: auto; align-self: center; flex: none; padding: 0; border-bottom: none; }
+@media (min-width: 960px) { .pestanas .pestanas-extra { display: none; } }
+
+/* Móvil: cabecera del mes más baja para que se vean más piezas */
+@media (max-width: 719px) {
+  .panel-mes { gap: 10px; padding: 12px; }
+  .panel-mes-estado > .campo-etiqueta { display: none; }
+  .panel-mes .segmentado { display: flex; width: 100%; }
+  .panel-mes .segmentado button { flex: 1 1 auto; justify-content: center; padding: 0 8px; }
+  .panel-mes-acciones .boton { min-height: 36px; padding: 0 12px; font-size: 0.9rem; }
+  .pestanas [role='tab'] svg { display: none; }
+}
 
 /* Inputs que parecen texto del doc hasta que se tocan */
 .celda-input,

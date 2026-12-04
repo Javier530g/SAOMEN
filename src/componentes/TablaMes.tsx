@@ -5,19 +5,38 @@ import { ETIQUETA_TIPO, etiquetaCampo, etiquetaEstado } from '../modelo/catalogo
 import { useDatos } from '../estado/DatosProvider';
 import { useTrabajo } from '../estado/Trabajo';
 import { fechaCorta, mesDeFecha } from '../logica/fechas';
-import { conEstado, conFecha, estaRetrasada, nuevaPieza, ordenarPiezas } from '../logica/piezas';
+import { conEstado, conFecha, estaRetrasada, nuevaPieza, ordenarPiezas, tituloVisible } from '../logica/piezas';
 import { Icono, ICONO_TIPO } from './Icono';
-import { TextoAuto } from './comunes';
+import { PuntosAviso, TextoAuto } from './comunes';
+import { useMedia } from './useMedia';
 import { useAviso } from './Avisos';
+
+const CLAVE_DETALLE = 'saomen:tablaDetalle';
+
+/**
+ * En móvil y tablet la tabla se ve compacta (una línea por pieza) o en
+ * tarjetas editables. Se recuerda en el dispositivo.
+ */
+export function useTablaCompacta(): [boolean, (v: boolean) => void] {
+  const [compacta, setEstado] = useState(() => localStorage.getItem(CLAVE_DETALLE) !== '1');
+  const set = (v: boolean) => {
+    if (v) localStorage.removeItem(CLAVE_DETALLE);
+    else localStorage.setItem(CLAVE_DETALLE, '1');
+    setEstado(v);
+  };
+  return [compacta, set];
+}
 
 /**
  * El doc mensual convertido en tabla editable: mismas columnas
  * (Tipo · Objetivo · Contenido · Copy · Fecha) + Estado. Se escribe
- * directamente en cada celda y se guarda solo. En móvil cada fila es una
- * tarjeta.
+ * directamente en cada celda y se guarda solo. En pantallas estrechas cada
+ * fila es una línea compacta o, si se prefiere, una tarjeta editable.
  */
-export function TablaMes({ piezas, clienteId, mes }: { piezas: Pieza[]; clienteId: Id; mes: Mes }) {
+export function TablaMes({ piezas, clienteId, mes, compacta = false }: { piezas: Pieza[]; clienteId: Id; mes: Mes; compacta?: boolean }) {
   const { datos } = useDatos();
+  const estrecha = useMedia('(max-width: 959px)');
+  const enLineas = compacta && estrecha;
   const ordenadas = ordenarPiezas(piezas);
   const activo = (campo: CampoOpcional, tipo?: TipoPieza) =>
     tipo ? datos.ajustes.camposActivos[tipo].includes(campo) : TIPOS_PIEZA.some((t) => datos.ajustes.camposActivos[t].includes(campo));
@@ -27,8 +46,8 @@ export function TablaMes({ piezas, clienteId, mes }: { piezas: Pieza[]; clienteI
   };
 
   return (
-    <div className={`tabla-mes ${columnas.objetivo ? '' : 'sin-objetivo'} ${columnas.copy ? '' : 'sin-copy'}`}>
-      {ordenadas.length > 0 && (
+    <div className={`tabla-mes ${enLineas ? 'tabla-compacta' : ''} ${columnas.objetivo ? '' : 'sin-objetivo'} ${columnas.copy ? '' : 'sin-copy'}`}>
+      {ordenadas.length > 0 && !enLineas && (
       <div className="tabla-cabecera" aria-hidden="true">
         <span>Tipo</span>
         {columnas.objetivo && <span>Objetivo</span>}
@@ -39,9 +58,13 @@ export function TablaMes({ piezas, clienteId, mes }: { piezas: Pieza[]; clienteI
         <span />
       </div>
       )}
-      {ordenadas.map((p) => (
-        <FilaEditable key={p.id} pieza={p} ajustes={datos.ajustes} />
-      ))}
+      {ordenadas.map((p) =>
+        enLineas ? (
+          <FilaCompacta key={p.id} pieza={p} ajustes={datos.ajustes} />
+        ) : (
+          <FilaEditable key={p.id} pieza={p} ajustes={datos.ajustes} />
+        ),
+      )}
       <AltaEnTabla clienteId={clienteId} mes={mes} />
     </div>
   );
@@ -174,6 +197,45 @@ function FilaEditable({ pieza: p, ajustes }: { pieza: Pieza; ajustes: Ajustes })
           <Icono nombre={ve('guion') && p.guion.trim() ? 'guion' : 'der'} />
         </button>
       </div>
+    </div>
+  );
+}
+
+/** Una línea por pieza: tipo, título, día y avisos; el estado se cambia ahí mismo y lo demás en la ficha. */
+function FilaCompacta({ pieza: p, ajustes }: { pieza: Pieza; ajustes: Ajustes }) {
+  const { acciones } = useDatos();
+  const { abrirPieza } = useTrabajo();
+  const retrasada = estaRetrasada(p);
+  const objetivo = ajustes.camposActivos[p.tipo].includes('objetivo') ? p.objetivo : '';
+
+  return (
+    <div className={`fila-compacta fila-${p.estado} ${retrasada ? 'fila-retrasada' : ''}`}>
+      <button className="fila-compacta-cuerpo" onClick={() => abrirPieza(p.id)} aria-label={`${ETIQUETA_TIPO[p.tipo]}: ${tituloVisible(p)}`}>
+        <Icono nombre={ICONO_TIPO[p.tipo]} tam={18} />
+        <span className="fila-compacta-textos">
+          <span className={`fila-compacta-titulo ${p.titulo.trim() ? '' : 'tenue'}`}>{p.titulo.trim() || 'Sin título'}</span>
+          <span className="fila-compacta-meta">
+            <span className={retrasada ? 'texto-retrasada' : ''}>
+              {p.fecha ? fechaCorta(p.fecha) : 'Sin fecha'}
+              {p.hora && ` · ${p.hora}`}
+            </span>
+            {objetivo && <span>· {objetivo}</span>}
+            <PuntosAviso pieza={p} />
+          </span>
+        </span>
+      </button>
+      <select
+        className={`select-estado estado-${p.estado}`}
+        value={p.estado}
+        onChange={(e) => acciones.guardarPieza(conEstado(p, e.target.value as Pieza['estado']))}
+        aria-label="Estado"
+      >
+        {ESTADOS_PIEZA.map((e) => (
+          <option key={e} value={e}>
+            {etiquetaEstado(e, p.tipo)}
+          </option>
+        ))}
+      </select>
     </div>
   );
 }
