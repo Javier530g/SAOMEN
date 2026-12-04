@@ -5,9 +5,16 @@
    ========================================================== */
 
 :root {
-  --marca: #6e1414;
-  --marca-suave: #f6eaea;
-  --marca-texto: #ffffff;
+  /* Colores de la marca (guía de Saó). El fondo se queda neutro, blanco
+     o negro; la marca va en los detalles. */
+  --burdeos: #5c0601;
+  --azul: #99daff;
+  --crema: #fff5e5;
+
+  --marca: var(--burdeos);
+  --marca-suave: #e2f4ff; /* azul de la marca, muy claro */
+  --marca-texto: var(--crema);
+  --isotipo: var(--burdeos);
 
   --fondo: #f6f4f1;
   --superficie: #ffffff;
@@ -43,9 +50,11 @@
 
 @media (prefers-color-scheme: dark) {
   :root {
-    --marca: #d9595f;
-    --marca-suave: #3a2122;
-    --marca-texto: #1a0f0f;
+    /* En oscuro el burdeos no se lee: los detalles van en azul y el isotipo en crema */
+    --marca: var(--azul);
+    --marca-suave: #1f3440;
+    --marca-texto: var(--burdeos);
+    --isotipo: var(--crema);
     --fondo: #121110;
     --superficie: #1c1a19;
     --superficie-2: #262321;
@@ -183,7 +192,9 @@ textarea {
   line-height: 1;
 }
 
-.marca .isotipo { display: block; height: 1.3em; width: auto; }
+.marca .isotipo { display: block; height: 1.3em; width: auto; color: var(--isotipo); }
+
+::selection { background: var(--azul); color: var(--burdeos); }
 
 .marca-sub {
   font-size: 0.72rem;

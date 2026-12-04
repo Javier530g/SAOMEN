@@ -307,8 +307,8 @@ input[type='color'] {
   max-width: 480px;
   padding: 10px 14px;
   border-radius: var(--radio);
-  background: #2a2522;
-  color: #fff;
+  background: var(--burdeos);
+  color: var(--crema);
   box-shadow: var(--sombra-alta);
   font-size: 0.92rem;
   animation: subir 0.2s ease-out;
@@ -317,7 +317,7 @@ input[type='color'] {
 .aviso-accion {
   border: none;
   background: none;
-  color: #ffb4b4;
+  color: var(--azul);
   font-weight: 700;
   cursor: pointer;
   padding: 4px;
