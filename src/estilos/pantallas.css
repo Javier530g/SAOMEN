@@ -1028,3 +1028,53 @@ textarea.celda-input { resize: none; overflow: hidden; }
 .mover-opcion > svg { flex: none; color: var(--texto-2); }
 .mover-opcion span { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
 .mover-opcion small { color: var(--texto-2); font-size: 0.82rem; }
+
+/* ---------- Navidad (del 1 de diciembre a Reyes; se quita en Ajustes) ---------- */
+
+.hoy-navidad { color: var(--marca); font-weight: 600; }
+
+/* Gorrito de Papá Noel en el logo */
+.navidad .nav-marca .marca { position: relative; }
+.navidad .nav-marca .marca::before {
+  content: '';
+  position: absolute;
+  left: -10px;
+  top: -12px;
+  width: 26px;
+  height: 22px;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 26 22'%3E%3Cpath d='M4 16 C6 8 10 3 16 2.5 C20 2.3 22.5 6 22 11 L19 11 C18.6 8.4 17.4 7.2 15.8 7.6 C13.4 9 13 12.5 13.6 16 Z' fill='%23d32f2f'/%3E%3Ccircle cx='20.5' cy='12.5' r='3' fill='%23fff' stroke='%23d9d9d9' stroke-width='.7'/%3E%3Crect x='2' y='14.8' width='14' height='5.6' rx='2.8' fill='%23fff' stroke='%23d9d9d9' stroke-width='.7'/%3E%3C/svg%3E") center / contain no-repeat;
+  transform: rotate(-20deg);
+  pointer-events: none;
+}
+
+/* Guirnalda de luces colgando de la barra de navegación */
+.navidad .nav::before,
+.navidad .nav::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 0;
+  height: 14px;
+  background-repeat: repeat-x;
+  background-size: 128px 14px;
+  pointer-events: none;
+}
+.navidad .nav::before { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='128' height='14' viewBox='0 0 128 14'%3E%3Cpath d='M0 1 Q16 9 32 1 Q48 9 64 1 Q80 9 96 1 Q112 9 128 1' fill='none' stroke='%239a9a9a' stroke-opacity='.7' stroke-width='1'/%3E%3Crect x='14.5' y='4.6' width='3' height='2.2' rx='.6' fill='%235f6b5f'/%3E%3Cellipse cx='16' cy='9.6' rx='2.6' ry='3.6' fill='%23e53935'/%3E%3Crect x='78.5' y='4.6' width='3' height='2.2' rx='.6' fill='%235f6b5f'/%3E%3Cellipse cx='80' cy='9.6' rx='2.6' ry='3.6' fill='%23f9a825'/%3E%3C/svg%3E"); animation: luces 2.6s ease-in-out infinite; }
+.navidad .nav::after { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='128' height='14' viewBox='0 0 128 14'%3E%3Crect x='46.5' y='4.6' width='3' height='2.2' rx='.6' fill='%235f6b5f'/%3E%3Cellipse cx='48' cy='9.6' rx='2.6' ry='3.6' fill='%232e9d4a'/%3E%3Crect x='110.5' y='4.6' width='3' height='2.2' rx='.6' fill='%235f6b5f'/%3E%3Cellipse cx='112' cy='9.6' rx='2.6' ry='3.6' fill='%231e88e5'/%3E%3C/svg%3E"); animation: luces 2.6s ease-in-out -1.3s infinite; }
+@media (min-width: 720px) {
+  .navidad .nav::before,
+  .navidad .nav::after { top: calc(100% - 1px); }
+}
+@keyframes luces {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.35; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .navidad .nav::before,
+  .navidad .nav::after { animation: none; }
+}
+@media print {
+  .navidad .nav::before,
+  .navidad .nav::after { display: none; }
+}

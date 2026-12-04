@@ -14,6 +14,7 @@ import { agendaPendiente, esDe, faltaInfo, porGrabar, sinFechaDelMes, type ItemA
 import { conEstado, tituloVisible } from '../logica/piezas';
 import { DIAS_SEMANA_CORTOS, diaSemana, fechaCorta, fechaLarga, hoyISO, mesDeFecha, nombreMesCapital, partesFecha } from '../logica/fechas';
 import { copiarTexto } from '../logica/util';
+import { decoracionNavidad, mensajeNavidad } from '../logica/navidad';
 
 const TITULO: Record<Exclude<Tramo, 'mes'>, string> = {
   retrasado: 'Retrasado',
@@ -39,6 +40,7 @@ export function PantallaHoy() {
   const [anadir, setAnadir] = useState(false);
   const [yo, setYo] = useFiltroPersona();
   const hoy = hoyISO();
+  const navidad = decoracionNavidad(hoy) ? mensajeNavidad(hoy) : null;
   const mes = mesDeFecha(hoy);
   const equipo = datos.ajustes.equipo;
 
@@ -148,7 +150,10 @@ export function PantallaHoy() {
       <header className="cabecera">
         <div className="hoy-titulo">
           <h1>Hoy</h1>
-          <span className="tenue">{fechaLarga(hoy)}</span>
+          <span className="tenue">
+            {fechaLarga(hoy)}
+            {navidad && <span className="hoy-navidad"> · {navidad}</span>}
+          </span>
         </div>
         <div className="cabecera-acciones">
           <button className="boton boton-primario" onClick={() => setAnadir(true)}>

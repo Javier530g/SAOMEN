@@ -10,6 +10,9 @@ import './estilos/base.css';
 import './estilos/componentes.css';
 import './estilos/pantallas.css';
 import './estilos/impresion.css';
+import { aplicarNavidad } from './logica/navidad';
+
+aplicarNavidad();
 
 // HashRouter (/#/clientes): GitHub Pages no sabe redirigir rutas a index.html,
 // así que con almohadilla se puede recargar cualquier pantalla sin un 404.

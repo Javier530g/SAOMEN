@@ -13,6 +13,7 @@ import { generarCsv } from '../exportar/csv';
 import { generarIcs } from '../exportar/ics';
 import { hoyISO, partesFecha } from '../logica/fechas';
 import { nuevoId } from '../logica/util';
+import { decoracionNavidad, esTemporadaNavidad, setDecoracionNavidad } from '../logica/navidad';
 import { useSesion } from '../estado/Acceso';
 import { RepositorioLocal } from '../datos/RepositorioLocal';
 import type { DatosApp } from '../modelo/tipos';
@@ -30,6 +31,7 @@ export function PantallaAjustes() {
       <SeccionCampos />
       <SeccionObjetivos />
       <SeccionFechas />
+      {esTemporadaNavidad() && <SeccionNavidad />}
       <SeccionCopia />
     </div>
   );
@@ -260,6 +262,28 @@ function SeccionEquipo() {
 }
 
 // ---------- Fechas señaladas ----------
+
+// ---------- Navidad (solo en temporada) ----------
+
+function SeccionNavidad() {
+  const [activa, setActiva] = useState(() => decoracionNavidad());
+  return (
+    <section className="tarjeta seccion">
+      <h2>Navidad</h2>
+      <label className="interruptor">
+        <input
+          type="checkbox"
+          checked={activa}
+          onChange={(e) => {
+            setDecoracionNavidad(e.target.checked);
+            setActiva(e.target.checked);
+          }}
+        />
+        <span>Decoración navideña en este dispositivo</span>
+      </label>
+    </section>
+  );
+}
 
 function SeccionFechas() {
   const { datos, acciones } = useDatos();
