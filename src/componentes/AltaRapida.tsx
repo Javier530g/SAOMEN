@@ -11,6 +11,7 @@ import { Modal } from './Modal';
 import { Campo } from './comunes';
 import { Icono, ICONO_TIPO } from './Icono';
 import { useAviso } from './Avisos';
+import { useAvisoChoque } from './MoverPieza';
 
 type Que = TipoPieza | 'evento';
 const CLAVE_ULTIMO = 'saomen:sesion:ultimoCliente';
@@ -31,6 +32,7 @@ export function AltaRapida({
   const { datos, acciones } = useDatos();
   const { abrirPieza } = useTrabajo();
   const aviso = useAviso();
+  const avisarChoque = useAvisoChoque();
   const activos = datos.clientes.filter((c) => c.activo).sort((a, b) => a.nombreComercial.localeCompare(b.nombreComercial, 'es'));
   const [que, setQue] = useState<Que>('reel');
   const [tipoEvento, setTipoEvento] = useState<TipoEvento>('grabacion');
@@ -82,7 +84,7 @@ export function AltaRapida({
       });
       acciones.guardarPieza(p);
       if (abrir) abrirPieza(p.id);
-      else aviso(`${ETIQUETA_TIPO[que]} añadido`);
+      if (!avisarChoque(p) && !abrir) aviso(`${ETIQUETA_TIPO[que]} añadido`);
     }
     onCerrar();
   }

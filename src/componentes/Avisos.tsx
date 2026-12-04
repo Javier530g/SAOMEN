@@ -1,23 +1,26 @@
 import { createContext, useCallback, useContext, useState, type ReactNode } from 'react';
 
 type TipoAviso = 'ok' | 'error';
+/** Botón del aviso: una función es «Deshacer»; si no, texto y acción propios. */
+export type AccionAviso = (() => void) | { texto: string; alPulsar: () => void };
 interface Aviso {
   id: number;
   texto: string;
   tipo: TipoAviso;
-  deshacer?: () => void;
+  accion?: { texto: string; alPulsar: () => void };
 }
 
-type Mostrar = (texto: string, tipo?: TipoAviso, deshacer?: () => void) => void;
+type Mostrar = (texto: string, tipo?: TipoAviso, accion?: AccionAviso) => void;
 const Contexto = createContext<Mostrar>(() => {});
 
 /** Mensajes breves en la parte inferior ("Pieza eliminada · Deshacer"). */
 export function AvisosProvider({ children }: { children: ReactNode }) {
   const [avisos, setAvisos] = useState<Aviso[]>([]);
-  const mostrar = useCallback<Mostrar>((texto, tipo = 'ok', deshacer) => {
+  const mostrar = useCallback<Mostrar>((texto, tipo = 'ok', a) => {
     const id = Date.now() + Math.random();
-    setAvisos((a) => [...a.slice(-2), { id, texto, tipo, deshacer }]);
-    setTimeout(() => setAvisos((a) => a.filter((x) => x.id !== id)), deshacer ? 6000 : 3000);
+    const accion = typeof a === 'function' ? { texto: 'Deshacer', alPulsar: a } : a;
+    setAvisos((x) => [...x.slice(-2), { id, texto, tipo, accion }]);
+    setTimeout(() => setAvisos((x) => x.filter((y) => y.id !== id)), accion ? 6000 : 3000);
   }, []);
   return (
     <Contexto.Provider value={mostrar}>
@@ -26,15 +29,15 @@ export function AvisosProvider({ children }: { children: ReactNode }) {
         {avisos.map((a) => (
           <div key={a.id} className={`aviso aviso-${a.tipo}`}>
             <span>{a.texto}</span>
-            {a.deshacer && (
+            {a.accion && (
               <button
                 className="aviso-accion"
                 onClick={() => {
-                  a.deshacer!();
+                  a.accion!.alPulsar();
                   setAvisos((x) => x.filter((y) => y.id !== a.id));
                 }}
               >
-                Deshacer
+                {a.accion.texto}
               </button>
             )}
           </div>

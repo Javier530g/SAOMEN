@@ -7,6 +7,7 @@ const TRAZOS = {
   carrusel: 'M7 6h10v12H7zM3 8v8M21 8v8',
   post: 'M4 4h16v16H4zM4 15l4.5-4.5 4 4 2.5-2.5L20 17M15 8.5h.01',
   calendario: 'M4 6h16v14H4zM4 10h16M8 3v4M16 3v4',
+  mover: 'M4 6h16v14H4zM4 10h16M8 3v4M16 3v4M9 15h6M13 13l2 2-2 2',
   clientes: 'M9 11a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7zM2.5 20a6.5 6.5 0 0 1 13 0M16 4.5a3.5 3.5 0 0 1 0 6.5M18 14a6 6 0 0 1 3.5 6',
   planes: 'M5 4h14v16H5zM9 9h6M9 13h6M9 17h3',
   ajustes:

@@ -2,6 +2,9 @@ import { createContext, useCallback, useContext, useEffect, useRef, useState, ty
 import { createPortal } from 'react-dom';
 import { Icono } from './Icono';
 
+/** Ventanas abiertas, de abajo arriba: Escape cierra solo la de encima. */
+const abiertas: symbol[] = [];
+
 /**
  * Ventana modal. En móvil sube desde abajo (hoja inferior) y en escritorio
  * aparece centrada. Con `lateral` se muestra como panel a la derecha en
@@ -27,18 +30,25 @@ export function Modal({
   cabecera?: ReactNode;
 }) {
   const ref = useRef<HTMLDivElement>(null);
+  const alCerrar = useRef(onCerrar);
+  useEffect(() => {
+    alCerrar.current = onCerrar;
+  });
   useEffect(() => {
     if (!abierto) return;
+    const yo = Symbol();
+    abiertas.push(yo);
     const tecla = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onCerrar();
+      if (e.key === 'Escape' && abiertas[abiertas.length - 1] === yo) alCerrar.current();
     };
     document.addEventListener('keydown', tecla);
     document.body.classList.add('sin-scroll');
     return () => {
+      abiertas.splice(abiertas.indexOf(yo), 1);
       document.removeEventListener('keydown', tecla);
-      document.body.classList.remove('sin-scroll');
+      if (abiertas.length === 0) document.body.classList.remove('sin-scroll');
     };
-  }, [abierto, onCerrar]);
+  }, [abierto]);
 
   if (!abierto) return null;
   return createPortal(

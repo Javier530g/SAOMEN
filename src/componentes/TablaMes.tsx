@@ -10,6 +10,7 @@ import { Icono, ICONO_TIPO } from './Icono';
 import { PuntosAviso, TextoAuto } from './comunes';
 import { useMedia } from './useMedia';
 import { useAviso } from './Avisos';
+import { useAvisoChoque } from './MoverPieza';
 
 const CLAVE_DETALLE = 'saomen:tablaDetalle';
 
@@ -72,7 +73,7 @@ export function TablaMes({ piezas, clienteId, mes, compacta = false }: { piezas:
 
 function FilaEditable({ pieza: p, ajustes }: { pieza: Pieza; ajustes: Ajustes }) {
   const { acciones } = useDatos();
-  const { abrirPieza } = useTrabajo();
+  const { abrirPieza, moverPieza } = useTrabajo();
   const activos = ajustes.camposActivos[p.tipo];
   const ve = (c: CampoOpcional) => activos.includes(c);
   const set = (cambios: Partial<Pieza>) => acciones.guardarPieza({ ...p, ...cambios });
@@ -196,6 +197,9 @@ function FilaEditable({ pieza: p, ajustes }: { pieza: Pieza; ajustes: Ajustes })
         <button className="boton-icono" onClick={() => abrirPieza(p.id)} aria-label="Abrir ficha completa" title="Abrir ficha">
           <Icono nombre={ve('guion') && p.guion.trim() ? 'guion' : 'der'} />
         </button>
+        <button className="boton-icono solo-tabla" onClick={() => moverPieza(p.id)} aria-label="Mover" title="Mover">
+          <Icono nombre="mover" tam={18} />
+        </button>
       </div>
     </div>
   );
@@ -244,6 +248,7 @@ function FilaCompacta({ pieza: p, ajustes }: { pieza: Pieza; ajustes: Ajustes })
 function AltaEnTabla({ clienteId, mes }: { clienteId: Id; mes: Mes }) {
   const { datos, acciones } = useDatos();
   const aviso = useAviso();
+  const avisarChoque = useAvisoChoque();
   const [tipo, setTipo] = useState<TipoPieza>('reel');
   const [fecha, setFecha] = useState<FechaISO | ''>('');
   const [titulo, setTitulo] = useState('');
@@ -252,18 +257,17 @@ function AltaEnTabla({ clienteId, mes }: { clienteId: Id; mes: Mes }) {
   function anadir(e: React.FormEvent) {
     e.preventDefault();
     const f = fecha || null;
-    acciones.guardarPieza(
-      nuevaPieza({
-        clienteId,
-        tipo,
-        mes: f ? mesDeFecha(f) : mes,
-        fecha: f,
-        titulo: titulo.trim(),
-        responsable: datos.clientes.find((c) => c.id === clienteId)?.responsable ?? null,
-        orden: Date.now(),
-      }),
-    );
-    if (f && mesDeFecha(f) !== mes) aviso(`Añadido en ${fechaCorta(f)} (otro mes)`);
+    const nueva = nuevaPieza({
+      clienteId,
+      tipo,
+      mes: f ? mesDeFecha(f) : mes,
+      fecha: f,
+      titulo: titulo.trim(),
+      responsable: datos.clientes.find((c) => c.id === clienteId)?.responsable ?? null,
+      orden: Date.now(),
+    });
+    acciones.guardarPieza(nueva);
+    if (!avisarChoque(nueva) && f && mesDeFecha(f) !== mes) aviso(`Añadido en ${fechaCorta(f)} (otro mes)`);
     setTitulo('');
     ref.current?.focus();
   }

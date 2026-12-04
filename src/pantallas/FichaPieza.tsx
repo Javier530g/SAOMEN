@@ -23,7 +23,7 @@ const LIMITE_COPY = 2200; // límite de caracteres de Instagram
  */
 export function FichaPieza() {
   const { datos, acciones } = useDatos();
-  const { piezaAbierta, abrirPieza } = useTrabajo();
+  const { piezaAbierta, abrirPieza, moverPieza } = useTrabajo();
   const confirmar = useConfirmar();
   const aviso = useAviso();
   const [leyendo, setLeyendo] = useState(false);
@@ -89,6 +89,7 @@ export function FichaPieza() {
           </button>
           <Menu
             opciones={[
+              { texto: 'Mover…', icono: 'mover', alPulsar: () => moverPieza(p.id) },
               { texto: 'Duplicar', icono: 'copiar', alPulsar: duplicar },
               { texto: 'Quitar fecha', icono: 'calendario', alPulsar: () => acciones.guardarPieza(conFecha(p, null)) },
               { texto: 'Eliminar', icono: 'papelera', peligro: true, alPulsar: eliminar },
@@ -147,7 +148,25 @@ export function FichaPieza() {
 
         <div className="formulario">
           <CampoResponsable valor={p.responsable} onCambiar={(responsable) => set({ responsable })} />
-          <Campo etiqueta="Fecha prevista" ayuda={p.fecha ? fechaLarga(p.fecha) : 'Sin fecha asignada'}>
+          <Campo
+            etiqueta="Fecha prevista"
+            ayuda={
+              <span className="fecha-ayuda">
+                {p.fecha ? fechaLarga(p.fecha) : 'Sin fecha asignada'}
+                <button
+                  type="button"
+                  className="boton-enlace"
+                  onClick={(e) => {
+                    e.preventDefault();
+                    moverPieza(p.id);
+                  }}
+                  title="Otro día, correr las siguientes o al mes que viene"
+                >
+                  <Icono nombre="mover" tam={16} /> Mover
+                </button>
+              </span>
+            }
+          >
             <input type="date" value={p.fecha ?? ''} onChange={(e) => acciones.guardarPieza(conFecha(p, e.target.value || null))} />
           </Campo>
           {ve('hora') && (

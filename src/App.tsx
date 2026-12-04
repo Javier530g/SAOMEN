@@ -3,6 +3,7 @@ import { Icono, type NombreIcono } from './componentes/Icono';
 import { TrabajoProvider } from './estado/Trabajo';
 import { FichaPieza } from './pantallas/FichaPieza';
 import { FichaEvento } from './pantallas/FichaEvento';
+import { MoverPieza } from './componentes/MoverPieza';
 import { PantallaHoy } from './pantallas/Hoy';
 import { PantallaCalendario } from './pantallas/Calendario';
 import { PantallaClientes } from './pantallas/Clientes';
@@ -47,6 +48,7 @@ export default function App() {
         </main>
         <FichaPieza />
         <FichaEvento />
+        <MoverPieza />
       </div>
     </TrabajoProvider>
   );

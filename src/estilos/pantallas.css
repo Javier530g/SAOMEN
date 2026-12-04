@@ -401,7 +401,7 @@
 .celda-copy { grid-area: copy; }
 .celda-fecha { grid-area: fecha; display: flex; flex-direction: column; }
 .celda-estado { grid-area: estado; display: flex; align-items: center; gap: 6px; flex-wrap: wrap; justify-content: flex-end; }
-.celda-acciones { grid-area: acciones; }
+.celda-acciones { grid-area: acciones; display: flex; gap: 2px; }
 .celda-copy:empty, .celda-objetivo:empty { display: none; }
 
 /* Estados con los colores del doc: editado = cian, subido = rosa */
@@ -464,6 +464,9 @@
 /* Botón compacta/tarjetas: solo donde no cabe la tabla */
 .pestanas .pestanas-extra { display: inline-grid; margin-left: auto; align-self: center; flex: none; padding: 0; border-bottom: none; }
 @media (min-width: 960px) { .pestanas .pestanas-extra { display: none; } }
+/* «Mover» en la fila: solo en la tabla de escritorio (en móvil está en la ficha) */
+.celda-acciones .solo-tabla { display: none; }
+@media (min-width: 960px) { .celda-acciones .solo-tabla { display: inline-grid; } }
 
 /* Móvil: cabecera del mes más baja para que se vean más piezas */
 @media (max-width: 719px) {
@@ -592,7 +595,7 @@ textarea.celda-input { resize: none; overflow: hidden; }
   .sin-objetivo .celda-objetivo, .sin-copy .celda-copy { display: none; }
   .celda-copy:empty, .celda-objetivo:empty { display: block; }
   .celda-estado { flex-direction: column; align-items: flex-start; justify-content: flex-start; }
-  .celda-acciones { display: flex; align-items: flex-start; justify-content: center; }
+  .celda-acciones { flex-direction: column; align-items: center; justify-content: flex-start; }
   .alta-tabla { border-top: 1px solid var(--borde); }
 }
 
@@ -982,3 +985,46 @@ textarea.celda-input { resize: none; overflow: hidden; }
 @media (min-width: 720px) {
   .pendiente-dia-movil { display: none; }
 }
+
+/* ---------- Mover una pieza ---------- */
+
+.fecha-ayuda { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0 8px; }
+.boton-enlace {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 32px;
+  padding: 0;
+  border: none;
+  background: none;
+  color: var(--marca);
+  font: inherit;
+  font-size: 0.85rem;
+  font-weight: 650;
+  cursor: pointer;
+}
+
+.mover { display: flex; flex-direction: column; gap: 16px; }
+.mover-pieza { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.mover-pieza > svg { color: var(--color-cliente, var(--texto-2)); flex: none; }
+.mover-pieza .tenue { margin-left: auto; font-size: 0.9rem; }
+.mover-bloque { display: flex; flex-direction: column; gap: 8px; }
+.mover-bloque .input-con-boton input { flex: 1; width: auto; }
+.mover-opcion {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  padding: 12px 14px;
+  border: 1px solid var(--borde-fuerte);
+  border-radius: var(--radio);
+  background: var(--superficie);
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.mover-opcion:hover { background: var(--superficie-2); }
+.mover-opcion > svg { flex: none; color: var(--texto-2); }
+.mover-opcion span { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.mover-opcion small { color: var(--texto-2); font-size: 0.82rem; }
