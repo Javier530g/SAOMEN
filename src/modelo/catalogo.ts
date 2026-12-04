@@ -71,7 +71,6 @@ export const CAMPOS: Record<CampoOpcional, DefCampo> = {
     etiqueta: 'Enlace al material',
     porTipo: { post: 'Enlace a la imagen', historia: 'Enlace' },
   },
-  subidoEn: { etiqueta: 'Fecha de subida real' },
   notas: { etiqueta: 'Notas internas' },
 };
 

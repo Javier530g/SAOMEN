@@ -666,6 +666,8 @@ textarea.celda-input { resize: none; overflow: hidden; }
 .ficha-titulo { display: inline-flex; align-items: center; gap: 8px; }
 .ficha .formulario { grid-template-columns: 1fr 1fr; }
 .ficha .formulario .campo-completo { grid-column: 1 / -1; }
+.ficha-acciones { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 6px; padding-top: 16px; border-top: 1px solid var(--borde); }
+.ficha-acciones .boton-peligro-suave { margin-left: auto; }
 .ficha-input-titulo {
   font-size: 1.3rem !important;
   font-weight: 700;

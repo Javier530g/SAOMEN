@@ -7,7 +7,6 @@ import { useTrabajo } from '../estado/Trabajo';
 import { Modal, useConfirmar } from '../componentes/Modal';
 import { Campo, NumeroPasos, TextoAuto } from '../componentes/comunes';
 import { Icono, ICONO_ESTADO, ICONO_TIPO } from '../componentes/Icono';
-import { Menu } from '../componentes/Menu';
 import { LecturaGuion } from '../componentes/LecturaGuion';
 import { useAviso } from '../componentes/Avisos';
 import { fechaLarga } from '../logica/fechas';
@@ -87,14 +86,6 @@ export function FichaPieza() {
           <button className="boton-icono" disabled={!siguiente} onClick={() => siguiente && abrirPieza(siguiente.id)} aria-label="Pieza siguiente" title="Siguiente">
             <Icono nombre="der" />
           </button>
-          <Menu
-            opciones={[
-              { texto: 'Mover…', icono: 'mover', alPulsar: () => moverPieza(p.id) },
-              { texto: 'Duplicar', icono: 'copiar', alPulsar: duplicar },
-              { texto: 'Quitar fecha', icono: 'calendario', alPulsar: () => acciones.guardarPieza(conFecha(p, null)) },
-              { texto: 'Eliminar', icono: 'papelera', peligro: true, alPulsar: eliminar },
-            ]}
-          />
         </>
       }
     >
@@ -259,16 +250,23 @@ export function FichaPieza() {
               </div>
             </div>
           )}
-          {ve('subidoEn') && (
-            <Campo etiqueta={etiquetaCampo('subidoEn', p.tipo)}>
-              <input type="date" value={p.subidoEn ?? ''} onChange={(e) => set({ subidoEn: e.target.value || null })} />
-            </Campo>
-          )}
           {ve('notas') && (
             <Campo etiqueta={etiquetaCampo('notas', p.tipo)} ancho="completo">
               <TextoAuto value={p.notas} onChange={(e) => set({ notas: e.target.value })} />
             </Campo>
           )}
+        </div>
+
+        <div className="ficha-acciones">
+          <button className="boton" onClick={() => moverPieza(p.id)}>
+            <Icono nombre="mover" tam={18} /> Mover
+          </button>
+          <button className="boton" onClick={duplicar}>
+            <Icono nombre="copiar" tam={18} /> Duplicar
+          </button>
+          <button className="boton boton-peligro-suave" onClick={eliminar}>
+            <Icono nombre="papelera" tam={18} /> Eliminar
+          </button>
         </div>
       </div>
       {leyendo && <LecturaGuion pieza={p} onCerrar={() => setLeyendo(false)} />}

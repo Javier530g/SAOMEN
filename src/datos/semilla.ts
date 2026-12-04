@@ -32,10 +32,10 @@ export const PLANES_INICIALES: Plan[] = [
 const COMUNES: CampoOpcional[] = ['objetivo', 'contenido', 'copy', 'hora', 'notas'];
 
 export const CAMPOS_POR_DEFECTO: Record<TipoPieza, CampoOpcional[]> = {
-  reel: [...COMUNES, 'guion', 'musica', 'enlaceMaterial', 'subidoEn'],
-  historia: [...COMUNES, 'guion', 'cantidad', 'enlaceMaterial', 'subidoEn'],
-  carrusel: [...COMUNES, 'guion', 'numSlides', 'enlaceMaterial', 'subidoEn'],
-  post: [...COMUNES, 'enlaceMaterial', 'subidoEn'],
+  reel: [...COMUNES, 'guion', 'musica', 'enlaceMaterial'],
+  historia: [...COMUNES, 'guion', 'cantidad', 'enlaceMaterial'],
+  carrusel: [...COMUNES, 'guion', 'numSlides', 'enlaceMaterial'],
+  post: [...COMUNES, 'enlaceMaterial'],
 };
 
 export const AJUSTES_INICIALES: Ajustes = {

@@ -14,7 +14,7 @@ const corto = (t: string) => (t.length > 28 ? `${t.slice(0, 27)}…` : t);
 /**
  * Ventana «Mover»: cuando el cliente pide subir algo que no estaba previsto,
  * la pieza que ocupaba ese día pasa a otro día libre, empuja a las siguientes
- * un hueco o se va al mes que viene.
+ * un hueco, se va al mes que viene o se queda sin día.
  */
 export function MoverPieza() {
   const { datos, acciones } = useDatos();
@@ -108,6 +108,16 @@ export function MoverPieza() {
             <small>Sin día, para colocarla al planificar ese mes</small>
           </span>
         </button>
+
+        {p.fecha && (
+          <button className="mover-opcion" onClick={() => aplicar([conFecha(p, null)], 'Sin día asignado')}>
+            <Icono nombre="cerrar" />
+            <span>
+              <strong>Dejar sin día</strong>
+              <small>Sigue en {nombreMes(p.mes, false)}, sin fecha hasta que se decida</small>
+            </span>
+          </button>
+        )}
       </div>
     </Modal>
   );

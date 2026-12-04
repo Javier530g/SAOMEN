@@ -131,7 +131,6 @@ export const CAMPOS_OPCIONALES = [
   'cantidad',
   'numSlides',
   'enlaceMaterial',
-  'subidoEn',
   'notas',
 ] as const;
 export type CampoOpcional = (typeof CAMPOS_OPCIONALES)[number];
