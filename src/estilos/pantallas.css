@@ -812,7 +812,7 @@ textarea.celda-input { resize: none; overflow: hidden; }
   border-radius: 16px;
   box-shadow: var(--sombra);
 }
-.acceso-marca { font-size: 3rem; }
+.acceso-marca { font-size: 4.5rem; }
 .aviso-local {
   display: flex;
   flex-wrap: wrap;
@@ -1033,17 +1033,17 @@ textarea.celda-input { resize: none; overflow: hidden; }
 
 .hoy-navidad { color: var(--marca); font-weight: 600; }
 
-/* Gorrito de Papá Noel en el logo */
+/* Gorrito de Papá Noel sobre la «cabeza» del isotipo */
 .navidad .nav-marca .marca { position: relative; }
 .navidad .nav-marca .marca::before {
   content: '';
   position: absolute;
-  left: -10px;
-  top: -12px;
-  width: 26px;
-  height: 22px;
+  left: 7px;
+  top: -14px;
+  width: 24px;
+  height: 20px;
   background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 26 22'%3E%3Cpath d='M4 16 C6 8 10 3 16 2.5 C20 2.3 22.5 6 22 11 L19 11 C18.6 8.4 17.4 7.2 15.8 7.6 C13.4 9 13 12.5 13.6 16 Z' fill='%23d32f2f'/%3E%3Ccircle cx='20.5' cy='12.5' r='3' fill='%23fff' stroke='%23d9d9d9' stroke-width='.7'/%3E%3Crect x='2' y='14.8' width='14' height='5.6' rx='2.8' fill='%23fff' stroke='%23d9d9d9' stroke-width='.7'/%3E%3C/svg%3E") center / contain no-repeat;
-  transform: rotate(-20deg);
+  transform: rotate(14deg);
   pointer-events: none;
 }
 

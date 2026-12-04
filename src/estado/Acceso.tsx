@@ -14,6 +14,7 @@ import {
 import type { Repositorio } from '../datos/Repositorio';
 import { RepositorioLocal } from '../datos/RepositorioLocal';
 import { RepositorioFirebase } from '../datos/RepositorioFirebase';
+import { Isotipo } from '../componentes/Isotipo';
 import { ESPACIO, firebaseConfig } from '../datos/firebaseConfig';
 
 /**
@@ -122,7 +123,9 @@ export function Acceso({ children }: { children: (repo: Repositorio) => ReactNod
   return (
     <div className="acceso">
       <div className="acceso-tarjeta">
-        <span className="marca acceso-marca">Saó</span>
+        <span className="marca acceso-marca">
+          <Isotipo />
+        </span>
         <span className="marca-sub">Planificador de contenido</span>
         {estado.fase === 'cargando' && <p className="tenue">Conectando…</p>}
         {estado.fase === 'sin-sesion' && (

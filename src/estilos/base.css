@@ -183,6 +183,8 @@ textarea {
   line-height: 1;
 }
 
+.marca .isotipo { display: block; height: 1.3em; width: auto; }
+
 .marca-sub {
   font-size: 0.72rem;
   letter-spacing: 0.08em;
@@ -207,11 +209,11 @@ textarea {
   }
   .nav-marca {
     display: flex;
-    align-items: baseline;
-    gap: 8px;
+    align-items: center;
+    gap: 10px;
     margin-right: 16px;
   }
-  .nav-marca .marca { font-size: 1.5rem; }
+  .nav-marca .marca { font-size: 1.6rem; }
   .nav-marca .marca-sub { display: none; }
   .nav-enlace {
     flex-direction: row;

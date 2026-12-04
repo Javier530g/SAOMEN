@@ -4,6 +4,7 @@ import { TrabajoProvider } from './estado/Trabajo';
 import { FichaPieza } from './pantallas/FichaPieza';
 import { FichaEvento } from './pantallas/FichaEvento';
 import { MoverPieza } from './componentes/MoverPieza';
+import { Isotipo } from './componentes/Isotipo';
 import { PantallaHoy } from './pantallas/Hoy';
 import { PantallaCalendario } from './pantallas/Calendario';
 import { PantallaClientes } from './pantallas/Clientes';
@@ -25,7 +26,9 @@ export default function App() {
       <div className="app">
         <nav className="nav" aria-label="Principal">
           <div className="nav-marca">
-            <span className="marca">Saó</span>
+            <span className="marca">
+              <Isotipo />
+            </span>
             <span className="marca-sub">Planificador</span>
           </div>
           {NAV.map((n) => (

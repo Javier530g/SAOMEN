@@ -2,6 +2,7 @@ import type { Cliente, Mes, Pieza } from '../modelo/tipos';
 import { ETIQUETA_TIPO } from '../modelo/catalogo';
 import { fechaCorta, nombreMesCapital } from '../logica/fechas';
 import { ordenarPiezas } from '../logica/piezas';
+import { Isotipo } from './Isotipo';
 
 /**
  * El mes con el formato del doc mensual (Saó · Cliente – Mes · tabla
@@ -12,7 +13,9 @@ export function DocImprimible({ cliente, mes, piezas }: { cliente: Cliente; mes:
   return (
     <div className="doc-imprimible" aria-hidden="true">
       <header className="doc-cabecera">
-        <span className="marca">Saó</span>
+        <span className="marca">
+          <Isotipo />
+        </span>
       </header>
       <h1 className="doc-titulo">
         {cliente.nombreComercial} – {nombreMesCapital(mes, false)}

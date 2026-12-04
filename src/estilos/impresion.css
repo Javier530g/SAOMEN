@@ -15,6 +15,7 @@
   .contenido { padding: 0; }
   .doc-imprimible { display: block; font-size: 10.5pt; }
   .doc-cabecera .marca { font-size: 30pt; color: #6e1414; }
+  .doc-cabecera .isotipo { height: 42pt; }
   .doc-titulo {
     margin: 10mm 0 8mm;
     text-align: center;
