@@ -1,8 +1,8 @@
 import { useMemo, useState } from 'react';
-import { Link } from 'react-router-dom';
 import { useClientesPorId, useDatos } from '../estado/DatosProvider';
 import { useTrabajo } from '../estado/Trabajo';
-import { BarraProgreso, SelectorMes, Vacio } from '../componentes/comunes';
+import { BarraProgreso, SelectorMes } from '../componentes/comunes';
+import { PrimerosPasos } from '../componentes/PrimerosPasos';
 import { BarraFiltros, Leyenda } from '../componentes/BarraFiltros';
 import { Icono } from '../componentes/Icono';
 import { VistaCalendario } from '../componentes/VistaCalendario';
@@ -10,14 +10,13 @@ import { AltaRapida } from '../componentes/AltaRapida';
 import { MenuExportar } from '../componentes/MenuExportar';
 import { filtrarPiezas, FILTROS_VACIOS, hayFiltros, type Filtros } from '../logica/piezas';
 import { hoyISO, mesDeFecha, nombreMes } from '../logica/fechas';
-import { datosDemo } from '../datos/demo';
 
 /**
  * Calendario general: todos los clientes en un solo sitio (lo que antes
  * estaba en Google Calendar), con filtros y vista de lista.
  */
 export function PantallaCalendario() {
-  const { datos, acciones } = useDatos();
+  const { datos } = useDatos();
   const { mes, setMes } = useTrabajo();
   const clientes = useClientesPorId();
   const [filtros, setFiltros] = useState<Filtros>(FILTROS_VACIOS);
@@ -51,27 +50,7 @@ export function PantallaCalendario() {
     );
   }, [datos.eventos, mes, idsActivos, filtros]);
 
-  if (activos.length === 0) {
-    return (
-      <div className="pantalla">
-        <header className="cabecera">
-          <h1>Calendario</h1>
-        </header>
-        <Vacio titulo="Empieza creando tus clientes">
-          <p>Cada cliente tiene su color y su plan. Después genera su mes y aparecerá aquí.</p>
-          <div className="fila-botones">
-            <Link to="/clientes" className="boton boton-primario">
-              <Icono nombre="clientes" /> Ir a clientes
-            </Link>
-            <button className="boton" onClick={() => acciones.reemplazarTodo(datosDemo(mes))}>
-              Probar con datos de ejemplo
-            </button>
-          </div>
-          <p className="tenue pequeno">Los datos de ejemplo se pueden borrar después en Ajustes.</p>
-        </Vacio>
-      </div>
-    );
-  }
+  if (activos.length === 0) return <PrimerosPasos titulo="Calendario" />;
 
   return (
     <div className="pantalla">

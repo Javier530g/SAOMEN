@@ -1,0 +1,87 @@
+import { describe, expect, it } from 'vitest';
+import type { Evento } from '../modelo/tipos';
+import { agendaPendiente, limites, sinFechaDelMes, tramoDe } from './agenda';
+import { nuevaPieza } from './piezas';
+
+const pieza = (fecha: string | null, extra = {}) =>
+  nuevaPieza({ clienteId: 'c', mes: fecha ? fecha.slice(0, 7) : '2026-12', tipo: 'reel', fecha, ...extra });
+const evento = (fecha: string, extra: Partial<Evento> = {}): Evento => ({
+  id: `e-${fecha}`,
+  clienteId: null,
+  tipo: 'grabacion',
+  titulo: 'Grabar',
+  fecha,
+  hora: null,
+  hecho: false,
+  notas: '',
+  ...extra,
+});
+
+describe('agenda', () => {
+  it('calcula los límites desde un viernes', () => {
+    // Viernes 4 de diciembre de 2026
+    expect(limites('2026-12-04')).toEqual({
+      hoy: '2026-12-04',
+      manana: '2026-12-05',
+      finSemana: '2026-12-06',
+      finProxima: '2026-12-13',
+      finMes: '2026-12-31',
+    });
+  });
+
+  it('un domingo: mañana es lunes y la semana que viene sigue hasta el domingo siguiente', () => {
+    const l = limites('2026-12-06');
+    expect(l.finSemana).toBe('2026-12-06');
+    expect(tramoDe('2026-12-07', l)).toBe('manana');
+    expect(tramoDe('2026-12-08', l)).toBe('proxima');
+    expect(tramoDe('2026-12-13', l)).toBe('proxima');
+    expect(tramoDe('2026-12-14', l)).toBe('mes');
+  });
+
+  it('la semana que viene puede pasar al mes siguiente', () => {
+    const l = limites('2026-12-28'); // lunes
+    expect(tramoDe('2027-01-03', l)).toBe('semana');
+    expect(tramoDe('2027-01-10', l)).toBe('proxima');
+    expect(tramoDe('2027-01-11', l)).toBeNull();
+  });
+
+  it('reparte lo pendiente por tramos', () => {
+    const a = agendaPendiente(
+      [
+        pieza('2026-12-01'),
+        pieza('2026-12-02', { estado: 'subido' }),
+        pieza('2026-12-04'),
+        pieza('2026-12-04', { estado: 'subido' }),
+        pieza('2026-12-05'),
+        pieza('2026-12-06'),
+        pieza('2026-12-09', { estado: 'subido' }),
+        pieza('2026-12-10'),
+        pieza('2026-12-20'),
+        pieza('2027-01-20'),
+        pieza(null),
+      ],
+      [evento('2026-12-04', { hecho: true }), evento('2026-12-07')],
+      '2026-12-04',
+    );
+    expect(a.retrasado).toHaveLength(1); // la subida no cuenta
+    expect(a.hoy).toHaveLength(3); // en hoy también se ve lo hecho
+    expect(a.manana).toHaveLength(1);
+    expect(a.semana).toHaveLength(1);
+    expect(a.proxima).toHaveLength(2); // pieza del 10 + grabación del 7
+    expect(a.mes).toHaveLength(1);
+  });
+
+  it('en hoy, lo hecho va al final y las tareas antes que las piezas a la misma hora', () => {
+    const a = agendaPendiente(
+      [pieza('2026-12-04', { estado: 'subido' }), pieza('2026-12-04', { hora: '10:00' })],
+      [evento('2026-12-04', { hora: '10:00' })],
+      '2026-12-04',
+    );
+    expect(a.hoy.map((i) => `${i.clase}:${i.hecho}`)).toEqual(['evento:false', 'pieza:false', 'pieza:true']);
+  });
+
+  it('cuenta las piezas del mes sin fecha', () => {
+    const ps = [pieza(null), pieza(null, { estado: 'subido' }), pieza(null, { mes: '2027-01' }), pieza('2026-12-08')];
+    expect(sinFechaDelMes(ps, '2026-12-04')).toHaveLength(1);
+  });
+});
