@@ -152,7 +152,12 @@ export function PantallaHoy() {
           <h1>Hoy</h1>
           <span className="tenue">
             {fechaLarga(hoy)}
-            {navidad && <span className="hoy-navidad"> · {navidad}</span>}
+            {navidad && (
+              <span className="hoy-navidad">
+                <span className="hoy-navidad-sep"> · </span>
+                {navidad}
+              </span>
+            )}
           </span>
         </div>
         <div className="cabecera-acciones">

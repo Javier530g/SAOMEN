@@ -1032,6 +1032,11 @@ textarea.celda-input { resize: none; overflow: hidden; }
 /* ---------- Navidad (del 1 de diciembre a Reyes; se quita en Ajustes) ---------- */
 
 .hoy-navidad { color: var(--marca); font-weight: 600; }
+.hoy-titulo { flex: 1 1 0; min-width: 0; }
+@media (max-width: 719px) {
+  .hoy-navidad { display: block; }
+  .hoy-navidad-sep { display: none; }
+}
 
 /* Gorrito de Papá Noel sobre la «cabeza» del isotipo */
 .navidad .nav-marca .marca { position: relative; }
