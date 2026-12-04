@@ -109,8 +109,6 @@ function pieza(v: unknown): Pieza | null {
     contenido: txt(v.contenido),
     guion: txt(v.guion),
     copy: txt(v.copy),
-    necesitaInfo: bool(v.necesitaInfo),
-    preparacionPrevia: bool(v.preparacionPrevia),
     enlaceMaterial: txt(v.enlaceMaterial),
     musica: txt(v.musica),
     cantidad: Math.max(1, num(v.cantidad, 1)),

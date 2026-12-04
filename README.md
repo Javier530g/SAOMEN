@@ -7,7 +7,7 @@ Aplicación web para planificar el contenido mensual de redes sociales de los cl
 - **Calendario**: todos los clientes juntos, cada uno con su color. Muestra reels, historias, carruseles, publicaciones, grabaciones y festivos. Las piezas se pueden arrastrar a otro día.
 - **Mes de cada cliente**: el doc mensual convertido en tabla editable (Tipo · Objetivo · Contenido · Copy · Fecha · Estado), con su calendario y una pestaña de **guiones** para el día de grabación. En móvil y tablet se ve compacta, una línea por pieza.
 - **Mover** (ficha o tabla): cuando el cliente pide algo que no estaba previsto, la pieza que ocupaba ese día pasa a otro día libre, empuja a las siguientes un hueco (la última va al mes que viene) o pasa al mes que viene sin día. Al añadir algo en un día ocupado, la app avisa y ofrece moverla.
-- **Estados** con los colores de siempre: pendiente → grabado → editado (cian) → subido (rosa). Avisos de *información necesaria* (naranja) y *preparación previa* (verde).
+- **Estados** con los colores de siempre: pendiente → grabado → editado (cian) → subido (rosa).
 
 Funciona en móvil, tablet y escritorio. Tiene dos modos:
 

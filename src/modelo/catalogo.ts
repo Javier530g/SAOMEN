@@ -51,11 +51,6 @@ export const ETIQUETA_TIPO_EVENTO: Record<TipoEvento, string> = {
   otro: 'Otro',
 };
 
-export const COLOR_AVISO = {
-  info: '#ff9800',
-  preparacion: '#2ecc40',
-};
-
 interface DefCampo {
   etiqueta: string;
   /** Etiqueta específica por tipo, si cambia. */
@@ -69,7 +64,6 @@ export const CAMPOS: Record<CampoOpcional, DefCampo> = {
   guion: { etiqueta: 'Guion', porTipo: { carrusel: 'Texto de las slides' } },
   copy: { etiqueta: 'Copy', porTipo: { carrusel: 'Pie de foto', post: 'Pie de foto' } },
   hora: { etiqueta: 'Hora de subida' },
-  avisos: { etiqueta: 'Avisos', ayuda: 'Información necesaria / preparación previa' },
   musica: { etiqueta: 'Música' },
   cantidad: { etiqueta: 'Nº de historias' },
   numSlides: { etiqueta: 'Nº de slides' },

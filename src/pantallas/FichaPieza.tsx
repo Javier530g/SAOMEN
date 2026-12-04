@@ -175,20 +175,6 @@ export function FichaPieza() {
             </Campo>
           )}
 
-          {ve('avisos') && (
-            <div className="campo campo-completo">
-              <span className="campo-etiqueta">{CAMPOS.avisos.etiqueta}</span>
-              <div className="avisos-ficha">
-                <button className={`toggle-aviso aviso-info ${p.necesitaInfo ? 'activo' : ''}`} onClick={() => set({ necesitaInfo: !p.necesitaInfo })} aria-pressed={p.necesitaInfo}>
-                  Información necesaria
-                </button>
-                <button className={`toggle-aviso aviso-prep ${p.preparacionPrevia ? 'activo' : ''}`} onClick={() => set({ preparacionPrevia: !p.preparacionPrevia })} aria-pressed={p.preparacionPrevia}>
-                  Preparación previa
-                </button>
-              </div>
-            </div>
-          )}
-
           {ve('objetivo') && (
             <Campo etiqueta={etiquetaCampo('objetivo', p.tipo)} ancho="completo">
               <div className="chips-filtro">

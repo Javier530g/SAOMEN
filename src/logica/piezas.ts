@@ -27,8 +27,6 @@ export function nuevaPieza(
     contenido: '',
     guion: '',
     copy: '',
-    necesitaInfo: false,
-    preparacionPrevia: false,
     enlaceMaterial: '',
     musica: '',
     cantidad: 1,
@@ -223,7 +221,6 @@ export interface Filtros {
   tipos: TipoPieza[];
   estados: EstadoPieza[];
   texto: string;
-  soloAvisos: boolean;
 }
 
 export const FILTROS_VACIOS: Filtros = {
@@ -231,11 +228,10 @@ export const FILTROS_VACIOS: Filtros = {
   tipos: [],
   estados: [],
   texto: '',
-  soloAvisos: false,
 };
 
 export function hayFiltros(f: Filtros): boolean {
-  return f.clientes.length + f.tipos.length + f.estados.length > 0 || f.texto.trim() !== '' || f.soloAvisos;
+  return f.clientes.length + f.tipos.length + f.estados.length > 0 || f.texto.trim() !== '';
 }
 
 export function filtrarPiezas(ps: Pieza[], f: Filtros, nombreCliente: (id: Id) => string = () => ''): Pieza[] {
@@ -244,7 +240,6 @@ export function filtrarPiezas(ps: Pieza[], f: Filtros, nombreCliente: (id: Id) =
     if (f.clientes.length && !f.clientes.includes(p.clienteId)) return false;
     if (f.tipos.length && !f.tipos.includes(p.tipo)) return false;
     if (f.estados.length && !f.estados.includes(p.estado)) return false;
-    if (f.soloAvisos && !p.necesitaInfo && !p.preparacionPrevia) return false;
     if (q) {
       const texto = normalizar(
         [p.titulo, p.contenido, p.guion, p.copy, p.objetivo, p.musica, p.notas, nombreCliente(p.clienteId)].join(' '),

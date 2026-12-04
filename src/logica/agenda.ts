@@ -96,15 +96,6 @@ export function esDe(responsable: Id | null, yo: Id | null, equipo: Set<Id>): bo
   return !yo || !responsable || responsable === yo || !equipo.has(responsable);
 }
 
-/**
- * Piezas que esperan información del cliente (aviso naranja) y se suben en
- * los próximos `dias` días o ya deberían estar subidas.
- */
-export function faltaInfo(piezas: Pieza[], hoy: FechaISO, dias = 7): Pieza[] {
-  const limite = sumarDias(hoy, dias);
-  return piezas.filter((p) => p.necesitaInfo && p.estado !== 'subido' && p.fecha !== null && p.fecha <= limite);
-}
-
 /** Piezas con guion que faltan por grabar (lo que lista la pestaña Guiones). */
 export function porGrabar(piezas: Pieza[], camposActivos: Ajustes['camposActivos'], clienteId?: Id, mes?: Mes): Pieza[] {
   return ordenarPiezas(

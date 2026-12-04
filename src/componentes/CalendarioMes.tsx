@@ -6,7 +6,6 @@ import type { DiaSenalado } from '../logica/fechasSenaladas';
 import { estaRetrasada, ordenarPiezas, tituloVisible } from '../logica/piezas';
 import { colorTextoSobre } from '../logica/util';
 import { Icono, ICONO_ESTADO, ICONO_TIPO } from './Icono';
-import { PuntosAviso } from './comunes';
 import { useEsMovil } from './useMedia';
 
 interface Props {
@@ -143,7 +142,6 @@ export function ChipPieza({
         {mostrarCliente && c && <span className="chip-cliente">{c.nombreComercial}</span>}
         <span className={pieza.titulo.trim() ? '' : 'chip-sin-titulo'}>{tituloVisible(pieza)}</span>
       </span>
-      <PuntosAviso pieza={pieza} />
       <span className={`chip-estado estado-icono-${pieza.estado}`} aria-label={etiquetaEstado(pieza.estado, pieza.tipo)}>
         <Icono nombre={ICONO_ESTADO[pieza.estado]} tam={11} />
       </span>
@@ -285,7 +283,6 @@ export function FilaAgenda({
           {[pieza.hora, ETIQUETA_TIPO[pieza.tipo], mostrarCliente ? c?.nombreComercial : null].filter(Boolean).join(' · ')}
         </span>
       </span>
-      <PuntosAviso pieza={pieza} />
       <span className={`etiqueta-estado estado-${pieza.estado}`}>
         <Icono nombre={ICONO_ESTADO[pieza.estado]} tam={13} />
         {etiquetaEstado(pieza.estado, pieza.tipo)}

@@ -6,11 +6,10 @@ import { useClientesPorId, useDatos } from '../estado/DatosProvider';
 import { useTrabajo } from '../estado/Trabajo';
 import { useAviso } from '../componentes/Avisos';
 import { Icono, ICONO_ESTADO, ICONO_TIPO } from '../componentes/Icono';
-import { PuntosAviso } from '../componentes/comunes';
 import { AltaRapida } from '../componentes/AltaRapida';
 import { PrimerosPasos } from '../componentes/PrimerosPasos';
 import { Inicial, useFiltroPersona } from '../componentes/Equipo';
-import { agendaPendiente, esDe, faltaInfo, porGrabar, sinFechaDelMes, type ItemAgenda, type Tramo } from '../logica/agenda';
+import { agendaPendiente, esDe, porGrabar, sinFechaDelMes, type ItemAgenda, type Tramo } from '../logica/agenda';
 import { conEstado, tituloVisible } from '../logica/piezas';
 import { DIAS_SEMANA_CORTOS, diaSemana, fechaCorta, fechaLarga, hoyISO, mesDeFecha, nombreMesCapital, partesFecha } from '../logica/fechas';
 import { copiarTexto } from '../logica/util';
@@ -56,16 +55,6 @@ export function PantallaHoy() {
   }, [datos.eventos, idsActivos, yo, miembros]);
   const agenda = useMemo(() => agendaPendiente(piezas, eventos, hoy), [piezas, eventos, hoy]);
   const sinFecha = useMemo(() => sinFechaDelMes(piezas, hoy).length, [piezas, hoy]);
-  // Para pedir la información de una vez a cada cliente: agrupado por cliente.
-  const info = useMemo(
-    () =>
-      faltaInfo(piezas, hoy).sort(
-        (a, b) =>
-          (clientes.get(a.clienteId)?.nombreComercial ?? '').localeCompare(clientes.get(b.clienteId)?.nombreComercial ?? '', 'es') ||
-          (a.fecha ?? '').localeCompare(b.fecha ?? ''),
-      ),
-    [piezas, hoy, clientes],
-  );
 
   if (idsActivos.size === 0) return <PrimerosPasos titulo="Hoy" />;
 
@@ -78,11 +67,6 @@ export function PantallaHoy() {
     // Desmarcar una subida la devuelve a «editado», el paso anterior.
     acciones.guardarPieza(conEstado(it.pieza, it.hecho ? 'editado' : 'subido'));
     if (!it.hecho) aviso('Marcada como subida', 'ok', () => acciones.guardarPieza(it.pieza));
-  }
-
-  function infoRecibida(p: Pieza) {
-    acciones.guardarPieza({ ...p, necesitaInfo: false });
-    aviso('Información recibida', 'ok', () => acciones.guardarPieza(p));
   }
 
   async function copiarCopy(p: Pieza) {
@@ -190,28 +174,6 @@ export function PantallaHoy() {
         {agenda.retrasado.length > 0 && (
           <Seccion titulo={TITULO.retrasado} cuenta={agenda.retrasado.length} clase="hoy-ancha hoy-retrasado">
             <Plegable>{agenda.retrasado.map((it) => fila(it, 'completo'))}</Plegable>
-          </Seccion>
-        )}
-
-        {info.length > 0 && (
-          <Seccion titulo="Falta info del cliente" cuenta={info.length} clase="hoy-ancha hoy-info">
-            <Plegable>
-              {info.map((p) => {
-                const it: ItemAgenda = { clase: 'pieza', fecha: p.fecha!, hora: p.hora, hecho: false, pieza: p };
-                return (
-                  <FilaPendiente
-                    key={p.id}
-                    item={it}
-                    clientes={clientes}
-                    miembro={yo ? undefined : miembroDe(it)}
-                    dia={p.fecha! < hoy ? fechaCorta(p.fecha!) : diaCorto(p.fecha!)}
-                    marcar="Ya tengo la información"
-                    onMarcar={() => infoRecibida(p)}
-                    onAbrir={() => abrirPieza(p.id)}
-                  />
-                );
-              })}
-            </Plegable>
           </Seccion>
         )}
 
@@ -350,7 +312,6 @@ function FilaPendiente({
             {meta}
           </span>
         </span>
-        {item.clase === 'pieza' && <PuntosAviso pieza={item.pieza} />}
         {miembro && <Inicial miembro={miembro} />}
         {item.clase === 'pieza' && !item.hecho && (
           <span

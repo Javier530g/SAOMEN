@@ -23,8 +23,7 @@ export function BarraFiltros({
   extra?: React.ReactNode;
 }) {
   const [abierto, setAbierto] = useState(false);
-  const n =
-    filtros.clientes.length + filtros.tipos.length + filtros.estados.length + (filtros.soloAvisos ? 1 : 0);
+  const n = filtros.clientes.length + filtros.tipos.length + filtros.estados.length;
   return (
     <div className="filtros">
       <div className="barra-herramientas">
@@ -99,16 +98,6 @@ export function BarraFiltros({
                   {ETIQUETA_ESTADO[e]}
                 </button>
               ))}
-              <button
-                className={`chip-filtro ${filtros.soloAvisos ? 'activo' : ''}`}
-                onClick={() => onCambiar({ ...filtros, soloAvisos: !filtros.soloAvisos })}
-              >
-                <span className="puntos-aviso">
-                  <span className="punto punto-info" />
-                  <span className="punto punto-prep" />
-                </span>
-                Con avisos
-              </button>
             </div>
           </div>
         </div>
@@ -129,12 +118,6 @@ export function Leyenda() {
           {ETIQUETA_ESTADO[e]}
         </span>
       ))}
-      <span>
-        <span className="punto punto-info" /> Info necesaria
-      </span>
-      <span>
-        <span className="punto punto-prep" /> Preparación previa
-      </span>
     </div>
   );
 }

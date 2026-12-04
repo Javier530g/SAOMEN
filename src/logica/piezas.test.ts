@@ -98,12 +98,11 @@ describe('copiar mes', () => {
       nuevaPieza({ clienteId: 'c1', mes: '2027-01', tipo: 'reel', fecha: '2027-01-31', titulo: 'Rebajas' }),
       'subido',
     );
-    const [c] = copiarMes([{ ...p, necesitaInfo: true, enlaceMaterial: 'https://x' }], '2027-02');
+    const [c] = copiarMes([{ ...p, enlaceMaterial: 'https://x' }], '2027-02');
     expect(c.fecha).toBe('2027-02-28');
     expect(c.titulo).toBe('Rebajas');
     expect(c.estado).toBe('pendiente');
     expect(c.subidoEn).toBeNull();
-    expect(c.necesitaInfo).toBe(false);
     expect(c.enlaceMaterial).toBe('');
     expect(c.id).not.toBe(p.id);
   });
@@ -113,7 +112,7 @@ describe('progreso y filtros', () => {
   const ps = [
     nuevaPieza({ clienteId: 'a', mes: '2026-12', tipo: 'reel', estado: 'grabado', titulo: 'Escaparate de Navidad' }),
     nuevaPieza({ clienteId: 'a', mes: '2026-12', tipo: 'historia', estado: 'subido' }),
-    nuevaPieza({ clienteId: 'b', mes: '2026-12', tipo: 'historia', necesitaInfo: true }),
+    nuevaPieza({ clienteId: 'b', mes: '2026-12', tipo: 'historia' }),
     nuevaPieza({ clienteId: 'b', mes: '2026-12', tipo: 'post', estado: 'editado' }),
   ];
 
@@ -125,11 +124,10 @@ describe('progreso y filtros', () => {
     expect(p.pctSubidas).toBe(25);
   });
 
-  it('filtra por cliente, tipo, estado, avisos y texto sin tildes', () => {
+  it('filtra por cliente, tipo, estado y texto sin tildes', () => {
     expect(filtrarPiezas(ps, { ...FILTROS_VACIOS, clientes: ['b'] })).toHaveLength(2);
     expect(filtrarPiezas(ps, { ...FILTROS_VACIOS, tipos: ['historia'] })).toHaveLength(2);
     expect(filtrarPiezas(ps, { ...FILTROS_VACIOS, estados: ['subido', 'editado'] })).toHaveLength(2);
-    expect(filtrarPiezas(ps, { ...FILTROS_VACIOS, soloAvisos: true })).toHaveLength(1);
     expect(filtrarPiezas(ps, { ...FILTROS_VACIOS, texto: 'navidad' })).toHaveLength(1);
   });
 

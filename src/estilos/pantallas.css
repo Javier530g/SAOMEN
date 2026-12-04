@@ -168,7 +168,6 @@
 .chip-subido { opacity: 0.55; }
 .chip-subido .chip-texto { text-decoration: line-through; }
 .chip-retrasada { box-shadow: inset 0 0 0 2px var(--peligro); }
-.chip .puntos-aviso .punto { box-shadow: 0 0 0 1.5px #fff; }
 .chip .estado-icono-pendiente { display: none; }
 .celda-titulo { resize: none; overflow: hidden; }
 
@@ -539,21 +538,6 @@ textarea.celda-input { resize: none; overflow: hidden; }
 .select-estado.estado-editado { background-color: var(--e-editado) !important; color: #003a3f; }
 .select-estado.estado-subido { background-color: var(--e-subido) !important; color: #fff; }
 
-.avisos-fila { display: inline-flex; gap: 4px; }
-.toggle-aviso {
-  min-height: 30px;
-  padding: 0 8px;
-  border-radius: 6px;
-  border: 1px dashed var(--borde-fuerte);
-  background: none;
-  font-size: 0.75rem;
-  font-weight: 700;
-  color: var(--texto-3);
-  cursor: pointer;
-}
-.toggle-aviso.aviso-info.activo { background: var(--aviso-info); border: 1px solid var(--aviso-info); color: #3b2300; }
-.toggle-aviso.aviso-prep.activo { background: var(--aviso-prep); border: 1px solid var(--aviso-prep); color: #053b10; }
-
 /* Escritorio: tabla de verdad, columnas como el doc */
 @media (min-width: 960px) {
   .tabla-mes {
@@ -746,8 +730,6 @@ textarea.celda-input { resize: none; overflow: hidden; }
 .paso.paso-hecho.estado-subido { border-bottom-color: var(--e-subido); }
 .paso.paso-actual { font-weight: 800; }
 
-.avisos-ficha { display: flex; gap: 8px; flex-wrap: wrap; }
-.avisos-ficha .toggle-aviso { min-height: 38px; font-size: 0.85rem; padding: 0 12px; }
 .campo-cabecera { display: flex; align-items: center; gap: 8px; min-height: 32px; }
 .campo-cabecera .campo-etiqueta { margin-right: auto; }
 .contador { font-size: 0.78rem; color: var(--texto-3); }
@@ -850,12 +832,6 @@ textarea.celda-input { resize: none; overflow: hidden; }
 .hoy-hoy h2 { color: var(--marca); font-size: 1.1rem; }
 .hoy-retrasado h2 { color: var(--peligro); }
 .hoy-retrasado .hoy-cuenta { background: color-mix(in srgb, var(--peligro) 14%, transparent); color: var(--peligro); }
-.hoy-info h2 { color: color-mix(in srgb, var(--aviso-info) 75%, var(--texto)); }
-.hoy-info .hoy-cuenta { background: color-mix(in srgb, var(--aviso-info) 18%, transparent); color: inherit; }
-.hoy-info .pendiente-circulo { box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--aviso-info) 70%, transparent); }
-@media (hover: hover) {
-  .hoy-info .pendiente-check:hover .pendiente-circulo { box-shadow: inset 0 0 0 2px var(--aviso-info); color: var(--aviso-info); }
-}
 .hoy-personas { margin-top: -4px; }
 .hoy-lista { display: flex; flex-direction: column; gap: 6px; }
 .hoy-ver-mas { align-self: flex-start; }

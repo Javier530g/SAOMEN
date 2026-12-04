@@ -40,8 +40,6 @@ export function datosDemo(mes: Mes = mesActual()): DatosApp {
       else if (p.fecha && p.fecha <= sumarDias(hoy, 5)) estado = i % 2 ? 'grabado' : 'editado';
       p.estado = estado;
       p.subidoEn = estado === 'subido' ? p.fecha : null;
-      p.necesitaInfo = i % 7 === 2;
-      p.preparacionPrevia = i % 9 === 4;
     });
     d.piezas.push(...crear);
   }

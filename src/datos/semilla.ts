@@ -29,7 +29,7 @@ export const PLANES_INICIALES: Plan[] = [
   },
 ];
 
-const COMUNES: CampoOpcional[] = ['objetivo', 'contenido', 'copy', 'hora', 'avisos', 'notas'];
+const COMUNES: CampoOpcional[] = ['objetivo', 'contenido', 'copy', 'hora', 'notas'];
 
 export const CAMPOS_POR_DEFECTO: Record<TipoPieza, CampoOpcional[]> = {
   reel: [...COMUNES, 'guion', 'musica', 'enlaceMaterial', 'subidoEn'],

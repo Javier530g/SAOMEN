@@ -17,7 +17,6 @@
   --d-tenue: #b08d86;
   --d-num: #dcc3bb;
   --d-linea: #ecd9cf;
-  --d-naranja: #d9822b;
   --d-serif: 'Cormorant Garamond', 'Iowan Old Style', Georgia, serif;
 
   width: 210mm;
@@ -42,7 +41,7 @@
 
 /* Mayúsculas espaciadas, como en la plantilla */
 .doc-pildora, .doc-cal-cabecera, .doc-leyenda, .doc-cab-texto, .doc-seccion-titulo,
-.doc-tipo, .doc-etiqueta, .doc-ficha-dia, .doc-ficha-info, .doc-guion-titulo, .doc-recuadro h4 {
+.doc-tipo, .doc-etiqueta, .doc-ficha-dia, .doc-guion-titulo, .doc-recuadro h4 {
   font-weight: 700;
   text-transform: uppercase;
 }
@@ -62,7 +61,6 @@
   letter-spacing: 0.25em;
 }
 .doc-pildora.llena { background: var(--d-burdeos); color: var(--d-crema); }
-.doc-pildora-info { border-color: var(--d-naranja); color: var(--d-naranja); }
 
 .doc-calendario {
   flex: 1;
@@ -91,7 +89,6 @@
 .doc-chip.feed { background: var(--d-burdeos); color: var(--d-crema); }
 .doc-chip.historia { background: var(--d-azul); color: var(--d-burdeos); }
 .doc-chip.evento { border: 0.3mm dashed var(--d-burdeos); }
-.doc-chip.info { box-shadow: 0 0 0 0.5mm var(--d-naranja); }
 .doc-chip-tipo { font-size: 5.4pt; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; }
 .doc-chip-obj { font-family: var(--d-serif); font-style: italic; font-weight: 600; font-size: 8.5pt; }
 .doc-chip-mas { font-size: 6pt; font-weight: 700; color: var(--d-tenue); }
@@ -102,7 +99,6 @@
 .doc-muestra.feed { background: var(--d-burdeos); }
 .doc-muestra.historia { background: var(--d-azul); }
 .doc-muestra.evento { border: 0.3mm dashed var(--d-burdeos); }
-.doc-muestra.info { border: 0.5mm solid var(--d-naranja); }
 
 /* ---------- Cabecera de las demás páginas ---------- */
 
@@ -133,16 +129,6 @@
 .doc-ficha-titulo { font-size: 8.5pt; font-weight: 700; color: var(--d-texto); }
 .doc-etiqueta { margin-top: 1mm; font-size: 5.4pt; letter-spacing: 0.25em; color: var(--d-tenue); }
 .doc-texto { white-space: pre-wrap; overflow-wrap: anywhere; font-size: 7.8pt; color: var(--d-texto); }
-.doc-ficha-info {
-  align-self: flex-start;
-  margin-top: 1mm;
-  padding: 0.6mm 2mm;
-  border: 0.3mm solid var(--d-naranja);
-  border-radius: 99px;
-  font-size: 5.2pt;
-  letter-spacing: 0.15em;
-  color: var(--d-naranja);
-}
 
 /* ---------- Guiones ---------- */
 
@@ -170,15 +156,12 @@
   color: var(--d-burdeos) !important;
 }
 
-/* ---------- Recuadros finales ---------- */
+/* ---------- Grabaciones del mes ---------- */
 
-.doc-recuadros { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 3.5mm; }
-.doc-recuadro { min-height: 42mm; padding: 5mm; border-radius: 2.5mm; background: #fff; }
-.doc-recuadro.oscuro { background: var(--d-burdeos); color: var(--d-crema); }
-.doc-recuadro h4 { margin-bottom: 3mm; font-size: 6.6pt; letter-spacing: 0.25em; }
-.doc-recuadro ul { margin: 0; padding: 0; list-style: none; }
-.doc-recuadro li { padding: 1.8mm 0; border-bottom: 0.25mm solid var(--d-linea); font-size: 7.8pt; }
-.doc-recuadro.oscuro li { border-color: rgb(255 245 229 / 0.25); }
+.doc-recuadro { padding: 5mm; border-radius: 2.5mm; background: #fff; }
+.doc-recuadro h4 { margin-bottom: 2mm; font-size: 6.6pt; letter-spacing: 0.25em; }
+.doc-recuadro ul { margin: 0; padding: 0; list-style: none; columns: 3; column-gap: 6mm; }
+.doc-recuadro li { padding: 1.8mm 0; border-bottom: 0.25mm solid var(--d-linea); font-size: 7.8pt; break-inside: avoid; }
 
 /* ---------- Al imprimir: solo el documento, A4 a sangre ---------- */
 

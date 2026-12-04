@@ -378,11 +378,6 @@ input[type='color'] {
 .estado-editado { background: color-mix(in srgb, var(--e-editado) 22%, transparent); color: color-mix(in srgb, var(--e-editado) 50%, var(--texto)); }
 .estado-subido { background: color-mix(in srgb, var(--e-subido) 18%, transparent); color: var(--e-subido); }
 
-.puntos-aviso { display: inline-flex; gap: 3px; flex: none; }
-.punto { width: 9px; height: 9px; border-radius: 50%; display: inline-block; }
-.punto-info { background: var(--aviso-info); }
-.punto-prep { background: var(--aviso-prep); }
-
 .chip-estado-mes {
   font-size: 0.75rem;
   font-weight: 700;

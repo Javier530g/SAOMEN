@@ -85,17 +85,6 @@ export function EtiquetaEstado({ estado, tipo }: { estado: EstadoPieza; tipo?: T
   );
 }
 
-/** Puntos de aviso (naranja = info necesaria, verde = preparación previa). */
-export function PuntosAviso({ pieza }: { pieza: Pieza }) {
-  if (!pieza.necesitaInfo && !pieza.preparacionPrevia) return null;
-  return (
-    <span className="puntos-aviso">
-      {pieza.necesitaInfo && <span className="punto punto-info" title="Información necesaria" />}
-      {pieza.preparacionPrevia && <span className="punto punto-prep" title="Preparación previa" />}
-    </span>
-  );
-}
-
 // ---------- Planes ----------
 
 export function resumenPlan(plan: Plan | undefined): string {

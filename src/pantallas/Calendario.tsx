@@ -40,7 +40,7 @@ export function PantallaCalendario() {
   );
   // Las tareas (grabaciones…) se ocultan si se filtra por tipo o estado de pieza.
   const eventos = useMemo(() => {
-    if (filtros.tipos.length || filtros.estados.length || filtros.soloAvisos) return [];
+    if (filtros.tipos.length || filtros.estados.length) return [];
     return datos.eventos.filter(
       (e) =>
         mesDeFecha(e.fecha) === mes &&

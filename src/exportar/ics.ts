@@ -108,8 +108,6 @@ export function generarIcs(
     const desc = [
       `Estado: ${etiquetaEstado(p.estado, p.tipo)}`,
       p.objetivo && `Objetivo: ${p.objetivo}`,
-      p.necesitaInfo && '⚠ Falta información del cliente',
-      p.preparacionPrevia && '⚠ Requiere preparación previa',
       p.contenido && `\nContenido:\n${p.contenido}`,
       p.guion && `\nGuion:\n${p.guion}`,
       p.copy && `\nCopy:\n${p.copy}`,

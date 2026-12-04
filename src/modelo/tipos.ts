@@ -88,10 +88,6 @@ export interface Pieza {
   guion: string;
   /** Pie de foto / texto de la publicación. */
   copy: string;
-  /** Aviso naranja: falta información del cliente. */
-  necesitaInfo: boolean;
-  /** Aviso verde: requiere preparación previa. */
-  preparacionPrevia: boolean;
   enlaceMaterial: string;
   musica: string;
   /** Historias: número de historias que incluye la pieza. */
@@ -131,7 +127,6 @@ export const CAMPOS_OPCIONALES = [
   'guion',
   'copy',
   'hora',
-  'avisos',
   'musica',
   'cantidad',
   'numSlides',

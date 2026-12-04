@@ -7,7 +7,7 @@ import { useTrabajo } from '../estado/Trabajo';
 import { fechaCorta, mesDeFecha } from '../logica/fechas';
 import { conEstado, conFecha, estaRetrasada, nuevaPieza, ordenarPiezas, tituloVisible } from '../logica/piezas';
 import { Icono, ICONO_TIPO } from './Icono';
-import { PuntosAviso, TextoAuto } from './comunes';
+import { TextoAuto } from './comunes';
 import { useMedia } from './useMedia';
 import { useAviso } from './Avisos';
 import { useAvisoChoque } from './MoverPieza';
@@ -171,26 +171,6 @@ function FilaEditable({ pieza: p, ajustes }: { pieza: Pieza; ajustes: Ajustes })
             </option>
           ))}
         </select>
-        {ve('avisos') && (
-          <div className="avisos-fila">
-            <button
-              className={`toggle-aviso aviso-info ${p.necesitaInfo ? 'activo' : ''}`}
-              onClick={() => set({ necesitaInfo: !p.necesitaInfo })}
-              aria-pressed={p.necesitaInfo}
-              title="Información necesaria"
-            >
-              Info
-            </button>
-            <button
-              className={`toggle-aviso aviso-prep ${p.preparacionPrevia ? 'activo' : ''}`}
-              onClick={() => set({ preparacionPrevia: !p.preparacionPrevia })}
-              aria-pressed={p.preparacionPrevia}
-              title="Preparación previa"
-            >
-              Prep.
-            </button>
-          </div>
-        )}
       </div>
 
       <div className="celda celda-acciones">
@@ -205,7 +185,7 @@ function FilaEditable({ pieza: p, ajustes }: { pieza: Pieza; ajustes: Ajustes })
   );
 }
 
-/** Una línea por pieza: tipo, título, día y avisos; el estado se cambia ahí mismo y lo demás en la ficha. */
+/** Una línea por pieza: tipo, título y día; el estado se cambia ahí mismo y lo demás en la ficha. */
 function FilaCompacta({ pieza: p, ajustes }: { pieza: Pieza; ajustes: Ajustes }) {
   const { acciones } = useDatos();
   const { abrirPieza } = useTrabajo();
@@ -224,7 +204,6 @@ function FilaCompacta({ pieza: p, ajustes }: { pieza: Pieza; ajustes: Ajustes })
               {p.hora && ` · ${p.hora}`}
             </span>
             {objetivo && <span>· {objetivo}</span>}
-            <PuntosAviso pieza={p} />
           </span>
         </span>
       </button>

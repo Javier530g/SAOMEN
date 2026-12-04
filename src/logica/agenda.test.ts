@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Evento } from '../modelo/tipos';
-import { agendaPendiente, esDe, faltaInfo, limites, porGrabar, sinFechaDelMes, tramoDe } from './agenda';
+import { agendaPendiente, esDe, limites, porGrabar, sinFechaDelMes, tramoDe } from './agenda';
 import { CAMPOS_POR_DEFECTO } from '../datos/semilla';
 import { nuevaPieza } from './piezas';
 
@@ -94,18 +94,6 @@ describe('agenda', () => {
     expect(esDe('bea', 'ana', equipo)).toBe(false);
     expect(esDe(null, 'ana', equipo)).toBe(true);
     expect(esDe('alguien-que-se-fue', 'ana', equipo)).toBe(true);
-  });
-
-  it('falta info: avisos naranja de los próximos 7 días sin subir', () => {
-    const ps = [
-      pieza('2026-12-01', { necesitaInfo: true }),
-      pieza('2026-12-11', { necesitaInfo: true }),
-      pieza('2026-12-12', { necesitaInfo: true }),
-      pieza('2026-12-05', { necesitaInfo: true, estado: 'subido' }),
-      pieza('2026-12-05'),
-      pieza(null, { necesitaInfo: true }),
-    ];
-    expect(faltaInfo(ps, '2026-12-04').map((p) => p.fecha)).toEqual(['2026-12-01', '2026-12-11']);
   });
 
   it('por grabar: piezas con guion aún sin grabar del cliente y mes', () => {

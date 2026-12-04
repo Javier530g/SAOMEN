@@ -13,8 +13,7 @@ import { Isotipo } from './Isotipo';
  * El PDF del mes para el cliente, con el diseño de la plantilla de Saó:
  * 1. Portada con el calendario del mes (publicaciones en burdeos, historias en azul).
  * 2. Piezas del mes: una ficha por pieza con objetivo, contenido y copy.
- * 3. Guiones (tabla plano / lo que se dice) y recuadros de información
- *    necesaria, preparación previa y grabaciones.
+ * 3. Guiones (tabla plano / lo que se dice) y las grabaciones del mes.
  *
  * Solo se ve al imprimir. Las páginas son A4 fijas; el reparto de fichas y
  * guiones entre páginas se calcula midiendo cada bloque en una capa oculta,
@@ -94,8 +93,7 @@ export function DocImprimible({
       });
     }
   }
-  const extras = <Recuadros piezas={ordenadas} grabaciones={grabaciones} />;
-  if (hayRecuadros(ordenadas, grabaciones)) bloques.push({ clave: 'extras', seccion: 'extras', nodo: extras });
+  if (grabaciones.length) bloques.push({ clave: 'extras', seccion: 'extras', nodo: <Grabaciones grabaciones={grabaciones} /> });
 
   const paginas = usePaginacion(bloques);
   const porClave = new Map(bloques.map((b) => [b.clave, b]));
@@ -229,7 +227,6 @@ function Portada({
   const dias = cuadriculaMes(mes);
   const semanas = Array.from({ length: dias.length / 7 }, (_, i) => dias.slice(i * 7, i * 7 + 7));
   const maxChips = semanas.length > 5 ? 2 : 3;
-  const hayInfo = piezas.some((p) => p.necesitaInfo && p.estado !== 'subido');
   const aceptado = estado === 'aceptado';
 
   return (
@@ -240,7 +237,6 @@ function Portada({
       <div className="doc-pildoras">
         <span className={`doc-pildora ${aceptado ? '' : 'llena'}`}>Borrador</span>
         <span className={`doc-pildora ${aceptado ? 'llena' : ''}`}>Aceptado</span>
-        {hayInfo && <span className="doc-pildora doc-pildora-info">Información necesaria</span>}
       </div>
 
       <div className="doc-calendario" style={{ gridTemplateRows: `auto repeat(${semanas.length}, 1fr)` }}>
@@ -274,11 +270,6 @@ function Portada({
         {grabaciones.length > 0 && (
           <span>
             <i className="doc-muestra evento" /> Grabación
-          </span>
-        )}
-        {hayInfo && (
-          <span>
-            <i className="doc-muestra info" /> Información necesaria
           </span>
         )}
       </div>
@@ -322,7 +313,7 @@ function Semana({
               ...piezas
                 .filter((p) => p.fecha === f)
                 .map((p) => (
-                  <div key={p.id} className={`doc-chip ${esFeed(p) ? 'feed' : 'historia'} ${p.necesitaInfo ? 'info' : ''}`}>
+                  <div key={p.id} className={`doc-chip ${esFeed(p) ? 'feed' : 'historia'}`}>
                     <span className="doc-chip-tipo">{ETIQUETA_TIPO[p.tipo]}</span>
                     {ajustes.camposActivos[p.tipo].includes('objetivo') && p.objetivo && (
                       <span className="doc-chip-obj">{p.objetivo}</span>
@@ -371,12 +362,11 @@ function FichaPieza({ p, ajustes }: { p: Pieza; ajustes: Ajustes }) {
           <p className="doc-texto">{p.copy}</p>
         </>
       )}
-      {p.necesitaInfo && p.estado !== 'subido' && <span className="doc-ficha-info">Información necesaria</span>}
     </article>
   );
 }
 
-// ---------- 3. Guiones y recuadros ----------
+// ---------- 3. Guiones y grabaciones ----------
 
 function Guion({ p, mes, filas, sigue }: { p: Pieza; mes: Mes; filas: FilaGuion[]; sigue: boolean }) {
   const cuando = p.fecha ? `día ${partesFecha(p.fecha)[2]} de ${nombreMes(mesDeFecha(p.fecha), false)}` : `sin día · ${nombreMes(mes, false)}`;
@@ -415,51 +405,21 @@ function Guion({ p, mes, filas, sigue }: { p: Pieza; mes: Mes; filas: FilaGuion[
   );
 }
 
-const pendientes = (piezas: Pieza[], campo: 'necesitaInfo' | 'preparacionPrevia') =>
-  piezas.filter((p) => p[campo] && p.estado !== 'subido');
-
-function hayRecuadros(piezas: Pieza[], grabaciones: Evento[]) {
-  return pendientes(piezas, 'necesitaInfo').length + pendientes(piezas, 'preparacionPrevia').length + grabaciones.length > 0;
-}
-
-function Recuadros({ piezas, grabaciones }: { piezas: Pieza[]; grabaciones: Evento[] }) {
-  const info = pendientes(piezas, 'necesitaInfo');
-  const prep = pendientes(piezas, 'preparacionPrevia');
-  const linea = (p: Pieza) => (
-    <li key={p.id}>
-      <b>{p.fecha ? diaCorto(p.fecha) : 'Sin día'}</b> · {tituloVisible(p)}
-    </li>
-  );
+function Grabaciones({ grabaciones }: { grabaciones: Evento[] }) {
   return (
-    <div className="doc-recuadros">
-      {info.length > 0 && (
-        <div className="doc-recuadro oscuro">
-          <h4>Información necesaria</h4>
-          <ul>{info.map(linea)}</ul>
-        </div>
-      )}
-      {prep.length > 0 && (
-        <div className="doc-recuadro">
-          <h4>Preparación previa</h4>
-          <ul>{prep.map(linea)}</ul>
-        </div>
-      )}
-      {grabaciones.length > 0 && (
-        <div className="doc-recuadro">
-          <h4>Grabaciones y fotos</h4>
-          <ul>
-            {grabaciones.map((e) => (
-              <li key={e.id}>
-                <b>
-                  {diaCorto(e.fecha)}
-                  {e.hora && ` · ${e.hora}`}
-                </b>{' '}
-                · {e.titulo}
-              </li>
-            ))}
-          </ul>
-        </div>
-      )}
+    <div className="doc-recuadro">
+      <h4>Grabaciones y fotos</h4>
+      <ul>
+        {grabaciones.map((e) => (
+          <li key={e.id}>
+            <b>
+              {diaCorto(e.fecha)}
+              {e.hora && ` · ${e.hora}`}
+            </b>{' '}
+            · {e.titulo}
+          </li>
+        ))}
+      </ul>
     </div>
   );
 }

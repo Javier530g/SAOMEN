@@ -25,8 +25,6 @@ const COLUMNAS: [string, (p: Pieza, c?: Cliente) => string | number | boolean | 
   ['Contenido', (p) => p.contenido],
   ['Guion', (p) => p.guion],
   ['Copy', (p) => p.copy],
-  ['Información necesaria', (p) => p.necesitaInfo],
-  ['Preparación previa', (p) => p.preparacionPrevia],
   ['Música', (p) => p.musica],
   ['Nº historias', (p) => (p.tipo === 'historia' ? p.cantidad : null)],
   ['Nº slides', (p) => (p.tipo === 'carrusel' ? p.numSlides : null)],
