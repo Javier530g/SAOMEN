@@ -89,7 +89,7 @@ La configuración de `firebaseConfig.ts` no es secreta: identifica el proyecto, 
 
 - **Google Calendar (.ics)**: desde el Calendario (respeta los filtros) o desde el mes de un cliente. En Google Calendar: *Configuración → Importar y exportar → Importar*. Conviene importarlo en un calendario propio («Saó contenido»). Cada pieza lleva un identificador fijo, así que al reimportar se actualiza en lugar de duplicarse.
 - **CSV** para Excel o Google Sheets (separador `;`, con tildes correctas).
-- **Imprimir / PDF**: en el mes de un cliente, *Exportar → Imprimir / PDF*, con el formato del doc mensual para enviarlo al cliente.
+- **PDF para el cliente**: en el mes de un cliente, *Exportar → PDF para el cliente* descarga el PDF con el diseño de la plantilla (calendario, piezas, guiones y grabaciones).
 
 ## Estructura
 

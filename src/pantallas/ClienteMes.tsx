@@ -14,7 +14,6 @@ import { TablaMes, useTablaCompacta } from '../componentes/TablaMes';
 import { GuionesMes } from '../componentes/GuionesMes';
 import { VistaCalendario } from '../componentes/VistaCalendario';
 import { MenuExportar } from '../componentes/MenuExportar';
-import { DocImprimible, imprimirDoc } from '../componentes/DocImprimible';
 import { FormularioCliente } from './Clientes';
 import { mesDeFecha, nombreMes, nombreMesCapital, sumarMeses } from '../logica/fechas';
 import { cantidadesDelMes } from '../logica/piezas';
@@ -78,7 +77,10 @@ export function PantallaClienteMes() {
             piezas={piezas}
             eventos={eventos}
             nombre={`${cliente.nombreComercial}-${mes}`}
-            alImprimir={imprimirDoc}
+            alPdf={async () => {
+              const { generarPdfMes } = await import('../exportar/pdfMes');
+              return generarPdfMes({ cliente, mes, piezas, eventos, estado: estadoMes, ajustes: datos.ajustes });
+            }}
           />
           <Menu
             opciones={[
@@ -196,7 +198,6 @@ export function PantallaClienteMes() {
         <GuionesMes piezas={piezas} />
       )}
 
-      <DocImprimible cliente={cliente} mes={mes} piezas={piezas} eventos={eventos} estado={estadoMes} />
       <FormularioCliente cliente={editando} onCerrar={() => setEditando(null)} />
       {copiando && <CopiarMes cliente={cliente} origen={mes} onCerrar={() => setCopiando(false)} />}
     </div>

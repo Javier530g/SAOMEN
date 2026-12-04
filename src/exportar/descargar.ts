@@ -1,5 +1,5 @@
-/** Descarga un texto como archivo desde el navegador. */
-export function descargar(contenido: string, nombre: string, tipo: string) {
+/** Descarga un texto (o un archivo ya hecho, como el PDF) desde el navegador. */
+export function descargar(contenido: BlobPart, nombre: string, tipo: string) {
   const blob = new Blob([contenido], { type: tipo });
   const url = URL.createObjectURL(blob);
   const a = document.createElement('a');

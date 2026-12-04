@@ -7,17 +7,18 @@ import { Icono } from './Icono';
 import { Menu, type OpcionMenu } from './Menu';
 import { useAviso } from './Avisos';
 
-/** Exporta lo que se está viendo (respeta filtros) a .ics, CSV o impresión. */
+/** Exporta lo que se está viendo (respeta filtros) a .ics o CSV, y el PDF del mes para el cliente. */
 export function MenuExportar({
   piezas,
   eventos,
   nombre,
-  alImprimir,
+  alPdf,
 }: {
   piezas: Pieza[];
   eventos: Evento[];
   nombre: string;
-  alImprimir?: () => void;
+  /** Genera el PDF para el cliente; se descarga al momento. */
+  alPdf?: () => Promise<Blob>;
 }) {
   const clientes = useClientesPorId();
   const aviso = useAviso();
@@ -43,7 +44,21 @@ export function MenuExportar({
       },
     },
   ];
-  if (alImprimir) opciones.push({ texto: 'Imprimir / PDF para el cliente', icono: 'imprimir', alPulsar: alImprimir });
+  if (alPdf) {
+    opciones.unshift({
+      texto: 'PDF para el cliente',
+      icono: 'archivo',
+      alPulsar: async () => {
+        aviso('Preparando el PDF…');
+        try {
+          descargar(await alPdf(), `${archivo}.pdf`, 'application/pdf');
+        } catch (e) {
+          console.error(e);
+          aviso('No se ha podido crear el PDF.', 'error');
+        }
+      },
+    });
+  }
 
   return (
     <Menu
