@@ -8,6 +8,7 @@ import type {
   EstadoPieza,
   Evento,
   FechaSenalada,
+  MiembroEquipo,
   MesCliente,
   Pieza,
   Plan,
@@ -66,6 +67,7 @@ function cliente(v: unknown): Cliente | null {
     sector: txt(v.sector),
     color: /^#[0-9a-f]{6}$/i.test(txt(v.color)) ? txt(v.color) : '#9c4dcc',
     planId: txt(v.planId) || null,
+    responsable: txt(v.responsable) || null,
     enlaceDocMensual: txt(v.enlaceDocMensual),
     activo: bool(v.activo, true),
     notas: txt(v.notas),
@@ -114,6 +116,7 @@ function pieza(v: unknown): Pieza | null {
     cantidad: Math.max(1, num(v.cantidad, 1)),
     numSlides: Math.max(0, num(v.numSlides, 0)),
     subidoEn: fechaONull(v.subidoEn),
+    responsable: txt(v.responsable) || null,
     notas: txt(v.notas),
     orden: num(v.orden),
     creadoEn: txt(v.creadoEn) || t,
@@ -133,6 +136,7 @@ function evento(v: unknown): Evento | null {
     fecha,
     hora: horaONull(v.hora),
     hecho: bool(v.hecho),
+    responsable: txt(v.responsable) || null,
     notas: txt(v.notas),
   };
 }
@@ -161,6 +165,9 @@ function ajustes(v: unknown): Ajustes {
       };
     })
     .filter((f): f is FechaSenalada => f !== null);
+  base.equipo = lista(v.equipo)
+    .map((m): MiembroEquipo | null => (esObj(m) && txt(m.nombre).trim() ? { id: txt(m.id) || nuevoId(), nombre: txt(m.nombre).trim() } : null))
+    .filter((m): m is MiembroEquipo => m !== null);
   return base;
 }
 

@@ -43,6 +43,7 @@ export const AJUSTES_INICIALES: Ajustes = {
   objetivos: ['Comunidad', 'Venta', 'Marca', 'Confianza', 'Educación', 'Entretenimiento'],
   mostrarFechasSenaladas: true,
   fechasPropias: [],
+  equipo: [],
 };
 
 export function datosIniciales(): DatosApp {

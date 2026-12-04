@@ -1,5 +1,6 @@
-import type { Evento, FechaISO, Pieza } from '../modelo/tipos';
+import type { Ajustes, Evento, FechaISO, Id, Mes, Pieza } from '../modelo/tipos';
 import { aISO, diaSemana, diasDelMes, mesDeFecha, partesMes, sumarDias } from './fechas';
+import { estadoAlMenos, ordenarPiezas } from './piezas';
 
 /**
  * Agenda de pendientes: reparte piezas y tareas en tramos de tiempo a partir
@@ -83,4 +84,36 @@ function compararItems(a: ItemAgenda, b: ItemAgenda): number {
 export function sinFechaDelMes(piezas: Pieza[], hoy: FechaISO): Pieza[] {
   const mes = mesDeFecha(hoy);
   return piezas.filter((p) => !p.fecha && p.mes === mes && p.estado !== 'subido');
+}
+
+/**
+ * ¿Se ve con el filtro de persona? Con «Todo» (yo = null) se ve todo; con una
+ * persona, lo suyo y lo que no tiene responsable (para que nada se quede sin
+ * hacer). Lo asignado a alguien que ya no está en el equipo cuenta como sin
+ * responsable.
+ */
+export function esDe(responsable: Id | null, yo: Id | null, equipo: Set<Id>): boolean {
+  return !yo || !responsable || responsable === yo || !equipo.has(responsable);
+}
+
+/**
+ * Piezas que esperan información del cliente (aviso naranja) y se suben en
+ * los próximos `dias` días o ya deberían estar subidas.
+ */
+export function faltaInfo(piezas: Pieza[], hoy: FechaISO, dias = 7): Pieza[] {
+  const limite = sumarDias(hoy, dias);
+  return piezas.filter((p) => p.necesitaInfo && p.estado !== 'subido' && p.fecha !== null && p.fecha <= limite);
+}
+
+/** Piezas con guion que faltan por grabar (lo que lista la pestaña Guiones). */
+export function porGrabar(piezas: Pieza[], camposActivos: Ajustes['camposActivos'], clienteId?: Id, mes?: Mes): Pieza[] {
+  return ordenarPiezas(
+    piezas.filter(
+      (p) =>
+        (!clienteId || p.clienteId === clienteId) &&
+        (!mes || p.mes === mes) &&
+        camposActivos[p.tipo].includes('guion') &&
+        !estadoAlMenos(p, 'grabado'),
+    ),
+  );
 }

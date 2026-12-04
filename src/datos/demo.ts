@@ -6,10 +6,15 @@ import { datosIniciales } from './semilla';
 /** Datos ficticios para probar la app. Ningún cliente real. */
 export function datosDemo(mes: Mes = mesActual()): DatosApp {
   const d = datosIniciales();
+  d.ajustes.equipo = [
+    { id: 'demo-ana', nombre: 'Ana' },
+    { id: 'demo-bea', nombre: 'Bea' },
+    { id: 'demo-carla', nombre: 'Carla' },
+  ];
   const clientes: Cliente[] = [
-    { id: 'demo-aurora', nombreComercial: 'Cafetería Aurora', sector: 'Hostelería', color: '#9c4dcc', planId: 'plan-crecimiento', enlaceDocMensual: '', activo: true, notas: 'Tono cercano, mucho producto de temporada.', creadoEn: new Date().toISOString() },
-    { id: 'demo-lirio', nombreComercial: 'Floristería Lirio', sector: 'Floristería', color: '#e53950', planId: 'plan-presencia', enlaceDocMensual: '', activo: true, notas: '', creadoEn: new Date().toISOString() },
-    { id: 'demo-brillo', nombreComercial: 'Joyería Brillo', sector: 'Joyería', color: '#8d6e63', planId: 'plan-referente', enlaceDocMensual: '', activo: true, notas: 'Fotos siempre con fondo neutro.', creadoEn: new Date().toISOString() },
+    { id: 'demo-aurora', nombreComercial: 'Cafetería Aurora', sector: 'Hostelería', color: '#9c4dcc', planId: 'plan-crecimiento', responsable: 'demo-ana', enlaceDocMensual: '', activo: true, notas: 'Tono cercano, mucho producto de temporada.', creadoEn: new Date().toISOString() },
+    { id: 'demo-lirio', nombreComercial: 'Floristería Lirio', sector: 'Floristería', color: '#e53950', planId: 'plan-presencia', responsable: 'demo-bea', enlaceDocMensual: '', activo: true, notas: '', creadoEn: new Date().toISOString() },
+    { id: 'demo-brillo', nombreComercial: 'Joyería Brillo', sector: 'Joyería', color: '#8d6e63', planId: 'plan-referente', responsable: 'demo-carla', enlaceDocMensual: '', activo: true, notas: 'Fotos siempre con fondo neutro.', creadoEn: new Date().toISOString() },
   ];
   d.clientes = clientes;
 
@@ -22,7 +27,7 @@ export function datosDemo(mes: Mes = mesActual()): DatosApp {
 
   for (const c of clientes) {
     const plan = d.planes.find((p) => p.id === c.planId)!;
-    const { crear } = generarMes(c.id, plan, mes, [], 'completar');
+    const { crear } = generarMes(c.id, plan, mes, [], 'completar', c.responsable);
     crear.forEach((p, i) => {
       const lista = titulos[p.tipo] ?? titulos.reel;
       p.titulo = i % 5 === 4 ? '' : lista[i % lista.length];
@@ -42,8 +47,8 @@ export function datosDemo(mes: Mes = mesActual()): DatosApp {
   }
 
   const eventos: Evento[] = [
-    { id: 'demo-e1', clienteId: 'demo-brillo', tipo: 'grabacion', titulo: 'Grabar montaje del escaparate', fecha: `${mes}-06`, hora: '10:00', hecho: false, notas: 'Llevar trípode y luz.' },
-    { id: 'demo-e2', clienteId: 'demo-aurora', tipo: 'reunion', titulo: 'Revisar planificación', fecha: `${mes}-04`, hora: '13:00', hecho: false, notas: '' },
+    { id: 'demo-e1', clienteId: 'demo-brillo', tipo: 'grabacion', titulo: 'Grabar montaje del escaparate', fecha: `${mes}-06`, hora: '10:00', hecho: false, responsable: 'demo-carla', notas: 'Llevar trípode y luz.' },
+    { id: 'demo-e2', clienteId: 'demo-aurora', tipo: 'reunion', titulo: 'Revisar planificación', fecha: `${mes}-04`, hora: '13:00', hecho: false, responsable: null, notas: '' },
   ];
   d.eventos = eventos;
   d.meses = [{ id: `demo-aurora_${mes}`, clienteId: 'demo-aurora', mes, estado: 'aceptado', notas: '' }];

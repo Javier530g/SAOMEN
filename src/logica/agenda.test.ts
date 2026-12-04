@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { Evento } from '../modelo/tipos';
-import { agendaPendiente, limites, sinFechaDelMes, tramoDe } from './agenda';
+import { agendaPendiente, esDe, faltaInfo, limites, porGrabar, sinFechaDelMes, tramoDe } from './agenda';
+import { CAMPOS_POR_DEFECTO } from '../datos/semilla';
 import { nuevaPieza } from './piezas';
 
 const pieza = (fecha: string | null, extra = {}) =>
@@ -13,6 +14,7 @@ const evento = (fecha: string, extra: Partial<Evento> = {}): Evento => ({
   fecha,
   hora: null,
   hecho: false,
+  responsable: null,
   notas: '',
   ...extra,
 });
@@ -83,5 +85,37 @@ describe('agenda', () => {
   it('cuenta las piezas del mes sin fecha', () => {
     const ps = [pieza(null), pieza(null, { estado: 'subido' }), pieza(null, { mes: '2027-01' }), pieza('2026-12-08')];
     expect(sinFechaDelMes(ps, '2026-12-04')).toHaveLength(1);
+  });
+
+  it('filtro de persona: lo suyo y lo que no tiene responsable', () => {
+    const equipo = new Set(['ana', 'bea']);
+    expect(esDe('ana', null, equipo)).toBe(true);
+    expect(esDe('ana', 'ana', equipo)).toBe(true);
+    expect(esDe('bea', 'ana', equipo)).toBe(false);
+    expect(esDe(null, 'ana', equipo)).toBe(true);
+    expect(esDe('alguien-que-se-fue', 'ana', equipo)).toBe(true);
+  });
+
+  it('falta info: avisos naranja de los próximos 7 días sin subir', () => {
+    const ps = [
+      pieza('2026-12-01', { necesitaInfo: true }),
+      pieza('2026-12-11', { necesitaInfo: true }),
+      pieza('2026-12-12', { necesitaInfo: true }),
+      pieza('2026-12-05', { necesitaInfo: true, estado: 'subido' }),
+      pieza('2026-12-05'),
+      pieza(null, { necesitaInfo: true }),
+    ];
+    expect(faltaInfo(ps, '2026-12-04').map((p) => p.fecha)).toEqual(['2026-12-01', '2026-12-11']);
+  });
+
+  it('por grabar: piezas con guion aún sin grabar del cliente y mes', () => {
+    const ps = [
+      pieza('2026-12-08'),
+      pieza('2026-12-03', { estado: 'grabado' }),
+      pieza('2026-12-09', { tipo: 'post' }), // las publicaciones no llevan guion por defecto
+      pieza('2026-12-10', { clienteId: 'otro' }),
+      pieza('2027-01-05'),
+    ];
+    expect(porGrabar(ps, CAMPOS_POR_DEFECTO, 'c', '2026-12').map((p) => p.fecha)).toEqual(['2026-12-08']);
   });
 });

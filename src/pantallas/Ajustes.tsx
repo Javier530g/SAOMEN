@@ -26,6 +26,7 @@ export function PantallaAjustes() {
         <h1>Ajustes</h1>
       </header>
       <SeccionCuenta />
+      <SeccionEquipo />
       <SeccionCampos />
       <SeccionObjetivos />
       <SeccionFechas />
@@ -193,6 +194,63 @@ function SeccionObjetivos() {
         }}
       >
         <input value={nuevo} onChange={(e) => setNuevo(e.target.value)} placeholder="Nuevo objetivo" />
+        <button className="boton" type="submit" disabled={!nuevo.trim()}>
+          Añadir
+        </button>
+      </form>
+    </section>
+  );
+}
+
+// ---------- Equipo ----------
+
+function SeccionEquipo() {
+  const { datos, acciones } = useDatos();
+  const confirmar = useConfirmar();
+  const [nuevo, setNuevo] = useState('');
+  const a = datos.ajustes;
+  const guardar = (equipo: Ajustes['equipo']) => acciones.guardarAjustes({ ...a, equipo });
+
+  async function quitar(m: Ajustes['equipo'][number]) {
+    const asignadas = datos.piezas.filter((p) => p.responsable === m.id && p.estado !== 'subido').length;
+    if (
+      asignadas > 0 &&
+      !(await confirmar({
+        titulo: `¿Quitar a ${m.nombre}?`,
+        mensaje: `Tiene ${asignadas} piezas pendientes asignadas. Quedarán sin responsable.`,
+        aceptar: 'Quitar',
+        peligro: true,
+      }))
+    )
+      return;
+    guardar(a.equipo.filter((x) => x.id !== m.id));
+  }
+
+  return (
+    <section className="tarjeta seccion">
+      <h2>Equipo</h2>
+      {a.equipo.length > 0 && (
+        <div className="chips-filtro">
+          {a.equipo.map((m) => (
+            <span key={m.id} className="chip-filtro chip-borrable">
+              {m.nombre}
+              <button onClick={() => quitar(m)} aria-label={`Quitar ${m.nombre}`}>
+                <Icono nombre="cerrar" tam={14} />
+              </button>
+            </span>
+          ))}
+        </div>
+      )}
+      <form
+        className="input-con-boton"
+        onSubmit={(e) => {
+          e.preventDefault();
+          const v = nuevo.trim();
+          if (v && !a.equipo.some((m) => m.nombre.toLowerCase() === v.toLowerCase())) guardar([...a.equipo, { id: nuevoId(), nombre: v }]);
+          setNuevo('');
+        }}
+      >
+        <input value={nuevo} onChange={(e) => setNuevo(e.target.value)} placeholder="Nombre" maxLength={30} />
         <button className="boton" type="submit" disabled={!nuevo.trim()}>
           Añadir
         </button>

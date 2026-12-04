@@ -12,7 +12,8 @@ import { LecturaGuion } from '../componentes/LecturaGuion';
 import { useAviso } from '../componentes/Avisos';
 import { fechaLarga } from '../logica/fechas';
 import { conEstado, conFecha, estadoAlMenos, nuevaPieza, ordenarPiezas, tituloVisible } from '../logica/piezas';
-import { esEnlace } from '../logica/util';
+import { copiarTexto, esEnlace } from '../logica/util';
+import { CampoResponsable } from '../componentes/Equipo';
 
 const LIMITE_COPY = 2200; // límite de caracteres de Instagram
 
@@ -145,6 +146,7 @@ export function FichaPieza() {
         </div>
 
         <div className="formulario">
+          <CampoResponsable valor={p.responsable} onCambiar={(responsable) => set({ responsable })} />
           <Campo etiqueta="Fecha prevista" ayuda={p.fecha ? fechaLarga(p.fecha) : 'Sin fecha asignada'}>
             <input type="date" value={p.fecha ?? ''} onChange={(e) => acciones.guardarPieza(conFecha(p, e.target.value || null))} />
           </Campo>
@@ -214,7 +216,7 @@ export function FichaPieza() {
                 {p.copy && (
                   <button
                     className="boton boton-pequeno"
-                    onClick={() => navigator.clipboard?.writeText(p.copy).then(() => aviso('Copy copiado al portapapeles'))}
+                    onClick={async () => aviso((await copiarTexto(p.copy)) ? 'Copy copiado' : 'No se ha podido copiar', 'ok')}
                   >
                     <Icono nombre="copiar" tam={16} /> Copiar
                   </button>

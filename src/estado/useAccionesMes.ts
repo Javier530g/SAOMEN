@@ -24,7 +24,7 @@ export function useAccionesMes() {
       aviso(`${cliente.nombreComercial} no tiene plan asignado. Edita el cliente para elegir uno.`, 'error');
       return;
     }
-    const { crear } = generarMes(cliente.id, plan, mes, datos.piezas, 'completar');
+    const { crear } = generarMes(cliente.id, plan, mes, datos.piezas, 'completar', cliente.responsable);
     if (crear.length === 0) {
       aviso(`El mes ya tiene todas las piezas del plan ${plan.nombre}.`);
       return;
@@ -47,7 +47,7 @@ export function useAccionesMes() {
       peligro: true,
     });
     if (!ok) return;
-    const { crear, eliminar } = generarMes(cliente.id, plan, mes, datos.piezas, 'reemplazar');
+    const { crear, eliminar } = generarMes(cliente.id, plan, mes, datos.piezas, 'reemplazar', cliente.responsable);
     acciones.eliminarPiezas(eliminar);
     acciones.guardarPiezas(crear);
     aviso('Mes rehecho', 'ok', () => {

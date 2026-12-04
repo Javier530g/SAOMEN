@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 import type { Evento } from '../modelo/tipos';
 import { TIPOS_EVENTO } from '../modelo/tipos';
 import { ETIQUETA_TIPO_EVENTO } from '../modelo/catalogo';
@@ -8,13 +9,17 @@ import { Modal } from '../componentes/Modal';
 import { Campo, TextoAuto } from '../componentes/comunes';
 import { Icono } from '../componentes/Icono';
 import { useAviso } from '../componentes/Avisos';
+import { CampoResponsable } from '../componentes/Equipo';
 import { nuevoId } from '../logica/util';
+import { porGrabar } from '../logica/agenda';
+import { mesDeFecha } from '../logica/fechas';
 
 /** Ficha de una tarea de producción (grabación, reunión, entrega…). */
 export function FichaEvento() {
   const { datos, acciones } = useDatos();
-  const { eventoAbierto, abrirEvento } = useTrabajo();
+  const { eventoAbierto, abrirEvento, setMes } = useTrabajo();
   const aviso = useAviso();
+  const navigate = useNavigate();
   const [borrador, setBorrador] = useState<Evento | null>(null);
   const [previo, setPrevio] = useState(eventoAbierto);
 
@@ -29,6 +34,7 @@ export function FichaEvento() {
         fecha: eventoAbierto.nuevo.fecha,
         hora: null,
         hecho: false,
+        responsable: datos.clientes.find((c) => c.id === eventoAbierto.nuevo.clienteId)?.responsable ?? null,
         notas: '',
       });
     } else setBorrador(null);
@@ -38,6 +44,10 @@ export function FichaEvento() {
   const e = existente ?? borrador;
   if (!eventoAbierto || !e) return null;
   const esNuevo = !existente;
+  const nGuiones =
+    !esNuevo && e.tipo === 'grabacion' && e.clienteId
+      ? porGrabar(datos.piezas, datos.ajustes.camposActivos, e.clienteId, mesDeFecha(e.fecha)).length
+      : 0;
   const cerrar = () => abrirEvento(null);
   // Los existentes se guardan al momento; los nuevos al pulsar "Crear".
   const set = (c: Partial<Evento>) => (esNuevo ? setBorrador({ ...e, ...c }) : acciones.guardarEvento({ ...e, ...c }));
@@ -80,6 +90,18 @@ export function FichaEvento() {
       }
     >
       <div className="formulario">
+        {nGuiones > 0 && (
+          <button
+            className="boton boton-suave campo-completo"
+            onClick={() => {
+              cerrar();
+              setMes(mesDeFecha(e.fecha));
+              navigate(`/clientes/${e.clienteId}?vista=guiones`);
+            }}
+          >
+            <Icono nombre="guion" tam={18} /> Guiones por grabar ({nGuiones})
+          </button>
+        )}
         <Campo etiqueta="Qué hay que hacer" ancho="completo">
           <input autoFocus={esNuevo} value={e.titulo} onChange={(x) => set({ titulo: x.target.value })} placeholder="Grabar montaje de Navidad" />
         </Campo>
@@ -104,6 +126,7 @@ export function FichaEvento() {
               ))}
           </select>
         </Campo>
+        <CampoResponsable valor={e.responsable} onCambiar={(responsable) => set({ responsable })} />
         <Campo etiqueta="Fecha">
           <input type="date" value={e.fecha} onChange={(x) => x.target.value && set({ fecha: x.target.value })} />
         </Campo>

@@ -180,7 +180,7 @@ function FilaEditable({ pieza: p, ajustes }: { pieza: Pieza; ajustes: Ajustes })
 
 /** Barra para añadir filas rápido: tipo, fecha, título y Enter. */
 function AltaEnTabla({ clienteId, mes }: { clienteId: Id; mes: Mes }) {
-  const { acciones } = useDatos();
+  const { datos, acciones } = useDatos();
   const aviso = useAviso();
   const [tipo, setTipo] = useState<TipoPieza>('reel');
   const [fecha, setFecha] = useState<FechaISO | ''>('');
@@ -191,7 +191,15 @@ function AltaEnTabla({ clienteId, mes }: { clienteId: Id; mes: Mes }) {
     e.preventDefault();
     const f = fecha || null;
     acciones.guardarPieza(
-      nuevaPieza({ clienteId, tipo, mes: f ? mesDeFecha(f) : mes, fecha: f, titulo: titulo.trim(), orden: Date.now() }),
+      nuevaPieza({
+        clienteId,
+        tipo,
+        mes: f ? mesDeFecha(f) : mes,
+        fecha: f,
+        titulo: titulo.trim(),
+        responsable: datos.clientes.find((c) => c.id === clienteId)?.responsable ?? null,
+        orden: Date.now(),
+      }),
     );
     if (f && mesDeFecha(f) !== mes) aviso(`Añadido en ${fechaCorta(f)} (otro mes)`);
     setTitulo('');

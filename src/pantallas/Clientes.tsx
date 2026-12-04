@@ -12,6 +12,7 @@ import { Modal, useConfirmar } from '../componentes/Modal';
 import { useAviso } from '../componentes/Avisos';
 import { nombreMes } from '../logica/fechas';
 import { ahora, esEnlace, normalizar, nuevoId } from '../logica/util';
+import { CampoResponsable } from '../componentes/Equipo';
 
 export function PantallaClientes() {
   const { datos, acciones } = useDatos();
@@ -39,6 +40,7 @@ export function PantallaClientes() {
     sector: '',
     color: COLORES_CLIENTE[datos.clientes.length % COLORES_CLIENTE.length],
     planId: datos.planes[0]?.id ?? null,
+    responsable: null,
     enlaceDocMensual: '',
     activo: true,
     notas: '',
@@ -259,6 +261,7 @@ export function FormularioCliente({ cliente, onCerrar }: { cliente: Cliente | nu
             ))}
           </select>
         </Campo>
+        <CampoResponsable etiqueta="Lo lleva" valor={c.responsable} onCambiar={(responsable) => set({ responsable })} />
         <Campo etiqueta="Enlace al doc mensual" ancho="completo" ayuda="Carpeta o documento de Google Drive del cliente">
           <input
             type="url"

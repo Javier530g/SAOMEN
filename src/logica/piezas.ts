@@ -34,6 +34,7 @@ export function nuevaPieza(
     cantidad: 1,
     numSlides: datos.tipo === 'carrusel' ? 5 : 0,
     subidoEn: null,
+    responsable: null,
     notas: '',
     orden: 0,
     creadoEn: t,
@@ -96,6 +97,8 @@ export function generarMes(
   mes: Mes,
   existentes: Pieza[],
   modo: ModoGenerar,
+  /** Responsable de las piezas nuevas (el del cliente). */
+  responsable: Id | null = null,
 ): { crear: Pieza[]; eliminar: Id[] } {
   const delMes = existentes.filter((p) => p.clienteId === clienteId && p.mes === mes);
   const eliminar = modo === 'reemplazar' ? delMes.map((p) => p.id) : [];
@@ -117,7 +120,7 @@ export function generarMes(
     const sinFecha = mismas.filter((p) => !p.fecha).length;
     libres = libres.slice(0, Math.max(0, libres.length - sinFecha));
     for (const fecha of libres) {
-      crear.push(nuevaPieza({ clienteId, mes, tipo, fecha }));
+      crear.push(nuevaPieza({ clienteId, mes, tipo, fecha, responsable }));
     }
   }
   crear.sort((a, b) => (a.fecha ?? '').localeCompare(b.fecha ?? ''));
@@ -152,6 +155,7 @@ export function copiarMes(origen: Pieza[], mesDestino: Mes, clienteDestino?: Id)
       cantidad: p.cantidad,
       numSlides: p.numSlides,
       notas: p.notas,
+      responsable: p.responsable,
       orden: p.orden,
     });
   });

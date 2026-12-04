@@ -2,6 +2,8 @@
 
 Aplicación web para planificar el contenido mensual de redes sociales de los clientes del estudio. Reúne en un solo sitio lo que antes estaba repartido entre el **doc mensual de cada cliente** (Google Docs) y el **calendario de subidas** (Google Calendar).
 
+- **Hoy** (pantalla de inicio): lo pendiente de hoy, mañana, esta semana y la que viene, lo retrasado y lo que falta pedir al cliente. Un toque marca como subido; botones para copiar el copy y abrir los guiones de una grabación. Filtro por persona del equipo.
+- **Equipo** (Ajustes): nombres del estudio. Cada cliente tiene quien lo lleva y sus piezas nuevas se le asignan; se puede cambiar por pieza.
 - **Calendario**: todos los clientes juntos, cada uno con su color. Muestra reels, historias, carruseles, publicaciones, grabaciones y festivos. Las piezas se pueden arrastrar a otro día.
 - **Mes de cada cliente**: el doc mensual convertido en tabla editable (Tipo · Objetivo · Contenido · Copy · Fecha · Estado), con su calendario y una pestaña de **guiones** para el día de grabación.
 - **Estados** con los colores de siempre: pendiente → grabado → editado (cian) → subido (rosa). Avisos de *información necesaria* (naranja) y *preparación previa* (verde).

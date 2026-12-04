@@ -45,6 +45,8 @@ export interface Cliente {
   /** Color en hexadecimal (#rrggbb) para el calendario. */
   color: string;
   planId: Id | null;
+  /** Quién del equipo lleva el cliente: sus piezas nuevas se le asignan. */
+  responsable: Id | null;
   enlaceDocMensual: string;
   activo: boolean;
   notas: string;
@@ -98,6 +100,8 @@ export interface Pieza {
   numSlides: number;
   /** Fecha real de subida (se rellena al marcar como subida). */
   subidoEn: FechaISO | null;
+  /** Miembro del equipo que se encarga (Ajustes → Equipo). */
+  responsable: Id | null;
   notas: string;
   orden: number;
   creadoEn: string;
@@ -116,6 +120,7 @@ export interface Evento {
   fecha: FechaISO;
   hora: Hora | null;
   hecho: boolean;
+  responsable: Id | null;
   notas: string;
 }
 
@@ -145,6 +150,12 @@ export interface FechaSenalada {
   anio: number | null;
 }
 
+/** Persona del estudio. Solo un nombre o apodo: nada de datos personales. */
+export interface MiembroEquipo {
+  id: Id;
+  nombre: string;
+}
+
 export interface Ajustes {
   camposActivos: Record<TipoPieza, CampoOpcional[]>;
   objetivos: string[];
@@ -152,6 +163,7 @@ export interface Ajustes {
   mostrarFechasSenaladas: boolean;
   /** Fechas propias (festivos locales, aniversarios de clientes…). */
   fechasPropias: FechaSenalada[];
+  equipo: MiembroEquipo[];
 }
 
 export interface DatosApp {

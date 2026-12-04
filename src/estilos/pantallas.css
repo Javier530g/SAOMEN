@@ -751,7 +751,7 @@ textarea.celda-input { resize: none; overflow: hidden; }
 .hoy-rejilla { display: grid; grid-template-columns: minmax(0, 1fr); gap: 20px; align-items: start; }
 @media (min-width: 1100px) {
   .hoy-rejilla { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 24px 28px; }
-  .hoy-retrasado, .hoy-mes { grid-column: 1 / -1; }
+  .hoy-ancha { grid-column: 1 / -1; }
 }
 
 .hoy-seccion h2 { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; font-size: 1rem; }
@@ -768,6 +768,13 @@ textarea.celda-input { resize: none; overflow: hidden; }
 .hoy-hoy h2 { color: var(--marca); font-size: 1.1rem; }
 .hoy-retrasado h2 { color: var(--peligro); }
 .hoy-retrasado .hoy-cuenta { background: color-mix(in srgb, var(--peligro) 14%, transparent); color: var(--peligro); }
+.hoy-info h2 { color: color-mix(in srgb, var(--aviso-info) 75%, var(--texto)); }
+.hoy-info .hoy-cuenta { background: color-mix(in srgb, var(--aviso-info) 18%, transparent); color: inherit; }
+.hoy-info .pendiente-circulo { box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--aviso-info) 70%, transparent); }
+@media (hover: hover) {
+  .hoy-info .pendiente-check:hover .pendiente-circulo { box-shadow: inset 0 0 0 2px var(--aviso-info); color: var(--aviso-info); }
+}
+.hoy-personas { margin-top: -4px; }
 .hoy-lista { display: flex; flex-direction: column; gap: 6px; }
 .hoy-ver-mas { align-self: flex-start; }
 
@@ -846,3 +853,53 @@ textarea.celda-input { resize: none; overflow: hidden; }
 .hoy-mes > svg:first-child { color: var(--marca); }
 .hoy-mes-texto { flex: 1; display: flex; flex-direction: column; }
 .hoy-mes-texto .tenue { font-size: 0.85rem; }
+
+.pendiente-accion {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  min-width: 46px;
+  padding: 0 10px;
+  border: none;
+  border-left: 1px solid var(--borde);
+  background: none;
+  color: var(--texto-2);
+  font: inherit;
+  font-size: 0.85rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+.pendiente-accion:hover { background: var(--superficie-2); color: var(--texto); }
+.pendiente-guiones { color: var(--marca); }
+
+/* Inicial del responsable */
+.inicial {
+  flex: none;
+  display: inline-grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: var(--superficie-2);
+  box-shadow: inset 0 0 0 1px var(--borde-fuerte);
+  color: var(--texto-2);
+  font-size: 0.72rem;
+  font-weight: 750;
+  line-height: 1;
+}
+.chip-filtro .inicial { width: 20px; height: 20px; margin-left: -4px; }
+.chip-filtro.activo .inicial { background: var(--marca); box-shadow: none; color: var(--marca-texto); }
+
+/* Móvil: el día va en la línea pequeña y se estrechan los controles para dejar sitio al título. */
+.pendiente-dia-movil { color: var(--texto); font-weight: 650; }
+@media (max-width: 719px) {
+  .pendiente-dia { display: none; }
+  .pendiente-check { width: 44px; }
+  .pendiente-cuerpo { gap: 8px; padding-right: 8px; }
+  .pendiente-accion { min-width: 40px; padding: 0 8px; }
+}
+@media (min-width: 720px) {
+  .pendiente-dia-movil { display: none; }
+}

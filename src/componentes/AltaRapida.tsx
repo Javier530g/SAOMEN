@@ -51,6 +51,8 @@ export function AltaRapida({
 
   const puedeGuardar = !!dia && (que === 'evento' ? titulo.trim() !== '' : !!clienteId);
 
+  const responsableCliente = datos.clientes.find((c) => c.id === clienteId)?.responsable ?? null;
+
   function guardar(abrir: boolean) {
     if (!puedeGuardar) return;
     sessionStorage.setItem(CLAVE_ULTIMO, clienteId);
@@ -63,6 +65,7 @@ export function AltaRapida({
         fecha: dia,
         hora: hora || null,
         hecho: false,
+        responsable: responsableCliente,
         notas: '',
       });
       aviso(`${ETIQUETA_TIPO_EVENTO[tipoEvento]} añadida`);
@@ -74,6 +77,7 @@ export function AltaRapida({
         fecha: dia,
         hora: hora || null,
         titulo: titulo.trim(),
+        responsable: responsableCliente,
         orden: Date.now(),
       });
       acciones.guardarPieza(p);
