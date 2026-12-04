@@ -113,7 +113,7 @@ export function PantallaClienteMes() {
           <BarraProgreso piezas={piezas} compacta />
         </div>
         <div className="panel-mes-acciones">
-          {plan && piezas.length < previsto && (
+          {plan && piezas.length < previsto && (piezas.length > 0 || pestana === 'calendario') && (
             <button className="boton boton-primario" onClick={() => generar(cliente, mes)}>
               <Icono nombre="mas" /> {piezas.length === 0 ? 'Generar mes' : 'Completar según plan'}
             </button>
@@ -159,12 +159,9 @@ export function PantallaClienteMes() {
         <Vacio titulo={`${nombreMesCapital(mes)} está vacío`}>
           {plan ? (
             <>
-              <p>
-                Genera las {previsto} piezas del plan {plan.nombre} repartidas por el mes, o cópialas de otro mes.
-              </p>
               <div className="fila-botones">
                 <button className="boton boton-primario" onClick={() => generar(cliente, mes)}>
-                  <Icono nombre="mas" /> Generar mes
+                  <Icono nombre="mas" /> Generar {previsto} piezas
                 </button>
                 <button className="boton" onClick={() => setCopiando(true)}>
                   <Icono nombre="copiar" /> Copiar de otro mes
@@ -172,7 +169,9 @@ export function PantallaClienteMes() {
               </div>
             </>
           ) : (
-            <p>Asigna un plan al cliente para generar el mes automáticamente.</p>
+            <button className="boton boton-primario" onClick={() => setEditando(cliente)}>
+              <Icono nombre="planes" /> Asignar plan
+            </button>
           )}
         </Vacio>
       ) : null}
@@ -250,7 +249,7 @@ function CopiarMes({ cliente, origen, onCerrar }: { cliente: Cliente; origen: Me
           </div>
         )}
         <p className="tenue pequeno campo-completo">
-          Se copian el tipo, el día del mes, los títulos, textos y guiones. Los estados, avisos y enlaces empiezan de cero.
+          Los estados y avisos empiezan de cero.
         </p>
       </div>
     </Modal>

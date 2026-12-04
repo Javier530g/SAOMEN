@@ -109,8 +109,7 @@ export function PantallaClientes() {
       )}
 
       {datos.clientes.length === 0 ? (
-        <Vacio titulo="Todavía no hay clientes" icono="clientes">
-          <p>Crea el primero, elige su plan y genera su mes con un clic.</p>
+        <Vacio titulo="Sin clientes todavía" icono="clientes">
           <button className="boton boton-primario" onClick={() => setEditando(nuevo())}>
             <Icono nombre="mas" /> Nuevo cliente
           </button>

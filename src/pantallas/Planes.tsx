@@ -61,9 +61,6 @@ export function PantallaPlanes() {
           </button>
         </div>
       </header>
-      <p className="tenue intro">
-        Lo que incluye cada plan. Al generar el mes de un cliente se crean estas piezas repartidas en el calendario.
-      </p>
 
       {datos.planes.length === 0 ? (
         <Vacio titulo="No hay planes" icono="planes" />

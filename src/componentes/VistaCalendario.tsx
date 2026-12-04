@@ -68,7 +68,6 @@ export function VistaCalendario({
           <h2>
             Sin fecha <span className="tenue">({sinFecha.length})</span>
           </h2>
-          <p className="tenue pequeno">Ábrelas para asignarles un día{vista === 'calendario' ? ' o arrástralas al calendario' : ''}.</p>
           <div className="agenda-lista">
             {sinFecha.map((p) => (
               <div

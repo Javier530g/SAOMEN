@@ -253,7 +253,7 @@ export function FichaPieza() {
             </div>
           )}
           {ve('subidoEn') && (
-            <Campo etiqueta={etiquetaCampo('subidoEn', p.tipo)} ayuda="Se rellena sola al marcar Subido">
+            <Campo etiqueta={etiquetaCampo('subidoEn', p.tipo)}>
               <input type="date" value={p.subidoEn ?? ''} onChange={(e) => set({ subidoEn: e.target.value || null })} />
             </Campo>
           )}
@@ -263,7 +263,6 @@ export function FichaPieza() {
             </Campo>
           )}
         </div>
-        <p className="tenue pequeno ficha-pie">Los cambios se guardan automáticamente. Puedes ocultar campos en Ajustes.</p>
       </div>
       {leyendo && <LecturaGuion pieza={p} onCerrar={() => setLeyendo(false)} />}
     </Modal>

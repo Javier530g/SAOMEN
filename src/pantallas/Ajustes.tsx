@@ -53,8 +53,7 @@ function SeccionCuenta() {
       <section className="tarjeta seccion">
         <h2>Modo local</h2>
         <p className="tenue pequeno">
-          Los datos solo están en este navegador. Para trabajar en equipo y ver todos lo mismo, conecta Firebase (lo explica el
-          README).
+          Los datos solo se guardan en este navegador.
         </p>
       </section>
     );
@@ -86,7 +85,7 @@ function SeccionCuenta() {
           <h2>Cuenta</h2>
           <p className="tenue pequeno">
             {sesion.nombre ? `${sesion.nombre} · ` : ''}
-            {sesion.email} · Datos compartidos con el equipo en tiempo real
+            {sesion.email}
           </p>
         </div>
         <button className="boton boton-pequeno" onClick={sesion.cerrarSesion}>
@@ -122,8 +121,7 @@ function SeccionCampos() {
     <section className="tarjeta seccion">
       <header className="seccion-cabecera">
         <div>
-          <h2>Campos de cada tipo</h2>
-          <p className="tenue pequeno">Qué se muestra en la ficha y en la tabla. Tipo, título, fecha y estado se ven siempre.</p>
+          <h2>Campos visibles</h2>
         </div>
         <button
           className="boton boton-pequeno"
@@ -175,7 +173,6 @@ function SeccionObjetivos() {
   return (
     <section className="tarjeta seccion">
       <h2>Objetivos</h2>
-      <p className="tenue pequeno">Las opciones de la columna Objetivo.</p>
       <div className="chips-filtro">
         {a.objetivos.map((o) => (
           <span key={o} className="chip-filtro chip-borrable">
@@ -223,9 +220,8 @@ function SeccionFechas() {
           checked={a.mostrarFechasSenaladas}
           onChange={(e) => guardar({ mostrarFechasSenaladas: e.target.checked })}
         />
-        <span>Mostrar festivos nacionales y fechas comerciales (Black Friday, Día de la Madre, San Valentín…)</span>
+        <span>Festivos y fechas comerciales</span>
       </label>
-      <p className="tenue pequeno">Añade festivos locales o fechas importantes de tus clientes:</p>
       {a.fechasPropias.length > 0 && (
         <ul className="lista-simple">
           {a.fechasPropias
@@ -350,11 +346,6 @@ function SeccionCopia() {
   return (
     <section className="tarjeta seccion">
       <h2>Copia de seguridad</h2>
-      <p className="tenue pequeno">
-        {modo === 'nube'
-          ? 'Los datos están en la nube y se comparten con el equipo. Aun así, exporta una copia de vez en cuando por si alguien borra algo por error.'
-          : 'Los datos se guardan solo en este navegador. Exporta una copia de vez en cuando, y también para pasar los datos a otro ordenador o móvil.'}
-      </p>
       <p className={`pequeno ${dias === null || dias > 7 ? 'texto-retrasada' : 'tenue'}`}>
         {ultima ? `Última copia: hace ${dias} ${dias === 1 ? 'día' : 'días'}` : 'Todavía no has hecho ninguna copia.'}
       </p>
