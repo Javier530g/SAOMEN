@@ -834,6 +834,22 @@ textarea.celda-input { resize: none; overflow: hidden; }
 .hoy-seccion-vacia .hoy-cuenta { padding: 0; background: none; color: var(--texto-3); font-weight: 500; }
 .hoy-hoy h2 { color: var(--marca); font-size: 1.1rem; }
 .hoy-retrasado h2 { color: var(--peligro); }
+.hoy-por-grabar h2 { color: var(--aviso); }
+.hoy-por-grabar .hoy-cuenta { background: color-mix(in srgb, var(--aviso) 16%, transparent); color: var(--aviso); }
+.sin-grabar .pendiente-cuerpo { padding-left: 12px; }
+.sin-grabar .pendiente-icono { color: var(--aviso); }
+.sin-grabar-programar { align-self: center; margin: 0 10px; flex: none; }
+.sin-grabar-programada {
+  flex: none;
+  align-self: center;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin: 0 12px;
+  font-size: 0.82rem;
+  color: var(--ok);
+  white-space: nowrap;
+}
 .hoy-retrasado .hoy-cuenta { background: color-mix(in srgb, var(--peligro) 14%, transparent); color: var(--peligro); }
 .hoy-personas { margin-top: -4px; }
 .hoy-lista { display: flex; flex-direction: column; gap: 6px; }

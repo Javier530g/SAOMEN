@@ -108,3 +108,39 @@ export function porGrabar(piezas: Pieza[], camposActivos: Ajustes['camposActivos
     ),
   );
 }
+
+export interface AvisoGrabar {
+  clienteId: Id;
+  /** Piezas sin grabar (o sin material), de la más próxima a la más lejana. */
+  piezas: Pieza[];
+  /** Primera grabación ya programada para ese cliente antes de la última subida. */
+  grabacion: Evento | null;
+}
+
+/**
+ * Lo que hay que subir de hoy al domingo de la semana que viene y sigue
+ * pendiente (sin grabar, o sin material en carruseles y publicaciones),
+ * agrupado por cliente y empezando por el más urgente.
+ */
+export function avisosSinGrabar(piezas: Pieza[], eventos: Evento[], hoy: FechaISO): AvisoGrabar[] {
+  const { finProxima } = limites(hoy);
+  const porCliente = new Map<Id, Pieza[]>();
+  for (const p of piezas) {
+    if (!p.fecha || p.fecha < hoy || p.fecha > finProxima || p.estado !== 'pendiente') continue;
+    porCliente.set(p.clienteId, [...(porCliente.get(p.clienteId) ?? []), p]);
+  }
+  const avisos: AvisoGrabar[] = [];
+  for (const [clienteId, lista] of porCliente) {
+    lista.sort((a, b) => a.fecha!.localeCompare(b.fecha!) || a.orden - b.orden);
+    const limite = lista[lista.length - 1].fecha!;
+    const grabacion =
+      eventos
+        .filter((e) => e.tipo === 'grabacion' && !e.hecho && e.clienteId === clienteId && e.fecha >= hoy && e.fecha <= limite)
+        .sort((a, b) => a.fecha.localeCompare(b.fecha))[0] ?? null;
+    avisos.push({ clienteId, piezas: lista, grabacion });
+  }
+  // Primero lo que no tiene grabación programada; dentro, lo más próximo.
+  return avisos.sort(
+    (a, b) => Number(!!a.grabacion) - Number(!!b.grabacion) || a.piezas[0].fecha!.localeCompare(b.piezas[0].fecha!),
+  );
+}

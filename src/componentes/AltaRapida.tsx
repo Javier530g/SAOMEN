@@ -25,11 +25,14 @@ export function Anadir({
   fecha,
   clienteFijo,
   mesInicial,
+  tarea = false,
   onCerrar,
 }: {
   fecha?: FechaISO;
   clienteFijo?: Id;
   mesInicial?: Mes;
+  /** Empieza como grabación (al programarla desde el aviso de Hoy). */
+  tarea?: boolean;
   onCerrar: () => void;
 }) {
   const [clienteId, setClienteId] = useState<Id | ''>(clienteFijo ?? '');
@@ -64,6 +67,7 @@ export function Anadir({
       fecha={dia}
       clienteInicial={clienteId}
       clienteFijo={clienteFijo}
+      tarea={tarea}
       onCerrar={onCerrar}
       onAtras={!fecha ? () => setPaso('dia') : !clienteFijo ? () => setPaso('cliente') : undefined}
     />
@@ -186,12 +190,14 @@ function AltaRapida({
   fecha,
   clienteInicial,
   clienteFijo,
+  tarea,
   onCerrar,
   onAtras,
 }: {
   fecha: FechaISO;
   clienteInicial: Id | '';
   clienteFijo?: Id;
+  tarea?: boolean;
   onCerrar: () => void;
   onAtras?: () => void;
 }) {
@@ -201,10 +207,10 @@ function AltaRapida({
   const avisarChoque = useAvisoChoque();
   const activos = datos.clientes.filter((c) => c.activo).sort((a, b) => a.nombreComercial.localeCompare(b.nombreComercial, 'es'));
   // Sin cliente solo puede ser una tarea (grabación, reunión…).
-  const [que, setQue] = useState<Que>(clienteInicial ? 'reel' : 'evento');
+  const [que, setQue] = useState<Que>(clienteInicial && !tarea ? 'reel' : 'evento');
   const [tipoEvento, setTipoEvento] = useState<TipoEvento>('grabacion');
   const [clienteId, setClienteId] = useState<Id>(clienteInicial);
-  const [titulo, setTitulo] = useState('');
+  const [titulo, setTitulo] = useState(tarea ? 'Grabación' : '');
   const [dia, setDia] = useState<FechaISO>(fecha);
   const [hora, setHora] = useState<Hora | ''>('');
 

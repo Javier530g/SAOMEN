@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Evento } from '../modelo/tipos';
-import { agendaPendiente, esDe, limites, porGrabar, sinFechaDelMes, tramoDe } from './agenda';
+import { agendaPendiente, avisosSinGrabar, esDe, limites, porGrabar, sinFechaDelMes, tramoDe } from './agenda';
 import { CAMPOS_POR_DEFECTO } from '../datos/semilla';
 import { nuevaPieza } from './piezas';
 
@@ -105,5 +105,44 @@ describe('agenda', () => {
       pieza('2027-01-05'),
     ];
     expect(porGrabar(ps, CAMPOS_POR_DEFECTO, 'c', '2026-12').map((p) => p.fecha)).toEqual(['2026-12-08']);
+  });
+});
+
+describe('avisos de piezas sin grabar', () => {
+  // Hoy: sábado 5 de diciembre de 2026; la semana que viene acaba el domingo 13.
+  const hoy = '2026-12-05';
+
+  it('avisa de lo pendiente hasta el domingo de la semana que viene', () => {
+    const avisos = avisosSinGrabar(
+      [
+        pieza('2026-12-10'),
+        pieza('2026-12-07', { tipo: 'historia' }),
+        pieza('2026-12-08', { estado: 'grabado' }),
+        pieza('2026-12-14'),
+        pieza('2026-12-04'),
+        pieza(null),
+        pieza('2026-12-09', { clienteId: 'otro' }),
+      ],
+      [],
+      hoy,
+    );
+    expect(avisos.map((a) => a.clienteId)).toEqual(['c', 'otro']);
+    expect(avisos[0].piezas.map((p) => p.fecha)).toEqual(['2026-12-07', '2026-12-10']);
+  });
+
+  it('indica la grabación ya programada y la deja para el final', () => {
+    const avisos = avisosSinGrabar(
+      [pieza('2026-12-10'), pieza('2026-12-12', { clienteId: 'otro' })],
+      [
+        evento('2026-12-08', { clienteId: 'c' }),
+        evento('2026-12-11', { clienteId: 'c', id: 'tarde' }),
+        evento('2026-12-09', { clienteId: 'c', tipo: 'reunion', id: 'r' }),
+        evento('2026-12-13', { clienteId: 'otro', id: 'despues' }),
+      ],
+      hoy,
+    );
+    expect(avisos.map((a) => a.clienteId)).toEqual(['otro', 'c']);
+    expect(avisos[1].grabacion?.fecha).toBe('2026-12-08');
+    expect(avisos[0].grabacion).toBeNull();
   });
 });

@@ -1,7 +1,8 @@
 import { useMemo, useState, type CSSProperties, type ReactNode } from 'react';
 import { useNavigate } from 'react-router-dom';
-import type { Cliente, FechaISO, Id, MiembroEquipo, Pieza } from '../modelo/tipos';
-import { ETIQUETA_TIPO, ETIQUETA_TIPO_EVENTO, etiquetaEstado } from '../modelo/catalogo';
+import type { Cliente, FechaISO, Id, MiembroEquipo, Pieza, TipoPieza } from '../modelo/tipos';
+import { TIPOS_PIEZA } from '../modelo/tipos';
+import { ETIQUETA_TIPO, ETIQUETA_TIPO_EVENTO, ETIQUETA_TIPO_PLURAL, etiquetaEstado } from '../modelo/catalogo';
 import { useClientesPorId, useDatos } from '../estado/DatosProvider';
 import { useTrabajo } from '../estado/Trabajo';
 import { useAviso } from '../componentes/Avisos';
@@ -9,7 +10,7 @@ import { Icono, ICONO_ESTADO, ICONO_TIPO } from '../componentes/Icono';
 import { Anadir } from '../componentes/AltaRapida';
 import { PrimerosPasos } from '../componentes/PrimerosPasos';
 import { Inicial, useFiltroPersona } from '../componentes/Equipo';
-import { agendaPendiente, esDe, porGrabar, sinFechaDelMes, type ItemAgenda, type Tramo } from '../logica/agenda';
+import { agendaPendiente, avisosSinGrabar, esDe, porGrabar, sinFechaDelMes, type AvisoGrabar, type ItemAgenda, type Tramo } from '../logica/agenda';
 import { conEstado, tituloVisible } from '../logica/piezas';
 import { DIAS_SEMANA_CORTOS, diaSemana, fechaCorta, fechaLarga, hoyISO, mesDeFecha, nombreMesCapital, partesFecha } from '../logica/fechas';
 import { copiarTexto } from '../logica/util';
@@ -37,6 +38,7 @@ export function PantallaHoy() {
   const aviso = useAviso();
   const navigate = useNavigate();
   const [anadir, setAnadir] = useState(false);
+  const [programar, setProgramar] = useState<Id | null>(null);
   const [yo, setYo] = useFiltroPersona();
   const hoy = hoyISO();
   const navidad = decoracionNavidad(hoy) ? mensajeNavidad(hoy) : null;
@@ -55,6 +57,8 @@ export function PantallaHoy() {
   }, [datos.eventos, idsActivos, yo, miembros]);
   const agenda = useMemo(() => agendaPendiente(piezas, eventos, hoy), [piezas, eventos, hoy]);
   const sinFecha = useMemo(() => sinFechaDelMes(piezas, hoy).length, [piezas, hoy]);
+  // Las grabaciones cuentan aunque las lleve otra persona del equipo.
+  const sinGrabar = useMemo(() => avisosSinGrabar(piezas, datos.eventos, hoy), [piezas, datos.eventos, hoy]);
 
   if (idsActivos.size === 0) return <PrimerosPasos titulo="Hoy" />;
 
@@ -171,6 +175,25 @@ export function PantallaHoy() {
       )}
 
       <div className="hoy-rejilla">
+        {sinGrabar.length > 0 && (
+          <Seccion
+            titulo="Por grabar"
+            cuenta={sinGrabar.reduce((n, a) => n + a.piezas.length, 0)}
+            clase="hoy-ancha hoy-por-grabar"
+          >
+            <Plegable>
+              {sinGrabar.map((a) => (
+                <FilaSinGrabar
+                  key={a.clienteId}
+                  aviso={a}
+                  cliente={clientes.get(a.clienteId)}
+                  onAbrir={() => irAGuiones(a.clienteId, a.piezas[0].fecha!)}
+                  onProgramar={() => setProgramar(a.clienteId)}
+                />
+              ))}
+            </Plegable>
+          </Seccion>
+        )}
         {agenda.retrasado.length > 0 && (
           <Seccion titulo={TITULO.retrasado} cuenta={agenda.retrasado.length} clase="hoy-ancha hoy-retrasado">
             <Plegable>{agenda.retrasado.map((it) => fila(it, 'completo'))}</Plegable>
@@ -211,6 +234,7 @@ export function PantallaHoy() {
       </div>
 
       {anadir && <Anadir onCerrar={() => setAnadir(false)} />}
+      {programar && <Anadir clienteFijo={programar} tarea onCerrar={() => setProgramar(null)} />}
     </div>
   );
 }
@@ -250,6 +274,57 @@ function Plegable({ children }: { children: ReactNode[] }) {
         </button>
       )}
     </>
+  );
+}
+
+/** «2 reels · 1 historia» */
+function resumenTipos(piezas: Pieza[]) {
+  const n = new Map<TipoPieza, number>();
+  for (const p of piezas) n.set(p.tipo, (n.get(p.tipo) ?? 0) + 1);
+  return TIPOS_PIEZA.filter((t) => n.has(t))
+    .map((t) => `${n.get(t)} ${(n.get(t) === 1 ? ETIQUETA_TIPO[t] : ETIQUETA_TIPO_PLURAL[t]).toLowerCase()}`)
+    .join(' · ');
+}
+
+/**
+ * Un cliente con piezas por grabar: qué falta y para cuándo. Si ya hay una
+ * grabación programada se indica; si no, un botón para programarla.
+ */
+function FilaSinGrabar({
+  aviso,
+  cliente,
+  onAbrir,
+  onProgramar,
+}: {
+  aviso: AvisoGrabar;
+  cliente?: Cliente;
+  onAbrir: () => void;
+  onProgramar: () => void;
+}) {
+  const primera = aviso.piezas[0].fecha!;
+  return (
+    <div className="pendiente sin-grabar" style={{ '--color-cliente': cliente?.color ?? 'var(--texto-3)' } as CSSProperties}>
+      <button className="pendiente-cuerpo" onClick={onAbrir} title="Ver los guiones por grabar">
+        <span className="pendiente-icono">
+          <Icono nombre="camara" tam={18} />
+        </span>
+        <span className="pendiente-texto">
+          <span className="pendiente-titulo">{cliente?.nombreComercial ?? 'Cliente'}</span>
+          <span className="pendiente-meta">
+            Desde el {diaCorto(primera).toLowerCase()} · {resumenTipos(aviso.piezas)}
+          </span>
+        </span>
+      </button>
+      {aviso.grabacion ? (
+        <span className="sin-grabar-programada" title={aviso.grabacion.titulo}>
+          <Icono nombre="check" tam={14} /> Grabación {diaCorto(aviso.grabacion.fecha).toLowerCase()}
+        </span>
+      ) : (
+        <button className="boton boton-pequeno sin-grabar-programar" onClick={onProgramar}>
+          Programar
+        </button>
+      )}
+    </div>
   );
 }
 
