@@ -364,7 +364,7 @@ function SeccionFechas() {
 // ---------- Copia de seguridad ----------
 
 function SeccionCopia() {
-  const { datos, acciones } = useDatos();
+  const { acciones, datosCompletos } = useDatos();
   const clientes = useClientesPorId();
   const confirmar = useConfirmar();
   const aviso = useAviso();
@@ -372,9 +372,10 @@ function SeccionCopia() {
   const { modo } = useSesion();
   const [ultima, setUltima] = useState(() => localStorage.getItem(CLAVE_ULTIMA_COPIA));
 
-  function exportar() {
+  // Todo, también los meses antiguos que no están cargados.
+  async function exportar() {
     descargar(
-      JSON.stringify(crearCopiaSeguridad(datos), null, 2),
+      JSON.stringify(crearCopiaSeguridad(await datosCompletos()), null, 2),
       `saomen-copia-${hoyISO()}.json`,
       'application/json',
     );
@@ -448,14 +449,20 @@ function SeccionCopia() {
       </div>
       <h3>Exportar todo</h3>
       <div className="fila-botones-izq">
-        <button className="boton" onClick={() => descargar(generarCsv(datos.piezas, clientes), `saomen-todas-las-piezas-${hoyISO()}.csv`, 'text/csv;charset=utf-8')}>
+        <button
+          className="boton"
+          onClick={async () =>
+            descargar(generarCsv((await datosCompletos()).piezas, clientes), `saomen-todas-las-piezas-${hoyISO()}.csv`, 'text/csv;charset=utf-8')
+          }
+        >
           <Icono nombre="lista" tam={18} /> Todas las piezas (.csv)
         </button>
         <button
           className="boton"
-          onClick={() =>
-            descargar(generarIcs(datos.piezas, datos.eventos, clientes), `saomen-calendario-${hoyISO()}.ics`, 'text/calendar;charset=utf-8')
-          }
+          onClick={async () => {
+            const todo = await datosCompletos();
+            descargar(generarIcs(todo.piezas, todo.eventos, clientes), `saomen-calendario-${hoyISO()}.ics`, 'text/calendar;charset=utf-8');
+          }}
         >
           <Icono nombre="calendario" tam={18} /> Calendario completo (.ics)
         </button>

@@ -2,7 +2,7 @@ import { useMemo, useState, type ReactNode } from 'react';
 import type { FechaISO, Hora, Id, Mes, TipoEvento, TipoPieza } from '../modelo/tipos';
 import { TIPOS_EVENTO, TIPOS_PIEZA } from '../modelo/tipos';
 import { ETIQUETA_TIPO, ETIQUETA_TIPO_EVENTO } from '../modelo/catalogo';
-import { useDatos } from '../estado/DatosProvider';
+import { useDatos, useMesesListos } from '../estado/DatosProvider';
 import { useTrabajo } from '../estado/Trabajo';
 import { cuadriculaMes, DIAS_SEMANA_CORTOS, fechaLarga, hoyISO, mesActual, mesDeFecha, nombreMesCapital, partesFecha, sumarMeses } from '../logica/fechas';
 import { nuevaPieza } from '../logica/piezas';
@@ -123,6 +123,7 @@ export function ElegirDia({
 }) {
   const { datos } = useDatos();
   const [mes, setMes] = useState(mesInicial);
+  useMesesListos(mes); // para ver los puntos también en meses antiguos
   const hoy = hoyISO();
   const cliente = datos.clientes.find((c) => c.id === clienteId);
   // Lo que ya tiene ese cliente cada día, para ver los huecos libres.

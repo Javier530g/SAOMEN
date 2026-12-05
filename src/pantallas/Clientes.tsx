@@ -2,10 +2,10 @@ import { useMemo, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import type { Cliente } from '../modelo/tipos';
 import { COLORES_CLIENTE, ETIQUETA_ESTADO_MES } from '../modelo/catalogo';
-import { useDatos } from '../estado/DatosProvider';
+import { useDatos, useMesesListos } from '../estado/DatosProvider';
 import { useTrabajo } from '../estado/Trabajo';
 import { useAccionesMes } from '../estado/useAccionesMes';
-import { BarraProgreso, Campo, SelectorMes, Vacio, resumenPlan } from '../componentes/comunes';
+import { BarraProgreso, Campo, CargandoMes, SelectorMes, Vacio, resumenPlan } from '../componentes/comunes';
 import { Icono } from '../componentes/Icono';
 import { Menu } from '../componentes/Menu';
 import { Modal, useConfirmar } from '../componentes/Modal';
@@ -17,7 +17,7 @@ import { CampoResponsable } from '../componentes/Equipo';
 import { AltaCliente } from '../componentes/AltaCliente';
 
 export function PantallaClientes() {
-  const { datos, acciones } = useDatos();
+  const { datos, acciones, datosCompletos } = useDatos();
   const { mes, setMes } = useTrabajo();
   const { generar } = useAccionesMes();
   const confirmar = useConfirmar();
@@ -27,6 +27,7 @@ export function PantallaClientes() {
   const [alta, setAlta] = useState<Cliente | null>(null);
   const [verArchivados, setVerArchivados] = useState(false);
   const [busqueda, setBusqueda] = useState('');
+  const listo = useMesesListos(mes);
 
   const archivados = datos.clientes.filter((c) => !c.activo).length;
   const lista = useMemo(() => {
@@ -51,7 +52,7 @@ export function PantallaClientes() {
   });
 
   async function eliminar(c: Cliente) {
-    const n = datos.piezas.filter((p) => p.clienteId === c.id).length;
+    const n = (await datosCompletos()).piezas.filter((p) => p.clienteId === c.id).length;
     const ok = await confirmar({
       titulo: `¿Eliminar ${c.nombreComercial}?`,
       mensaje: (
@@ -119,6 +120,8 @@ export function PantallaClientes() {
             <Icono nombre="mas" /> Nuevo cliente
           </button>
         </Vacio>
+      ) : !listo ? (
+        <CargandoMes />
       ) : lista.length === 0 ? (
         <p className="tenue centrado">No hay clientes {verArchivados ? 'archivados' : 'activos'} que coincidan.</p>
       ) : (

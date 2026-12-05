@@ -3,16 +3,18 @@ import type { Ajustes, Cliente, DatosApp, EstadoMes, Evento, Id, Mes, MesCliente
 import { crearRepositorio, type Repositorio } from '../datos';
 import { ahora, upsert, upsertVarios } from '../logica/util';
 import { useAviso } from '../componentes/Avisos';
+import { sumarMeses } from '../logica/fechas';
 
 /**
- * Estado global de la app. Carga todo al arrancar (son pocos datos) y cada
- * acción actualiza la pantalla al momento y guarda en el repositorio.
+ * Estado global de la app. Carga lo reciente al arrancar (los meses antiguos,
+ * al abrirlos) y cada acción actualiza la pantalla al momento y guarda en el
+ * repositorio.
  */
 interface Acciones {
   guardarPlan(p: Plan): void;
   eliminarPlan(id: Id): void;
   guardarCliente(c: Cliente): void;
-  eliminarCliente(id: Id): void;
+  eliminarCliente(id: Id): Promise<void>;
   guardarPieza(p: Pieza): void;
   guardarPiezas(ps: Pieza[]): void;
   eliminarPiezas(ids: Id[]): void;
@@ -27,6 +29,11 @@ interface Acciones {
 interface Valor {
   datos: DatosApp;
   acciones: Acciones;
+  /** ¿Están en `datos` las piezas de ese mes? (los meses antiguos se cargan al pedirlos) */
+  mesListo(mes: Mes): boolean;
+  pedirMes(mes: Mes): void;
+  /** Todos los datos, también los meses antiguos (copia de seguridad, exportar). */
+  datosCompletos(): Promise<DatosApp>;
 }
 
 const Contexto = createContext<Valor | null>(null);
@@ -52,8 +59,29 @@ export function DatosProvider({ children, repositorio }: { children: ReactNode; 
 
   useEffect(() => {
     recargar();
-    return repo.suscribir(recargar);
+    // Los cambios que llegan seguidos (otra persona genera un mes) se agrupan en una sola recarga.
+    let reloj: ReturnType<typeof setTimeout> | undefined;
+    const quitar = repo.suscribir(() => {
+      clearTimeout(reloj);
+      reloj = setTimeout(recargar, 40);
+    });
+    return () => {
+      clearTimeout(reloj);
+      quitar();
+    };
   }, [repo, recargar]);
+
+  const mesListo = useCallback((mes: Mes) => repo.mesCargado?.(mes) ?? true, [repo]);
+  const pedirMes = useCallback(
+    (mes: Mes) => {
+      if (repo.cargarMes && !repo.mesCargado?.(mes)) repo.cargarMes(mes).catch((e) => console.error(e));
+    },
+    [repo],
+  );
+  const datosCompletos = useCallback(async () => {
+    const d = datosRef.current;
+    return repo.cargarCompleto ? repo.cargarCompleto() : d ?? repo.cargarTodo();
+  }, [repo]);
 
   const acciones = useMemo<Acciones>(() => {
     const persistir = (p: Promise<unknown>) =>
@@ -88,8 +116,9 @@ export function DatosProvider({ children, repositorio }: { children: ReactNode; 
         cambiar((d) => ({ ...d, clientes: upsert(d.clientes, c) }));
         persistir(repo.clientes.guardar(c));
       },
-      eliminarCliente(id) {
-        const d = datosRef.current;
+      async eliminarCliente(id) {
+        // También lo de meses antiguos que no está cargado.
+        const d = repo.cargarCompleto ? await repo.cargarCompleto() : datosRef.current;
         if (!d) return;
         const piezas = d.piezas.filter((p) => p.clienteId === id).map((p) => p.id);
         const meses = d.meses.filter((m) => m.clienteId === id).map((m) => m.id);
@@ -163,13 +192,29 @@ export function DatosProvider({ children, repositorio }: { children: ReactNode; 
     );
   }
   if (!datos) return <div className="cargando">Cargando…</div>;
-  return <Contexto.Provider value={{ datos, acciones }}>{children}</Contexto.Provider>;
+  return <Contexto.Provider value={{ datos, acciones, mesListo, pedirMes, datosCompletos }}>{children}</Contexto.Provider>;
 }
 
 export function useDatos(): Valor {
   const v = useContext(Contexto);
   if (!v) throw new Error('useDatos debe usarse dentro de <DatosProvider>');
   return v;
+}
+
+/**
+ * Pide los meses (y el anterior a cada uno, para que ir hacia atrás sea
+ * inmediato) y dice si ya están cargados. Con datos recientes es siempre sí.
+ */
+export function useMesesListos(...meses: Mes[]): boolean {
+  const { mesListo, pedirMes } = useDatos();
+  const clave = meses.join(',');
+  useEffect(() => {
+    for (const m of clave.split(',')) {
+      pedirMes(m);
+      pedirMes(sumarMeses(m, -1));
+    }
+  }, [clave, pedirMes]);
+  return meses.every(mesListo);
 }
 
 /** Atajos de uso frecuente. */

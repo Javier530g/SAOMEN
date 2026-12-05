@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react';
-import { useClientesPorId, useDatos } from '../estado/DatosProvider';
+import { useClientesPorId, useDatos, useMesesListos } from '../estado/DatosProvider';
 import { useTrabajo } from '../estado/Trabajo';
-import { BarraProgreso, SelectorMes } from '../componentes/comunes';
+import { CargandoMes, BarraProgreso, SelectorMes } from '../componentes/comunes';
 import { PrimerosPasos } from '../componentes/PrimerosPasos';
 import { BarraFiltros, Leyenda } from '../componentes/BarraFiltros';
 import { Icono } from '../componentes/Icono';
@@ -50,6 +50,8 @@ export function PantallaCalendario() {
     );
   }, [datos.eventos, mes, idsActivos, filtros]);
 
+  const listo = useMesesListos(mes);
+
   if (activos.length === 0) return <PrimerosPasos titulo="Calendario" />;
 
   return (
@@ -93,7 +95,7 @@ export function PantallaCalendario() {
         <Leyenda />
       </div>
 
-      <VistaCalendario mes={mes} piezas={piezas} eventos={eventos} vista={vista} />
+      {listo ? <VistaCalendario mes={mes} piezas={piezas} eventos={eventos} vista={vista} /> : <CargandoMes />}
 
       {anadir && <Anadir mesInicial={mes} onCerrar={() => setAnadir(false)} />}
     </div>

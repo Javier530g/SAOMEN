@@ -3,8 +3,11 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 import { RepositorioSupabase as RepositorioReal } from './RepositorioSupabase';
 import { copiaEnMemoria, type CopiaLocal } from './copiaLocal';
 import { datosIniciales } from './semilla';
+import { inicioVentana } from './ventana';
+import { mesActual, sumarMeses } from '../logica/fechas';
 
-type Fila = { espacio: string; coleccion: string; id: string; datos: unknown; origen: string | null };
+type Fila = { espacio: string; coleccion: string; id: string; datos: unknown; origen: string | null; actualizado?: string };
+type Borrado = { espacio: string; coleccion: string; id: string; cuando: string };
 type Cambio = { eventType: 'INSERT' | 'UPDATE' | 'DELETE'; new: Partial<Fila>; old: Partial<Fila> };
 
 /** En los tests la copia del dispositivo va en memoria. */
@@ -15,14 +18,46 @@ class RepositorioSupabase extends RepositorioReal {
 }
 
 const SIN_RED = { message: 'TypeError: Failed to fetch' };
+const SIN_TABLA = { code: 'PGRST205', message: "Could not find the table 'public.borrados' in the schema cache" };
 
-/** Supabase de mentira: una tabla en memoria y un canal de tiempo real. Se le puede cortar la red y la sesión. */
+/**
+ * Supabase de mentira: la tabla `documentos` y la de `borrados` en memoria,
+ * con lo que hacen los disparadores de la base de datos (hora del servidor en
+ * cada cambio y registro de lo borrado), y un canal de tiempo real. Se le
+ * puede cortar la red y la sesión, o quitar la tabla de borrados (base de
+ * datos sin actualizar).
+ */
 function falsoSupabase() {
   const tabla = new Map<string, Fila>();
-  const estado = { sinRed: false, sinSesion: false };
+  const borrados = new Map<string, Borrado>();
+  const estado = { sinRed: false, sinSesion: false, sinBorrados: false, leidas: { documentos: 0, borrados: 0 } };
   const clave = (f: Pick<Fila, 'espacio' | 'coleccion' | 'id'>) => `${f.espacio}|${f.coleccion}|${f.id}`;
+  // Reloj del servidor: empieza ayer y avanza 10 minutos por cambio.
+  let reloj = Date.now() - 24 * 3600 * 1000;
+  const ahora = () => new Date((reloj += 10 * 60 * 1000)).toISOString();
   let alCambiar: ((c: Cambio) => void) | null = null;
   const emitir = (c: Cambio) => alCambiar?.(c);
+
+  const guardar = (f: Fila, avisar: boolean) => {
+    const existia = tabla.has(clave(f));
+    const copia = { ...structuredClone(f), actualizado: ahora() };
+    tabla.set(clave(f), copia);
+    borrados.delete(clave(f));
+    if (avisar) emitir({ eventType: existia ? 'UPDATE' : 'INSERT', new: copia, old: {} });
+  };
+  const borrar = (f: Fila, avisar: boolean) => {
+    tabla.delete(clave(f));
+    borrados.set(clave(f), { espacio: f.espacio, coleccion: f.coleccion, id: f.id, cuando: ahora() });
+    if (avisar) emitir({ eventType: 'DELETE', new: {}, old: f });
+  };
+  /** Cambios de otra persona mientras esta app no estaba conectada (no llegan por tiempo real). */
+  const fuera = {
+    guardar: (coleccion: string, datos: { id: string }) => guardar({ espacio: 'sao', coleccion, id: datos.id, datos, origen: 'otra' }, false),
+    borrar: (coleccion: string, id: string) => {
+      const f = tabla.get(`sao|${coleccion}|${id}`);
+      if (f) borrar(f, false);
+    },
+  };
 
   const db = {
     auth: { getSession: async () => ({ data: { session: estado.sinSesion ? null : {} } }) },
@@ -34,54 +69,46 @@ function falsoSupabase() {
       return canal;
     },
     removeChannel: async () => {},
-    from: () => {
-      const filtros: [string, unknown][] = [];
-      let enIds: string[] | null = null;
+    from: (nombre: 'documentos' | 'borrados') => {
+      const filtros: ((f: Record<string, unknown>) => boolean)[] = [];
       let rango: [number, number] = [0, Infinity];
-      const coincide = (f: Fila) =>
-        filtros.every(([k, v]) => (f as unknown as Record<string, unknown>)[k] === v) && (!enIds || enIds.includes(f.id));
+      const coincide = (f: object) => filtros.every((ok) => ok(f as Record<string, unknown>));
       const consulta = {
         select: () => consulta,
-        eq: (k: string, v: unknown) => (filtros.push([k, v]), consulta),
-        in: (_k: string, ids: string[]) => ((enIds = ids), consulta),
+        eq: (k: string, v: unknown) => (filtros.push((f) => f[k] === v), consulta),
+        gte: (k: string, v: string) => (filtros.push((f) => String(f[k]) >= v), consulta),
+        in: (k: string, vs: unknown[]) => (filtros.push((f) => vs.includes(f[k])), consulta),
         order: () => consulta,
         range: (a: number, b: number) => ((rango = [a, b]), consulta),
-        then: (ok: (r: { data: Fila[] | null; error: unknown }) => void) =>
-          ok(
-            estado.sinRed
-              ? { data: null, error: SIN_RED }
-              : { data: [...tabla.values()].filter(coincide).slice(rango[0], rango[1] + 1), error: null },
-          ),
+        then: (ok: (r: { data: unknown[] | null; error: unknown }) => void) => {
+          if (estado.sinRed) return ok({ data: null, error: SIN_RED });
+          if (nombre === 'borrados' && estado.sinBorrados) return ok({ data: null, error: SIN_TABLA });
+          const filas = [...(nombre === 'borrados' ? borrados : tabla).values()].filter(coincide).slice(rango[0], rango[1] + 1);
+          estado.leidas[nombre] += filas.length;
+          return ok({ data: structuredClone(filas), error: null });
+        },
         upsert: async (filas: Fila[]) => {
           if (estado.sinRed) return { error: SIN_RED };
-          for (const f of filas) {
-            const existia = tabla.has(clave(f));
-            const copia = structuredClone(f);
-            tabla.set(clave(f), copia);
-            emitir({ eventType: existia ? 'UPDATE' : 'INSERT', new: copia, old: {} });
-          }
+          for (const f of filas) guardar(f, true);
           return { error: null };
         },
         delete: () => {
-          const borrar = {
-            eq: (k: string, v: unknown) => (filtros.push([k, v]), borrar),
-            in: (_k: string, ids: string[]) => {
+          const quitar = {
+            eq: (k: string, v: unknown) => (filtros.push((f) => f[k] === v), quitar),
+            in: (k: string, vs: unknown[]) => {
               if (estado.sinRed) return Promise.resolve({ error: SIN_RED });
-              enIds = ids;
-              for (const f of [...tabla.values()].filter(coincide)) {
-                tabla.delete(clave(f));
-                emitir({ eventType: 'DELETE', new: {}, old: f });
-              }
+              filtros.push((f) => vs.includes(f[k]));
+              for (const f of [...tabla.values()].filter(coincide)) borrar(f, true);
               return Promise.resolve({ error: null });
             },
           };
-          return borrar;
+          return quitar;
         },
       };
       return consulta;
     },
   };
-  return { db: db as unknown as SupabaseClient, tabla, emitir, estado };
+  return { db: db as unknown as SupabaseClient, tabla, borrados, emitir, estado, fuera };
 }
 
 const espera = (ms: number) => new Promise((r) => setTimeout(r, ms));
@@ -233,11 +260,14 @@ describe('RepositorioSupabase', () => {
   it('se pone al día con lo que otros cambiaron mientras no había cobertura', async () => {
     const sb = falsoSupabase();
     const copia = copiaEnMemoria();
-    await new RepositorioSupabase(sb.db, 'sao', copia).cargarTodo();
+    await new RepositorioSupabase(sb.db, 'sao', copia).cargarTodo(); // siembra
+    await espera(200);
+    await new RepositorioSupabase(sb.db, 'sao', copia).cargarTodo(); // ya sabe hasta cuándo está al día
     await espera(200);
     const [a, b] = [...sb.tabla.values()].filter((f) => f.coleccion === 'planes');
-    sb.tabla.set(`sao|planes|${a.id}`, { ...a, datos: { ...(a.datos as object), nombre: 'Cambiado fuera' } });
-    sb.tabla.delete(`sao|planes|${b.id}`);
+    sb.fuera.guardar('planes', { ...(a.datos as { id: string }), nombre: 'Cambiado fuera' } as { id: string });
+    sb.fuera.borrar('planes', b.id);
+    sb.estado.leidas.documentos = 0;
 
     const repo = new RepositorioSupabase(sb.db, 'sao', copia);
     const aviso = vi.fn();
@@ -248,6 +278,94 @@ describe('RepositorioSupabase', () => {
     expect(planes.find((p) => p.id === a.id)?.nombre).toBe('Cambiado fuera');
     expect(planes.some((p) => p.id === b.id)).toBe(false);
     expect(aviso).toHaveBeenCalled();
+    // Solo ha descargado lo cambiado, no todo.
+    expect(sb.estado.leidas.documentos).toBeLessThan(sb.tabla.size);
+  });
+
+  it('si la base de datos no tiene la tabla de borrados, lo descarga todo', async () => {
+    const sb = falsoSupabase();
+    sb.estado.sinBorrados = true;
+    const copia = copiaEnMemoria();
+    await new RepositorioSupabase(sb.db, 'sao', copia).cargarTodo();
+    await espera(200);
+    const [a, b] = [...sb.tabla.values()].filter((f) => f.coleccion === 'planes');
+    sb.fuera.guardar('planes', { ...(a.datos as { id: string }), nombre: 'Cambiado fuera' } as { id: string });
+    sb.fuera.borrar('planes', b.id);
+    sb.estado.leidas.documentos = 0;
+
+    const repo = new RepositorioSupabase(sb.db, 'sao', copia);
+    await repo.cargarTodo();
+    await espera(50);
+    const planes = await repo.planes.listar();
+    expect(planes.find((p) => p.id === a.id)?.nombre).toBe('Cambiado fuera');
+    expect(planes.some((p) => p.id === b.id)).toBe(false);
+    expect(sb.estado.leidas.documentos).toBe(sb.tabla.size);
+  });
+
+  describe('meses antiguos', () => {
+    const viejo = sumarMeses(inicioVentana(), -2);
+    const reciente = mesActual();
+    const pieza = (id: string, mes: string, estado: string) => ({ id, clienteId: 'c1', mes, estado, tipo: 'reel', fecha: `${mes}-10` });
+    const preparar = async () => {
+      const sb = falsoSupabase();
+      const copia = copiaEnMemoria();
+      await new RepositorioSupabase(sb.db, 'sao', copia).cargarTodo(); // siembra
+      sb.fuera.guardar('clientes', { id: 'c1', nombreComercial: 'Cliente' } as { id: string });
+      sb.fuera.guardar('piezas', pieza('vieja-subida', viejo, 'subido'));
+      sb.fuera.guardar('piezas', pieza('vieja-pendiente', viejo, 'pendiente'));
+      sb.fuera.guardar('piezas', pieza('reciente', reciente, 'subido'));
+      sb.fuera.guardar('eventos', { id: 'grabacion-vieja', fecha: `${viejo}-03`, hecho: true, tipo: 'grabacion', titulo: 'G' } as { id: string });
+      await espera(200);
+      const repo = new RepositorioSupabase(sb.db, 'sao', copia);
+      await repo.cargarTodo();
+      await espera(50);
+      return { sb, repo, copia };
+    };
+    const ids = (xs: { id: string }[]) => xs.map((x) => x.id).sort();
+
+    it('al abrir solo carga lo reciente y lo pendiente', async () => {
+      const { repo, copia } = await preparar();
+      expect(ids((await repo.cargarTodo()).piezas)).toEqual(['reciente', 'vieja-pendiente']);
+      expect((await repo.cargarTodo()).eventos).toHaveLength(0);
+      expect(repo.mesCargado(viejo)).toBe(false);
+      expect(repo.mesCargado(reciente)).toBe(true);
+      // En el dispositivo está todo.
+      expect(copia.docs.has('piezas/vieja-subida')).toBe(true);
+    });
+
+    it('carga un mes antiguo al pedirlo', async () => {
+      const { repo } = await preparar();
+      const aviso = vi.fn();
+      repo.suscribir(aviso);
+      await repo.cargarMes(viejo);
+      expect(repo.mesCargado(viejo)).toBe(true);
+      expect(aviso).toHaveBeenCalled();
+      const datos = await repo.cargarTodo();
+      expect(ids(datos.piezas)).toEqual(['reciente', 'vieja-pendiente', 'vieja-subida']);
+      expect(ids(datos.eventos)).toEqual(['grabacion-vieja']);
+    });
+
+    it('la copia completa incluye los meses sin abrir', async () => {
+      const { repo } = await preparar();
+      expect(ids((await repo.cargarCompleto()).piezas)).toEqual(['reciente', 'vieja-pendiente', 'vieja-subida']);
+    });
+
+    it('reemplazar todo borra también lo de los meses sin abrir', async () => {
+      const { sb, repo } = await preparar();
+      await repo.reemplazarTodo(datosIniciales());
+      expect([...sb.tabla.keys()].filter((k) => k.startsWith('sao|piezas|'))).toHaveLength(0);
+    });
+
+    it('marcar como subida una pieza pendiente antigua la saca de lo cargado', async () => {
+      const { repo, copia } = await preparar();
+      const p = (await repo.piezas.listar()).find((x) => x.id === 'vieja-pendiente')!;
+      await repo.piezas.guardar({ ...p, estado: 'subido' });
+      expect(ids(await repo.piezas.listar())).toEqual(['reciente']);
+      await espera(200);
+      expect((copia.docs.get('piezas/vieja-pendiente') as { estado: string }).estado).toBe('subido');
+      await repo.cargarMes(viejo);
+      expect(ids(await repo.piezas.listar())).toEqual(['reciente', 'vieja-pendiente', 'vieja-subida']);
+    });
   });
 
   it('si Supabase no reconoce la sesión no vacía la copia ni siembra datos de ejemplo', async () => {

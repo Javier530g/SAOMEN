@@ -3,10 +3,10 @@ import { Link, Navigate, useParams, useSearchParams } from 'react-router-dom';
 import type { Cliente, Mes } from '../modelo/tipos';
 import { ESTADOS_MES } from '../modelo/tipos';
 import { ETIQUETA_ESTADO_MES } from '../modelo/catalogo';
-import { useDatos } from '../estado/DatosProvider';
+import { useDatos, useMesesListos } from '../estado/DatosProvider';
 import { useTrabajo } from '../estado/Trabajo';
 import { useAccionesMes } from '../estado/useAccionesMes';
-import { BarraProgreso, Campo, SelectorMes, TextoAuto, Vacio, resumenPlan } from '../componentes/comunes';
+import { BarraProgreso, Campo, CargandoMes, SelectorMes, TextoAuto, Vacio, resumenPlan } from '../componentes/comunes';
 import { Icono } from '../componentes/Icono';
 import { Menu } from '../componentes/Menu';
 import { Modal } from '../componentes/Modal';
@@ -36,6 +36,7 @@ export function PantallaClienteMes() {
   const [copiando, setCopiando] = useState(false);
   const [verNotas, setVerNotas] = useState(false);
   const [compacta, setCompacta] = useTablaCompacta();
+  const listo = useMesesListos(mes);
 
   const cliente = datos.clientes.find((c) => c.id === id);
   const piezas = useMemo(() => datos.piezas.filter((p) => p.clienteId === id && p.mes === mes), [datos.piezas, id, mes]);
@@ -93,6 +94,10 @@ export function PantallaClienteMes() {
         </div>
       </header>
 
+      {!listo ? (
+        <CargandoMes />
+      ) : (
+        <>
       <section className="panel-mes">
         <div className="panel-mes-estado">
           <span className="campo-etiqueta">Planificación de {nombreMes(mes, false)}</span>
@@ -198,6 +203,9 @@ export function PantallaClienteMes() {
         <GuionesMes piezas={piezas} />
       )}
 
+        </>
+      )}
+
       <FormularioCliente cliente={editando} onCerrar={() => setEditando(null)} />
       {copiando && <CopiarMes cliente={cliente} origen={mes} onCerrar={() => setCopiando(false)} />}
     </div>
@@ -213,6 +221,7 @@ function CopiarMes({ cliente, origen, onCerrar }: { cliente: Cliente; origen: Me
   const [desde, setDesde] = useState<Mes>(tienePiezas ? origen : sumarMeses(origen, -1));
   const [hasta, setHasta] = useState<Mes>(tienePiezas ? sumarMeses(origen, 1) : origen);
   const [reemplazar, setReemplazar] = useState(false);
+  const listos = useMesesListos(desde, hasta);
   const nDesde = datos.piezas.filter((p) => p.clienteId === cliente.id && p.mes === desde).length;
   const nHasta = datos.piezas.filter((p) => p.clienteId === cliente.id && p.mes === hasta).length;
 
@@ -234,7 +243,7 @@ function CopiarMes({ cliente, origen, onCerrar }: { cliente: Cliente; origen: Me
           <button className="boton" onClick={onCerrar}>
             Cancelar
           </button>
-          <button className="boton boton-primario" onClick={aceptar} disabled={nDesde === 0 || desde === hasta}>
+          <button className="boton boton-primario" onClick={aceptar} disabled={!listos || nDesde === 0 || desde === hasta}>
             Copiar {nDesde} piezas
           </button>
         </>

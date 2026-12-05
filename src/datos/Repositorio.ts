@@ -1,4 +1,4 @@
-import type { Ajustes, Cliente, DatosApp, Evento, Id, MesCliente, Pieza, Plan } from '../modelo/tipos';
+import type { Ajustes, Cliente, DatosApp, Evento, Id, Mes, MesCliente, Pieza, Plan } from '../modelo/tipos';
 
 /**
  * Capa de acceso a datos. La interfaz no depende de localStorage: para pasar
@@ -24,8 +24,17 @@ export interface Repositorio {
   eventos: Coleccion<Evento>;
   obtenerAjustes(): Promise<Ajustes>;
   guardarAjustes(ajustes: Ajustes): Promise<void>;
-  /** Lee todo de una vez (arranque y copia de seguridad). */
+  /**
+   * Lo que se usa en pantalla. Con Supabase, solo lo reciente y lo pendiente;
+   * los meses antiguos se añaden con cargarMes.
+   */
   cargarTodo(): Promise<DatosApp>;
+  /** ¿Está cargado ese mes? Sin este método, todo lo está siempre. */
+  mesCargado?(mes: Mes): boolean;
+  /** Carga un mes antiguo y avisa con `suscribir` al terminar. */
+  cargarMes?(mes: Mes): Promise<void>;
+  /** Todo, también los meses antiguos (copia de seguridad, exportar). */
+  cargarCompleto?(): Promise<DatosApp>;
   /** Reemplaza todos los datos (importar copia de seguridad). */
   reemplazarTodo(datos: DatosApp): Promise<void>;
   /**

@@ -56,6 +56,8 @@ Para que varias personas escriban y vean lo mismo. El plan gratuito de Supabase 
 1. Entra en <https://supabase.com/dashboard> → **New project**. Nombre `saomen`, región **West EU (Paris)** o **Central EU (Frankfurt)**. Genera la contraseña de la base de datos y guárdala (la app no la usa).
 2. **SQL Editor → New query**: pega [supabase/esquema.sql](supabase/esquema.sql), cambia el email de la última línea por el tuyo y pulsa **Run**.
 
+> **Proyectos creados antes de diciembre de 2026**: no vuelvas a pegar el esquema entero. Pega solo [supabase/actualizacion-1-solo-cambios.sql](supabase/actualizacion-1-solo-cambios.sql) y pulsa **Run** (se puede repetir sin problema). Sin ella la app funciona igual, pero descarga todo cada vez que se abre.
+
 **2. Entrar con Google** (en Google Cloud, una vez)
 1. En <https://console.cloud.google.com>, elige o crea un proyecto → **APIs y servicios → Pantalla de consentimiento de OAuth** (Google Auth Platform): tipo **Externo**, nombre «Saó», tu email. En *Público*, pulsa **Publicar app**.
 2. **Clientes → Crear cliente → Aplicación web**. En *URI de redireccionamiento autorizados* pon `https://<ref>.supabase.co/auth/v1/callback`; lo encuentras en Supabase → **Authentication → Sign In / Providers → Google** como *Callback URL*.
@@ -79,6 +81,7 @@ La URL y la clave *anon* no son secretas: identifican el proyecto, pero quién p
 ## Datos y copias de seguridad
 
 - **Con Supabase**: los datos están en la nube y se ven desde cualquier dispositivo. Cada dispositivo guarda además una copia (IndexedDB), así que la app abre al momento y **funciona sin cobertura**: lo que se cambia se guarda en el dispositivo y se envía solo cuando vuelve la red (arriba sale «Sin conexión» mientras tanto). La primera vez en un dispositivo sí hace falta internet. Al cerrar sesión se borra la copia de ese dispositivo.
+- **Para que no pese con los años**: al abrir solo se cargan los planes, los clientes, todo lo pendiente (aunque sea antiguo) y los meses desde hace 3 meses. Los meses más antiguos salen de la copia del dispositivo al abrirlos, al momento. Y al volver a abrir la app solo se descarga de Supabase lo que ha cambiado desde la última vez, no todo.
 - **En modo local**: los datos se guardan **en este navegador**. Otro navegador u otro dispositivo empieza vacío.
 - **Ajustes → Copia de seguridad** exporta e importa todo en un `.json`. Exporta una copia de vez en cuando también con Supabase, por si alguien borra algo por error. La app avisa si la última copia tiene más de 7 días.
 - Si dos personas editan **la misma pieza a la vez**, se queda la última versión guardada.
@@ -108,7 +111,7 @@ src/
 
 ### Capa de datos
 
-Toda la app accede a los datos a través de la interfaz `Repositorio` ([src/datos/Repositorio.ts](src/datos/Repositorio.ts)). Hay dos implementaciones: localStorage y Supabase. En Supabase todo está en la tabla `documentos` (`espacio`, `coleccion`, `id`, `datos` en JSON): una fila por plan, cliente, mes, pieza y evento, y los ajustes en la fila `config/ajustes`. Así el modelo puede crecer sin migraciones de tablas. [src/estado/Acceso.tsx](src/estado/Acceso.tsx) elige cuál usar; los componentes no saben de dónde vienen los datos.
+Toda la app accede a los datos a través de la interfaz `Repositorio` ([src/datos/Repositorio.ts](src/datos/Repositorio.ts)). Hay dos implementaciones: localStorage y Supabase. En Supabase todo está en la tabla `documentos` (`espacio`, `coleccion`, `id`, `datos` en JSON): una fila por plan, cliente, mes, pieza y evento, y los ajustes en la fila `config/ajustes`. Así el modelo puede crecer sin migraciones de tablas. Un disparador pone la hora del servidor en `actualizado` y la tabla `borrados` apunta lo que se elimina, para descargar solo los cambios. Qué se carga al abrir está en [src/datos/ventana.ts](src/datos/ventana.ts). [src/estado/Acceso.tsx](src/estado/Acceso.tsx) elige cuál usar; los componentes no saben de dónde vienen los datos.
 
 ## Decisiones principales
 

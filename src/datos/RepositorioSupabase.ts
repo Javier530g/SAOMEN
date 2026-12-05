@@ -1,10 +1,11 @@
 import type { RealtimeChannel, SupabaseClient } from '@supabase/supabase-js';
-import type { Ajustes, DatosApp, Id } from '../modelo/tipos';
+import type { Ajustes, DatosApp, Id, Mes } from '../modelo/tipos';
 import type { Coleccion, Repositorio } from './Repositorio';
 import { normalizarDatos } from './migraciones';
 import { datosIniciales } from './semilla';
 import { nuevoId } from '../logica/util';
-import { copiaIndexedDB, type CopiaLocal, type Salida } from './copiaLocal';
+import { copiaIndexedDB, META_VACIA, type CopiaLocal, type MetaSync, type Salida } from './copiaLocal';
+import { inicioVentana, mesDeDoc } from './ventana';
 
 type NombreColeccion = 'planes' | 'clientes' | 'meses' | 'piezas' | 'eventos';
 const COLECCIONES: NombreColeccion[] = ['planes', 'clientes', 'meses', 'piezas', 'eventos'];
@@ -14,6 +15,14 @@ const AJUSTES = 'ajustes';
 const CLAVE_AJUSTES = `${CONFIG}/${AJUSTES}`;
 
 const TABLA = 'documentos';
+/** Registro de lo borrado (supabase/esquema.sql), para ponerse al día sin descargarlo todo. */
+const BORRADOS = 'borrados';
+/** Se vuelve a pedir un poco antes del último cambio visto, por si alguno llegó con retraso. */
+const MARGEN_MS = 5 * 60 * 1000;
+/** Supabase guarda lo borrado 60 días; pasado este tiempo se descarga todo. */
+const MAX_SIN_SINCRONIZAR_MS = 45 * 24 * 3600 * 1000;
+/** Por seguridad, una descarga completa de vez en cuando. */
+const DESCARGA_COMPLETA_MS = 30 * 24 * 3600 * 1000;
 /** Espera antes de enviar una edición, para no escribir en cada tecla. */
 const ESPERA_MS = 500;
 /** Espera antes de guardar en el dispositivo. */
@@ -31,7 +40,20 @@ interface Fila {
   id: string;
   datos: unknown;
   origen: string | null;
+  actualizado?: string;
 }
+
+interface Borrado {
+  coleccion: string;
+  id: string;
+  cuando: string;
+}
+
+/** ¿El error es que la tabla `borrados` no existe (aún no se ha actualizado la base de datos)? */
+const faltaTabla = (e: { code?: string; message?: string }) =>
+  e.code === 'PGRST205' || e.code === '42P01' || /could not find the table|does not exist/i.test(e.message ?? '');
+
+const masReciente = (a: string | null, b: string | null | undefined) => (!a ? (b ?? null) : !b || a >= b ? a : b);
 
 export interface EstadoConexion {
   enLinea: boolean;
@@ -53,8 +75,12 @@ const partes = (k: string) => {
  * ver supabase/esquema.sql. Quién puede leer y escribir lo decide la
  * política de seguridad con la tabla `acceso`.
  *
- * - Guarda una copia en el dispositivo (copiaLocal): la app abre al momento
- *   con lo último que vio y después se pone al día con Supabase.
+ * - Guarda una copia completa en el dispositivo (copiaLocal): la app abre al
+ *   momento con lo último que vio y después se pone al día con Supabase,
+ *   descargando solo lo que ha cambiado (con la tabla `borrados` se sabe
+ *   también lo que otros han borrado).
+ * - En memoria solo está lo reciente y lo pendiente (ventana.ts); los meses
+ *   antiguos se leen de la copia del dispositivo al abrirlos (cargarMes).
  * - Cada cambio va a una «salida» que también se guarda en el dispositivo y
  *   se envía en cuanto hay conexión (agrupando lo que se escribe seguido).
  *   Sin cobertura no se pierde nada: se reintenta solo y al volver la red.
@@ -83,19 +109,29 @@ export class RepositorioSupabase implements Repositorio {
   private canal: RealtimeChannel;
   private listo: Promise<void>;
   private sembrado = false;
+  /** Primer mes que se carga al abrir; los anteriores, al pedirlos. */
+  private readonly desde: Mes = inicioVentana();
+  /** Meses antiguos ya cargados en memoria. */
+  private historicos = new Set<Mes>();
+  private cargas = new Map<Mes, Promise<void>>();
+  private meta: MetaSync = { ...META_VACIA };
+  /** false si la base de datos aún no tiene la tabla `borrados`: se descarga todo. */
+  private incremental = true;
   /** Ya se ha descargado todo de Supabase al menos una vez en esta sesión. */
   private servidorVisto = false;
   private enLinea = typeof navigator === 'undefined' ? true : navigator.onLine !== false;
 
-  private sucios = new Set<string>();
+  /** Pendiente de guardar en el dispositivo: registros (undefined = borrar) y entradas de la salida. */
+  private docsSucios = new Map<string, unknown>();
+  private salidaSucia = new Set<string>();
   private relojLocal: ReturnType<typeof setTimeout> | undefined;
   private relojEnvio: ReturnType<typeof setTimeout> | undefined;
   private relojReintento: ReturnType<typeof setTimeout> | undefined;
   private reintento = 0;
   private enviando: Promise<void> | null = null;
   private sincronizando: Promise<void> | null = null;
-  /** Registros que han cambiado por tiempo real durante una descarga. */
-  private tocadosAlDescargar: Set<string> | null = null;
+  /** Registros que han cambiado por tiempo real durante una descarga, con su valor. */
+  private tocadosAlDescargar: Map<string, unknown> | null = null;
   private cerrado = false;
 
   constructor(
@@ -121,9 +157,10 @@ export class RepositorioSupabase implements Repositorio {
         if (!borrado && fila.origen === this.origen) return; // eco propio
         const k = clave(fila.coleccion, fila.id);
         if (this.salida.has(k)) return;
-        this.tocadosAlDescargar?.add(k);
-        if (this.aplicar(k, borrado ? undefined : fila.datos)) {
-          this.marcarSucio(k);
+        const datos = borrado ? undefined : fila.datos;
+        this.tocadosAlDescargar?.set(k, datos);
+        if (this.aplicar(k, datos)) {
+          this.guardarEnDispositivo(k, datos);
           this.avisar();
         }
       })
@@ -184,7 +221,8 @@ export class RepositorioSupabase implements Repositorio {
 
   private async arrancar() {
     try {
-      const local = await this.copia.leer();
+      const local = await this.copia.leer(this.desde);
+      this.meta = local.meta;
       for (const [k, v] of local.docs) this.aplicar(k, v);
       for (const [k, s] of local.salida) this.salida.set(k, s);
       if (local.docs.length) {
@@ -205,39 +243,23 @@ export class RepositorioSupabase implements Repositorio {
     if (this.sincronizando && !obligatorio) return this.sincronizando;
     const tarea = (async () => {
       await this.enviarSalida();
-      this.tocadosAlDescargar = new Set();
-      let filas: Fila[];
+      this.tocadosAlDescargar = new Map();
       try {
-        filas = await this.descargar();
+        const cambios = this.puedeSoloCambios() ? await this.descargarCambios() : null;
+        if (cambios) this.aplicarCambios(cambios.filas, cambios.borrados);
+        else this.aplicarTodo(await this.descargarTodo());
         this.marcarEnLinea(true);
+        this.servidorVisto = true;
+        this.reintento = 0;
+        this.copia.escribirMeta(this.meta).catch((e) => console.error(e));
+        this.avisar();
       } catch (e) {
-        this.tocadosAlDescargar = null;
         this.marcarEnLinea(false);
         if (obligatorio) throw e;
         this.programarReintento();
-        return;
+      } finally {
+        this.tocadosAlDescargar = null;
       }
-      const tocados = this.tocadosAlDescargar;
-      this.tocadosAlDescargar = null;
-
-      // Sin los ajustes la respuesta no es fiable (p. ej. sin permiso): no se toca nada.
-      const conAjustes = filas.some((f) => f.coleccion === CONFIG && f.id === AJUSTES);
-      if (!conAjustes && this.hayDatos()) return;
-
-      const vistos = new Set<string>();
-      for (const f of filas) {
-        const k = clave(f.coleccion, f.id);
-        vistos.add(k);
-        if (!this.salida.has(k) && !tocados.has(k)) this.aplicar(k, f.datos);
-      }
-      // Lo que ya no está en Supabase lo ha borrado otra persona.
-      for (const k of this.claves()) {
-        if (!vistos.has(k) && !this.salida.has(k) && !tocados.has(k)) this.aplicar(k, undefined);
-      }
-      this.servidorVisto = true;
-      this.reintento = 0;
-      this.copia.reemplazarDocs(this.claves().map((k) => [k, this.leer(k)])).catch((e) => console.error(e));
-      this.avisar();
     })();
     const envuelta = tarea.finally(() => {
       if (this.sincronizando === envuelta) this.sincronizando = null;
@@ -246,23 +268,135 @@ export class RepositorioSupabase implements Repositorio {
     return envuelta;
   }
 
-  private async descargar(): Promise<Fila[]> {
+  /** ¿Basta con descargar lo que ha cambiado desde la última vez? */
+  private puedeSoloCambios() {
+    const { ultimo, completo } = this.meta;
+    const ahora = Date.now();
+    return (
+      this.incremental &&
+      this.hayDatos() &&
+      !!ultimo &&
+      !!completo &&
+      ahora - Date.parse(ultimo) < MAX_SIN_SINCRONIZAR_MS &&
+      ahora - Date.parse(completo) < DESCARGA_COMPLETA_MS
+    );
+  }
+
+  /** ¿Lo ha cambiado esta app (sin enviar) o ha llegado por tiempo real durante la descarga? */
+  private esLocal(k: string) {
+    return this.salida.has(k) || !!this.tocadosAlDescargar?.has(k);
+  }
+
+  /** Descarga completa: la copia del dispositivo pasa a ser igual que Supabase. */
+  private aplicarTodo(filas: Fila[]) {
+    // Sin los ajustes la respuesta no es fiable (p. ej. sin permiso): no se toca nada.
+    const conAjustes = filas.some((f) => f.coleccion === CONFIG && f.id === AJUSTES);
+    if (!conAjustes && this.hayDatos()) return;
+
+    const servidor = new Map<string, unknown>();
+    let ultimo: string | null = null;
+    for (const f of filas) {
+      const k = clave(f.coleccion, f.id);
+      servidor.set(k, f.datos);
+      ultimo = masReciente(ultimo, f.actualizado);
+      if (!this.esLocal(k)) this.aplicar(k, f.datos);
+    }
+    // Lo que ya no está en Supabase lo ha borrado otra persona.
+    for (const k of this.claves()) {
+      if (!servidor.has(k) && !this.esLocal(k)) this.aplicar(k, undefined);
+    }
+    // En el dispositivo, lo de Supabase salvo lo que aún manda aquí.
+    for (const [k, v] of this.tocadosAlDescargar ?? []) servidor.set(k, v);
+    for (const [k, s] of this.salida) servidor.set(k, s.op === 'guardar' ? s.datos : undefined);
+    for (const k of this.docsSucios.keys()) this.docsSucios.delete(k);
+    this.copia
+      .reemplazarDocs([...servidor].filter(([, v]) => v !== undefined))
+      .catch((e) => console.error('No se ha podido guardar en el dispositivo', e));
+    this.meta = { ultimo: masReciente(this.meta.ultimo, ultimo), completo: new Date().toISOString() };
+  }
+
+  /** Solo lo que ha cambiado: se aplica en memoria y en el dispositivo. */
+  private aplicarCambios(filas: Fila[], borrados: Borrado[]) {
+    let ultimo = this.meta.ultimo;
+    for (const b of borrados) {
+      const k = clave(b.coleccion, b.id);
+      ultimo = masReciente(ultimo, b.cuando);
+      if (this.esLocal(k) || k === CLAVE_AJUSTES) continue;
+      this.aplicar(k, undefined);
+      this.guardarEnDispositivo(k, undefined);
+    }
+    for (const f of filas) {
+      const k = clave(f.coleccion, f.id);
+      ultimo = masReciente(ultimo, f.actualizado);
+      if (this.esLocal(k)) continue;
+      this.aplicar(k, f.datos);
+      this.guardarEnDispositivo(k, f.datos);
+    }
+    this.meta = { ...this.meta, ultimo };
+  }
+
+  private async comprobarSesion() {
     // Sin sesión válida Supabase respondería vacío (como si no hubiera nada).
     const { data: sesion } = await this.db.auth.getSession();
     if (!sesion.session) throw new Error('Sin sesión: no se puede descargar');
-    const filas: Fila[] = [];
+  }
+
+  /** Todas las filas de una consulta, en páginas. */
+  private async paginas<T>(consulta: (desde: number, hasta: number) => PromiseLike<{ data: unknown; error: unknown }>): Promise<T[]> {
+    const res: T[] = [];
     for (let desde = 0; ; desde += PAGINA) {
-      const { data, error } = await this.db
+      const { data, error } = await consulta(desde, desde + PAGINA - 1);
+      if (error) throw error;
+      res.push(...(data as T[]));
+      if ((data as T[]).length < PAGINA) return res;
+    }
+  }
+
+  private async descargarTodo(): Promise<Fila[]> {
+    await this.comprobarSesion();
+    return this.paginas<Fila>((a, b) =>
+      this.db
         .from(TABLA)
-        .select('espacio, coleccion, id, datos, origen')
+        .select('espacio, coleccion, id, datos, origen, actualizado')
         .eq('espacio', this.espacio)
         .order('coleccion')
         .order('id')
-        .range(desde, desde + PAGINA - 1);
-      if (error) throw error;
-      filas.push(...(data as Fila[]));
-      if (data.length < PAGINA) return filas;
+        .range(a, b),
+    );
+  }
+
+  /** Lo cambiado y borrado desde la última vez, o null si la base de datos aún no lo permite. */
+  private async descargarCambios(): Promise<{ filas: Fila[]; borrados: Borrado[] } | null> {
+    await this.comprobarSesion();
+    const desde = new Date(Date.parse(this.meta.ultimo!) - MARGEN_MS).toISOString();
+    let borrados: Borrado[];
+    try {
+      borrados = await this.paginas<Borrado>((a, b) =>
+        this.db
+          .from(BORRADOS)
+          .select('coleccion, id, cuando')
+          .eq('espacio', this.espacio)
+          .gte('cuando', desde)
+          .order('coleccion')
+          .order('id')
+          .range(a, b),
+      );
+    } catch (e) {
+      if (!faltaTabla(e as { code?: string })) throw e;
+      this.incremental = false;
+      return null;
     }
+    const filas = await this.paginas<Fila>((a, b) =>
+      this.db
+        .from(TABLA)
+        .select('espacio, coleccion, id, datos, origen, actualizado')
+        .eq('espacio', this.espacio)
+        .gte('actualizado', desde)
+        .order('coleccion')
+        .order('id')
+        .range(a, b),
+    );
+    return { filas, borrados };
   }
 
   // ---------- Envío de la salida ----------
@@ -302,7 +436,8 @@ export class RepositorioSupabase implements Repositorio {
         for (const [k, s] of lote) {
           if (this.salida.get(k) === s) {
             this.salida.delete(k);
-            this.marcarSucio(k);
+            this.salidaSucia.add(k);
+            this.programarGuardado();
           }
         }
         this.reintento = 0;
@@ -361,42 +496,50 @@ export class RepositorioSupabase implements Repositorio {
     const [c, id] = partes(k);
     const mapa = this.cache[c as NombreColeccion];
     if (!mapa) return false;
-    if (datos === undefined) mapa.delete(id);
+    // Lo de meses antiguos sin abrir no se queda en memoria (sí en el dispositivo).
+    if (datos === undefined || !this.enMemoria(c, datos)) mapa.delete(id);
     else mapa.set(id, datos);
     return true;
+  }
+
+  private enMemoria(coleccion: string, datos: unknown) {
+    const m = mesDeDoc(coleccion, datos);
+    return m === '' || m >= this.desde || this.historicos.has(m);
   }
 
   /** Cambio hecho en esta app: a memoria, al dispositivo y a la salida. */
   private cambiar(k: string, datos: unknown, esperar: boolean) {
     this.aplicar(k, datos);
     this.salida.set(k, datos === undefined ? { op: 'borrar' } : { op: 'guardar', datos });
-    this.marcarSucio(k);
+    this.salidaSucia.add(k);
+    this.guardarEnDispositivo(k, datos);
     this.programarEnvio(esperar ? ESPERA_MS : 0);
     if (this.salida.size === 1) this.avisarConexion();
   }
 
-  private marcarSucio(k: string) {
-    this.sucios.add(k);
+  private guardarEnDispositivo(k: string, datos: unknown) {
+    this.docsSucios.set(k, datos);
+    this.programarGuardado();
+  }
+
+  private programarGuardado() {
     clearTimeout(this.relojLocal);
     this.relojLocal = setTimeout(() => this.guardarLocal(), ESPERA_LOCAL_MS);
   }
 
-  private guardarLocal() {
+  private guardarLocal(): Promise<void> {
     clearTimeout(this.relojLocal);
-    const ks = [...this.sucios];
-    this.sucios.clear();
-    if (!ks.length) return;
-    this.copia
-      .escribir(
-        ks.map((k) => [k, this.leer(k)]),
-        ks.map((k) => [k, this.salida.get(k)]),
-      )
-      .catch((e) => console.error('No se ha podido guardar en el dispositivo', e));
+    const docs = [...this.docsSucios];
+    const salida = [...this.salidaSucia].map((k): [string, Salida | undefined] => [k, this.salida.get(k)]);
+    this.docsSucios.clear();
+    this.salidaSucia.clear();
+    if (!docs.length && !salida.length) return Promise.resolve();
+    return this.copia.escribir(docs, salida).catch((e) => console.error('No se ha podido guardar en el dispositivo', e));
   }
 
   /** Guarda y envía lo pendiente ya (al ocultar o cerrar la app). */
   private vaciar() {
-    this.guardarLocal();
+    void this.guardarLocal();
     if (this.salida.size) void this.enviarSalida();
   }
 
@@ -467,13 +610,70 @@ export class RepositorioSupabase implements Repositorio {
     });
   }
 
+  /** ¿Está en memoria? Lo reciente siempre; los meses antiguos, una vez pedidos. */
+  mesCargado(mes: Mes): boolean {
+    return mes >= this.desde || this.historicos.has(mes);
+  }
+
+  /** Carga un mes antiguo desde la copia del dispositivo y avisa. */
+  cargarMes(mes: Mes): Promise<void> {
+    if (this.mesCargado(mes)) return Promise.resolve();
+    let carga = this.cargas.get(mes);
+    if (!carga) {
+      carga = (async () => {
+        await this.listo;
+        await this.guardarLocal();
+        let docs: [string, unknown][] = [];
+        try {
+          docs = await this.copia.leerMes(mes);
+        } catch (e) {
+          console.error('No se ha podido leer el mes del dispositivo', e);
+        }
+        this.historicos.add(mes);
+        for (const [k, v] of docs) if (!this.salida.has(k)) this.aplicar(k, v);
+        for (const [k, s] of this.salida) if (s.op === 'guardar') this.aplicar(k, s.datos);
+        this.avisar();
+      })().finally(() => this.cargas.delete(mes));
+      this.cargas.set(mes, carga);
+    }
+    return carga;
+  }
+
+  /** Todo, también los meses antiguos (copia de seguridad, exportar, borrar un cliente). */
+  async cargarCompleto(): Promise<DatosApp> {
+    await this.listo;
+    const todo = new Map(await this.todosLosDocs());
+    const porColeccion = Object.fromEntries([...COLECCIONES].map((c) => [c, [] as unknown[]])) as Record<NombreColeccion, unknown[]>;
+    for (const [k, v] of todo) {
+      const [c] = partes(k);
+      porColeccion[c as NombreColeccion]?.push(v);
+    }
+    return normalizarDatos({ ...porColeccion, ajustes: this.ajustes });
+  }
+
+  /** Copia del dispositivo con lo que hay en memoria y en la salida por encima. */
+  private async todosLosDocs(): Promise<[string, unknown][]> {
+    await this.guardarLocal();
+    let todo = new Map<string, unknown>();
+    try {
+      todo = new Map(await this.copia.leerTodo());
+    } catch (e) {
+      console.error('No se ha podido leer la copia del dispositivo', e);
+    }
+    for (const k of this.claves()) todo.set(k, this.leer(k));
+    for (const [k, s] of this.salida) {
+      if (s.op === 'guardar') todo.set(k, s.datos);
+      else todo.delete(k);
+    }
+    todo.delete(CLAVE_AJUSTES);
+    return [...todo];
+  }
+
   async reemplazarTodo(datos: DatosApp) {
     await this.listo;
-    for (const c of COLECCIONES) {
-      const nuevos = new Set(datos[c].map((x) => x.id));
-      for (const id of [...this.cache[c].keys()]) if (!nuevos.has(id)) this.cambiar(clave(c, id), undefined, false);
-      for (const it of datos[c]) this.cambiar(clave(c, it.id), it, false);
-    }
+    const nuevos = new Set(COLECCIONES.flatMap((c) => datos[c].map((x) => clave(c, x.id))));
+    for (const [k] of await this.todosLosDocs()) if (!nuevos.has(k)) this.cambiar(k, undefined, false);
+    for (const c of COLECCIONES) for (const it of datos[c]) this.cambiar(clave(c, it.id), it, false);
     this.cambiar(CLAVE_AJUSTES, datos.ajustes, false);
     await this.enviarSalida();
   }

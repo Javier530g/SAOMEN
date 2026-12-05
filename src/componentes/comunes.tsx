@@ -97,6 +97,11 @@ export function resumenPlan(plan: Plan | undefined): string {
   return `${partes.join(' · ')} / ${plan.periodo === 'semana' ? 'semana' : 'mes'}`;
 }
 
+/** Mientras se abre un mes antiguo (casi siempre es instantáneo). */
+export function CargandoMes() {
+  return <p className="cargando-mes tenue">Cargando…</p>;
+}
+
 // ---------- Formularios ----------
 
 export function Campo({ etiqueta, ayuda, children, ancho }: { etiqueta: ReactNode; ayuda?: ReactNode; children: ReactNode; ancho?: 'completo' }) {
