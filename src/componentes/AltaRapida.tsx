@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useMemo, useState, type ReactNode } from 'react';
 import type { FechaISO, Hora, Id, Mes, TipoEvento, TipoPieza } from '../modelo/tipos';
 import { TIPOS_EVENTO, TIPOS_PIEZA } from '../modelo/tipos';
 import { ETIQUETA_TIPO, ETIQUETA_TIPO_EVENTO } from '../modelo/catalogo';
@@ -103,15 +103,20 @@ function ElegirCliente({ onElegir, onCerrar }: { onElegir: (id: Id | '') => void
   );
 }
 
-function ElegirDia({
+/** Calendario a pantalla completa para tocar un día. */
+export function ElegirDia({
   clienteId,
   mesInicial,
+  titulo = '¿Qué día?',
+  pie,
   onElegir,
   onAtras,
   onCerrar,
 }: {
   clienteId: Id | '';
   mesInicial: Mes;
+  titulo?: string;
+  pie?: ReactNode;
   onElegir: (f: FechaISO) => void;
   onAtras?: () => void;
   onCerrar: () => void;
@@ -135,12 +140,13 @@ function ElegirDia({
       completa
       titulo={
         <>
-          ¿Qué día?
+          {titulo}
           {cliente && <span className="tenue elegir-subtitulo"> · {cliente.nombreComercial}</span>}
         </>
       }
       onCerrar={onCerrar}
       onAtras={onAtras}
+      pie={pie}
     >
       <div className="elegir-dia">
         <div className="elegir-mes">

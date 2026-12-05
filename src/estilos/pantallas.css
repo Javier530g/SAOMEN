@@ -1136,3 +1136,4 @@ textarea.celda-input { resize: none; overflow: hidden; }
 @media (min-width: 720px) {
   .elegir-celda { aspect-ratio: auto; height: 72px; }
 }
+.elegir-cliente:disabled { opacity: 0.5; cursor: default; }

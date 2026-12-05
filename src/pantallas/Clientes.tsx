@@ -14,6 +14,7 @@ import { nombreMes } from '../logica/fechas';
 import { ahora, esEnlace, normalizar, nuevoId } from '../logica/util';
 import { conTecladoFisico } from '../componentes/useMedia';
 import { CampoResponsable } from '../componentes/Equipo';
+import { AltaCliente } from '../componentes/AltaCliente';
 
 export function PantallaClientes() {
   const { datos, acciones } = useDatos();
@@ -23,6 +24,7 @@ export function PantallaClientes() {
   const aviso = useAviso();
   const navegar = useNavigate();
   const [editando, setEditando] = useState<Cliente | null>(null);
+  const [alta, setAlta] = useState<Cliente | null>(null);
   const [verArchivados, setVerArchivados] = useState(false);
   const [busqueda, setBusqueda] = useState('');
 
@@ -182,12 +184,22 @@ export function PantallaClientes() {
         </div>
       )}
 
-      <FormularioCliente cliente={editando} onCerrar={() => setEditando(null)} />
+      <FormularioCliente cliente={editando} onCerrar={() => setEditando(null)} onCreado={setAlta} />
+      {alta && <AltaCliente cliente={alta} onTerminar={() => setAlta(null)} />}
     </div>
   );
 }
 
-export function FormularioCliente({ cliente, onCerrar }: { cliente: Cliente | null; onCerrar: () => void }) {
+export function FormularioCliente({
+  cliente,
+  onCerrar,
+  onCreado,
+}: {
+  cliente: Cliente | null;
+  onCerrar: () => void;
+  /** Al crear uno nuevo (para seguir con el alta guiada). */
+  onCreado?: (c: Cliente) => void;
+}) {
   const { datos, acciones } = useDatos();
   const [c, setC] = useState<Cliente | null>(cliente);
   const [previo, setPrevio] = useState(cliente);
@@ -203,8 +215,10 @@ export function FormularioCliente({ cliente, onCerrar }: { cliente: Cliente | nu
   function guardar(e: React.FormEvent) {
     e.preventDefault();
     if (!c || !c.nombreComercial.trim()) return;
-    acciones.guardarCliente({ ...c, nombreComercial: c.nombreComercial.trim() });
+    const guardado = { ...c, nombreComercial: c.nombreComercial.trim() };
+    acciones.guardarCliente(guardado);
     onCerrar();
+    if (esNuevo) onCreado?.(guardado);
   }
 
   return (
