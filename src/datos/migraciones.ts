@@ -45,17 +45,22 @@ function enumerado<T extends string>(v: unknown, opciones: readonly T[], d: T): 
 }
 const lista = (v: unknown): unknown[] => (Array.isArray(v) ? v : []);
 
+const cantidad = (v: unknown) => Math.max(0, Math.round(num(v)));
+
 function plan(v: unknown): Plan | null {
   if (!esObj(v)) return null;
   const inc = esObj(v.incluye) ? v.incluye : {};
   return {
     id: txt(v.id) || nuevoId(),
     nombre: txt(v.nombre, 'Plan sin nombre'),
-    descripcion: txt(v.descripcion),
+    // Texto de los planes de serie antiguos («1 contenido y 2 historias…»).
+    descripcion: txt(v.descripcion).replace(/^(\d) contenidos? y/, (_, n) => `${n} ${n === '1' ? 'publicación' : 'publicaciones'} y`),
     periodo: v.periodo === 'mes' ? 'mes' : 'semana',
-    incluye: Object.fromEntries(
-      TIPOS_PIEZA.map((t) => [t, Math.max(0, Math.round(num(inc[t])))]),
-    ) as Record<TipoPieza, number>,
+    incluye: {
+      // Antes se contaban reels, carruseles y publicaciones por separado.
+      publicaciones: cantidad(inc.publicaciones ?? cantidad(inc.reel) + cantidad(inc.carrusel) + cantidad(inc.post)),
+      historias: cantidad(inc.historias ?? inc.historia),
+    },
   };
 }
 

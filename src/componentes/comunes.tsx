@@ -1,7 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, type ReactNode, type TextareaHTMLAttributes } from 'react';
 import type { EstadoPieza, Mes, Pieza, Plan, TipoPieza } from '../modelo/tipos';
-import { TIPOS_PIEZA } from '../modelo/tipos';
-import { COLOR_ESTADO, ETIQUETA_TIPO, ETIQUETA_TIPO_PLURAL, etiquetaEstado } from '../modelo/catalogo';
+import { COLOR_ESTADO, ETIQUETA_TIPO, etiquetaEstado } from '../modelo/catalogo';
 import { mesActual, nombreMesCapital, sumarMeses } from '../logica/fechas';
 import { calcularProgreso } from '../logica/piezas';
 import { Icono, ICONO_ESTADO, ICONO_TIPO } from './Icono';
@@ -89,10 +88,11 @@ export function EtiquetaEstado({ estado, tipo }: { estado: EstadoPieza; tipo?: T
 
 export function resumenPlan(plan: Plan | undefined): string {
   if (!plan) return 'Sin plan';
-  const partes = TIPOS_PIEZA.filter((t) => plan.incluye[t] > 0).map((t) => {
-    const n = plan.incluye[t];
-    return `${n} ${(n === 1 ? ETIQUETA_TIPO[t] : ETIQUETA_TIPO_PLURAL[t]).toLowerCase()}`;
-  });
+  const { publicaciones: p, historias: h } = plan.incluye;
+  const partes = [
+    p > 0 && `${p} ${p === 1 ? 'publicación' : 'publicaciones'}`,
+    h > 0 && `${h} ${h === 1 ? 'historia' : 'historias'}`,
+  ].filter(Boolean);
   if (partes.length === 0) return 'Sin piezas';
   return `${partes.join(' · ')} / ${plan.periodo === 'semana' ? 'semana' : 'mes'}`;
 }

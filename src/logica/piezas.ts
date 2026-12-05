@@ -7,7 +7,6 @@ import type {
   Plan,
   TipoPieza,
 } from '../modelo/tipos';
-import { TIPOS_PIEZA } from '../modelo/tipos';
 import { ETIQUETA_TIPO } from '../modelo/catalogo';
 import { aISO, diasDelMes, hoyISO, partesFecha, partesMes, semanasDelMes } from './fechas';
 import { ahora, normalizar, nuevoId } from './util';
@@ -52,27 +51,35 @@ export function repartir(dias: FechaISO[], n: number): FechaISO[] {
   return Array.from({ length: n }, (_, i) => dias[Math.floor(((i + 0.5) * dias.length) / n)]);
 }
 
-/** Huecos (tipo + fecha) que el plan prevé para un mes, ordenados por fecha. */
-export function huecosDelPlan(plan: Plan, mes: Mes): { tipo: TipoPieza; fecha: FechaISO }[] {
-  const huecos: { tipo: TipoPieza; fecha: FechaISO }[] = [];
+/** Publicaciones del feed (reel, carrusel o publicación) o historias. */
+export type GrupoPieza = 'publicacion' | 'historia';
+export const grupoDe = (t: TipoPieza): GrupoPieza => (t === 'historia' ? 'historia' : 'publicacion');
+const GRUPOS: { grupo: GrupoPieza; clave: keyof Plan['incluye']; tipoNuevo: TipoPieza }[] = [
+  { grupo: 'publicacion', clave: 'publicaciones', tipoNuevo: 'reel' },
+  { grupo: 'historia', clave: 'historias', tipoNuevo: 'historia' },
+];
+
+/** Huecos (grupo + fecha) que el plan prevé para un mes, ordenados por fecha. */
+export function huecosDelPlan(plan: Plan, mes: Mes): { grupo: GrupoPieza; fecha: FechaISO }[] {
+  const huecos: { grupo: GrupoPieza; fecha: FechaISO }[] = [];
   const [a, m] = partesMes(mes);
   const bloques =
     plan.periodo === 'semana'
       ? semanasDelMes(mes)
       : [Array.from({ length: diasDelMes(mes) }, (_, i) => aISO(a, m, i + 1))];
   for (const dias of bloques) {
-    for (const tipo of TIPOS_PIEZA) {
-      for (const fecha of repartir(dias, plan.incluye[tipo])) huecos.push({ tipo, fecha });
+    for (const { grupo, clave } of GRUPOS) {
+      for (const fecha of repartir(dias, plan.incluye[clave])) huecos.push({ grupo, fecha });
     }
   }
   return huecos.sort((x, y) => x.fecha.localeCompare(y.fecha));
 }
 
-/** Cuántas piezas de cada tipo incluye el plan en un mes concreto. */
-export function cantidadesDelMes(plan: Plan, mes: Mes): Record<TipoPieza, number> {
-  const r = { reel: 0, historia: 0, carrusel: 0, post: 0 };
-  for (const h of huecosDelPlan(plan, mes)) r[h.tipo]++;
-  return r;
+/** Cuántas publicaciones e historias incluye el plan en un mes concreto. */
+export function cantidadesDelMes(plan: Plan, mes: Mes): Plan['incluye'] {
+  const huecos = huecosDelPlan(plan, mes);
+  const publicaciones = huecos.filter((h) => h.grupo === 'publicacion').length;
+  return { publicaciones, historias: huecos.length - publicaciones };
 }
 
 const distanciaDias = (a: FechaISO, b: FechaISO) => {
@@ -86,7 +93,8 @@ export type ModoGenerar = 'completar' | 'reemplazar';
 /**
  * Genera las piezas del mes según el plan.
  * - "completar": solo añade lo que falta; las piezas ya creadas ocupan el
- *   hueco más cercano de su mismo tipo.
+ *   hueco más cercano de su grupo (un carrusel cuenta como publicación).
+ * Las publicaciones nuevas se crean como reel.
  * - "reemplazar": borra las piezas del mes y crea todas de nuevo.
  */
 export function generarMes(
@@ -104,9 +112,9 @@ export function generarMes(
 
   const crear: Pieza[] = [];
   const huecos = huecosDelPlan(plan, mes);
-  for (const tipo of TIPOS_PIEZA) {
-    let libres = huecos.filter((h) => h.tipo === tipo).map((h) => h.fecha);
-    const mismas = quedan.filter((p) => p.tipo === tipo);
+  for (const { grupo, tipoNuevo: tipo } of GRUPOS) {
+    let libres = huecos.filter((h) => h.grupo === grupo).map((h) => h.fecha);
+    const mismas = quedan.filter((p) => grupoDe(p.tipo) === grupo);
     for (const p of mismas.filter((p) => p.fecha)) {
       if (libres.length === 0) break;
       let mejor = 0;

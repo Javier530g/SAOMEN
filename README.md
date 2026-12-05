@@ -112,7 +112,7 @@ Toda la app accede a los datos a través de la interfaz `Repositorio` ([src/dato
 
 ## Decisiones principales
 
-- **Planes por semana o por mes.** Los planes del estudio son semanales (Presencia 1, Crecimiento 2, Referente 3 contenidos + 2 historias). Un mes tiene 4 o 5 semanas según el calendario: cuenta una semana si su jueves cae en el mes, igual que las semanas ISO. Los contenidos se generan como reel y se pueden cambiar a carrusel o publicación.
+- **Planes por semana o por mes.** Los planes del estudio son semanales (Presencia 1, Crecimiento 2, Referente 3 publicaciones + 2 historias). Cada publicación puede ser reel, carrusel o publicación: se genera como reel y se cambia en la ficha, y al completar el mes cuenta igual sea del tipo que sea. Un mes tiene 4 o 5 semanas según el calendario: cuenta una semana si su jueves cae en el mes, igual que las semanas ISO.
 - **Generar mes no borra nada.** Completa lo que falta según el plan. Rehacer el mes desde cero es otra opción del menú y pide confirmación.
 - **Un solo estado para todos los tipos** (pendiente → grabado → editado → subido), como en el doc. En carruseles y publicaciones se muestra como «Material listo» y «Diseñado». Al marcar *subido* se guarda la fecha real de subida.
 - **Feed e historias por separado al mover.** Un día puede tener una publicación del feed (reel, carrusel o publicación) y una historia sin que choquen; «correr» desplaza solo las de su mismo grupo y nunca lo ya subido.

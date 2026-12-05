@@ -16,6 +16,7 @@ import { domingoDePascua, semanasDelMes, sumarMeses } from './fechas';
 import { fechasDelAnio } from './fechasSenaladas';
 
 const presencia = PLANES_INICIALES[0];
+const crecimiento = PLANES_INICIALES[1];
 const referente = PLANES_INICIALES[2];
 
 describe('fechas', () => {
@@ -56,17 +57,23 @@ describe('generar mes', () => {
   });
 
   it('plan semanal: Presencia en diciembre 2026 (5 semanas)', () => {
-    expect(cantidadesDelMes(presencia, '2026-12')).toEqual({ reel: 5, historia: 10, carrusel: 0, post: 0 });
+    expect(cantidadesDelMes(presencia, '2026-12')).toEqual({ publicaciones: 5, historias: 10 });
     const { crear } = generarMes('c1', presencia, '2026-12', [], 'completar');
     expect(crear).toHaveLength(15);
     expect(crear.every((p) => p.mes === '2026-12' && p.fecha?.startsWith('2026-12'))).toBe(true);
   });
 
   it('plan mensual', () => {
-    const mensual: Plan = { ...presencia, periodo: 'mes', incluye: { reel: 4, historia: 0, carrusel: 2, post: 0 } };
+    const mensual: Plan = { ...presencia, periodo: 'mes', incluye: { publicaciones: 6, historias: 0 } };
     const { crear } = generarMes('c1', mensual, '2027-02', [], 'completar');
-    expect(crear.filter((p) => p.tipo === 'reel')).toHaveLength(4);
-    expect(crear.filter((p) => p.tipo === 'carrusel')).toHaveLength(2);
+    expect(crear).toHaveLength(6);
+    expect(crear.every((p) => p.tipo === 'reel')).toBe(true);
+  });
+
+  it('un reel cambiado a carrusel o publicación sigue contando como publicación', () => {
+    const primera = generarMes('c1', crecimiento, '2026-12', [], 'completar').crear;
+    const cambiadas = primera.map((p, i) => (p.tipo === 'reel' ? { ...p, tipo: i % 2 ? ('carrusel' as const) : ('post' as const) } : p));
+    expect(generarMes('c1', crecimiento, '2026-12', cambiadas, 'completar').crear).toHaveLength(0);
   });
 
   it('completar solo añade lo que falta', () => {

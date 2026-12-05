@@ -58,7 +58,8 @@
 .plan-incluye li { display: inline-flex; align-items: center; gap: 6px; }
 .lista-cantidades { display: flex; flex-direction: column; gap: 8px; }
 .fila-cantidad { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
-.fila-cantidad span { display: inline-flex; align-items: center; gap: 8px; font-weight: 550; }
+.fila-cantidad-texto { display: inline-flex; align-items: center; gap: 8px; font-weight: 550; }
+.fila-cantidad-texto small { display: block; font-size: 0.8rem; font-weight: 400; }
 
 /* ---------- Calendario (tablet y escritorio) ---------- */
 

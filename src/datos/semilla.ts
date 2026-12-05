@@ -2,30 +2,30 @@ import type { Ajustes, CampoOpcional, DatosApp, Plan, TipoPieza } from '../model
 
 /**
  * Planes de ejemplo del estudio. Son editables desde la pantalla Planes.
- * "Contenido" se genera como reel; en la ficha se puede cambiar a
+ * Cada publicación se genera como reel; en la ficha se puede cambiar a
  * carrusel o publicación.
  */
 export const PLANES_INICIALES: Plan[] = [
   {
     id: 'plan-presencia',
     nombre: 'Presencia',
-    descripcion: '1 contenido y 2 historias a la semana',
+    descripcion: '1 publicación y 2 historias a la semana',
     periodo: 'semana',
-    incluye: { reel: 1, historia: 2, carrusel: 0, post: 0 },
+    incluye: { publicaciones: 1, historias: 2 },
   },
   {
     id: 'plan-crecimiento',
     nombre: 'Crecimiento',
-    descripcion: '2 contenidos y 2 historias a la semana',
+    descripcion: '2 publicaciones y 2 historias a la semana',
     periodo: 'semana',
-    incluye: { reel: 2, historia: 2, carrusel: 0, post: 0 },
+    incluye: { publicaciones: 2, historias: 2 },
   },
   {
     id: 'plan-referente',
     nombre: 'Referente',
-    descripcion: '3 contenidos y 2 historias a la semana',
+    descripcion: '3 publicaciones y 2 historias a la semana',
     periodo: 'semana',
-    incluye: { reel: 3, historia: 2, carrusel: 0, post: 0 },
+    incluye: { publicaciones: 3, historias: 2 },
   },
 ];
 

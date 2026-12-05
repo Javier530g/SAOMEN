@@ -25,7 +25,14 @@ export type TipoPieza = (typeof TIPOS_PIEZA)[number];
 export const ESTADOS_PIEZA = ['pendiente', 'grabado', 'editado', 'subido'] as const;
 export type EstadoPieza = (typeof ESTADOS_PIEZA)[number];
 
-export type CantidadesPorTipo = Record<TipoPieza, number>;
+/**
+ * Lo que incluye un plan. Cada publicación puede ser reel, carrusel o
+ * publicación: se genera como reel y se cambia en la ficha.
+ */
+export interface CantidadesPlan {
+  publicaciones: number;
+  historias: number;
+}
 
 export type PeriodoPlan = 'semana' | 'mes';
 
@@ -35,7 +42,7 @@ export interface Plan {
   descripcion: string;
   /** Si las cantidades son por semana o por mes. */
   periodo: PeriodoPlan;
-  incluye: CantidadesPorTipo;
+  incluye: CantidadesPlan;
 }
 
 export interface Cliente {

@@ -1,17 +1,20 @@
 import { useState } from 'react';
 import type { Plan } from '../modelo/tipos';
-import { TIPOS_PIEZA } from '../modelo/tipos';
-import { ETIQUETA_TIPO_PLURAL } from '../modelo/catalogo';
 import { useDatos } from '../estado/DatosProvider';
 import { useTrabajo } from '../estado/Trabajo';
 import { Campo, NumeroPasos, Vacio, resumenPlan } from '../componentes/comunes';
-import { Icono, ICONO_TIPO } from '../componentes/Icono';
+import { Icono, type NombreIcono } from '../componentes/Icono';
 import { Menu } from '../componentes/Menu';
 import { Modal, useConfirmar } from '../componentes/Modal';
 import { useAviso } from '../componentes/Avisos';
 import { cantidadesDelMes } from '../logica/piezas';
 import { nombreMes } from '../logica/fechas';
 import { nuevoId } from '../logica/util';
+
+const CANTIDADES: { clave: keyof Plan['incluye']; etiqueta: string; singular: string; ayuda?: string; icono: NombreIcono }[] = [
+  { clave: 'publicaciones', etiqueta: 'Publicaciones', singular: 'publicación', ayuda: 'Reel, carrusel o publicación', icono: 'reel' },
+  { clave: 'historias', etiqueta: 'Historias', singular: 'historia', icono: 'historia' },
+];
 
 export function PantallaPlanes() {
   const { datos, acciones } = useDatos();
@@ -25,7 +28,7 @@ export function PantallaPlanes() {
     nombre: '',
     descripcion: '',
     periodo: 'semana',
-    incluye: { reel: 1, historia: 2, carrusel: 0, post: 0 },
+    incluye: { publicaciones: 1, historias: 2 },
   });
 
   async function eliminar(p: Plan) {
@@ -69,7 +72,7 @@ export function PantallaPlanes() {
           {datos.planes.map((p) => {
             const clientes = datos.clientes.filter((c) => c.planId === p.id && c.activo).length;
             const enMes = cantidadesDelMes(p, mes);
-            const totalMes = TIPOS_PIEZA.reduce((s, t) => s + enMes[t], 0);
+            const totalMes = enMes.publicaciones + enMes.historias;
             return (
               <article key={p.id} className="tarjeta tarjeta-plan" onClick={() => setEditando(p)}>
                 <div className="tarjeta-plan-cabecera">
@@ -90,10 +93,10 @@ export function PantallaPlanes() {
                   />
                 </div>
                 <ul className="plan-incluye">
-                  {TIPOS_PIEZA.filter((t) => p.incluye[t] > 0).map((t) => (
-                    <li key={t}>
-                      <Icono nombre={ICONO_TIPO[t]} tam={18} />
-                      <b>{p.incluye[t]}</b> {ETIQUETA_TIPO_PLURAL[t].toLowerCase()}
+                  {CANTIDADES.filter((c) => p.incluye[c.clave] > 0).map((c) => (
+                    <li key={c.clave}>
+                      <Icono nombre={c.icono} tam={18} />
+                      <b>{p.incluye[c.clave]}</b> {p.incluye[c.clave] === 1 ? c.singular : c.etiqueta.toLowerCase()}
                     </li>
                   ))}
                   <li className="tenue">por {p.periodo}</li>
@@ -165,15 +168,19 @@ function FormularioPlan({ plan, onCerrar }: { plan: Plan | null; onCerrar: () =>
           </div>
         </div>
         <div className="campo-completo lista-cantidades">
-          {TIPOS_PIEZA.map((t) => (
-            <div key={t} className="fila-cantidad">
-              <span>
-                <Icono nombre={ICONO_TIPO[t]} /> {ETIQUETA_TIPO_PLURAL[t]}
+          {CANTIDADES.map((c) => (
+            <div key={c.clave} className="fila-cantidad">
+              <span className="fila-cantidad-texto">
+                <Icono nombre={c.icono} />
+                <span>
+                  {c.etiqueta}
+                  {c.ayuda && <small className="tenue">{c.ayuda}</small>}
+                </span>
               </span>
               <NumeroPasos
-                etiqueta={ETIQUETA_TIPO_PLURAL[t]}
-                valor={p.incluye[t]}
-                onCambiar={(n) => setP({ ...p, incluye: { ...p.incluye, [t]: n } })}
+                etiqueta={c.etiqueta}
+                valor={p.incluye[c.clave]}
+                onCambiar={(n) => setP({ ...p, incluye: { ...p.incluye, [c.clave]: n } })}
               />
             </div>
           ))}
