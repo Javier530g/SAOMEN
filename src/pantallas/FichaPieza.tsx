@@ -1,16 +1,16 @@
 import { useState, type CSSProperties } from 'react';
 import type { CampoOpcional, EstadoPieza, Pieza, TipoPieza } from '../modelo/tipos';
-import { ESTADOS_PIEZA, TIPOS_PIEZA } from '../modelo/tipos';
+import { TIPOS_PIEZA } from '../modelo/tipos';
 import { CAMPOS, ETIQUETA_TIPO, PLANTILLA_GUION, etiquetaCampo, etiquetaEstado } from '../modelo/catalogo';
 import { useDatos } from '../estado/DatosProvider';
 import { useTrabajo } from '../estado/Trabajo';
 import { Modal, useConfirmar } from '../componentes/Modal';
-import { Campo, NumeroPasos, TextoAuto } from '../componentes/comunes';
+import { Campo, CampoGrabar, NumeroPasos, TextoAuto } from '../componentes/comunes';
 import { Icono, ICONO_ESTADO, ICONO_TIPO } from '../componentes/Icono';
 import { LecturaGuion } from '../componentes/LecturaGuion';
 import { useAviso } from '../componentes/Avisos';
 import { fechaLarga } from '../logica/fechas';
-import { conEstado, conFecha, estadoAlMenos, nuevaPieza, ordenarPiezas, tituloVisible } from '../logica/piezas';
+import { conEstado, conFecha, estadoAlMenos, estadosDe, nuevaPieza, ordenarPiezas, tituloVisible } from '../logica/piezas';
 import { copiarTexto, esEnlace } from '../logica/util';
 import { CampoResponsable } from '../componentes/Equipo';
 
@@ -64,6 +64,7 @@ export function FichaPieza() {
     aviso('Pieza duplicada');
   }
 
+  const pasos = estadosDe(p);
   const alternar = (estado: EstadoPieza, anteriorSiQuita: EstadoPieza) =>
     acciones.guardarPieza(conEstado(p, estadoAlMenos(p, estado) ? anteriorSiQuita : estado));
 
@@ -93,7 +94,14 @@ export function FichaPieza() {
         {/* Tipo */}
         <div className="selector-tipo-ficha" role="radiogroup" aria-label="Tipo">
           {TIPOS_PIEZA.map((t: TipoPieza) => (
-            <button key={t} role="radio" aria-checked={p.tipo === t} className={p.tipo === t ? 'activo' : ''} onClick={() => set({ tipo: t })}>
+            <button
+              key={t}
+              role="radio"
+              aria-checked={p.tipo === t}
+              className={p.tipo === t ? 'activo' : ''}
+              // Si ya estaba grabada y pasa a historia, es una historia que se graba.
+              onClick={() => set(t === 'historia' && p.estado === 'grabado' ? { tipo: t, grabar: true } : { tipo: t })}
+            >
               <Icono nombre={ICONO_TIPO[t]} tam={18} />
               {ETIQUETA_TIPO[t]}
             </button>
@@ -111,10 +119,26 @@ export function FichaPieza() {
 
         {/* Botones rápidos */}
         <div className="botones-rapidos">
-          <button className={`boton-rapido ${estadoAlMenos(p, 'grabado') ? 'hecho estado-grabado' : ''}`} onClick={() => alternar('grabado', 'pendiente')}>
-            <Icono nombre={estadoAlMenos(p, 'grabado') ? 'check' : 'camara'} />
-            {etiquetaEstado('grabado', p.tipo)}
-          </button>
+          {pasos.includes('grabado') ? (
+            <button className={`boton-rapido ${estadoAlMenos(p, 'grabado') ? 'hecho estado-grabado' : ''}`} onClick={() => alternar('grabado', 'pendiente')}>
+              <Icono nombre={estadoAlMenos(p, 'grabado') ? 'check' : 'camara'} />
+              {etiquetaEstado('grabado', p.tipo)}
+            </button>
+          ) : (
+            <button className={`boton-rapido ${estadoAlMenos(p, 'editado') ? 'hecho estado-editado' : ''}`} onClick={() => alternar('editado', 'pendiente')}>
+              <Icono nombre={estadoAlMenos(p, 'editado') ? 'check' : ICONO_ESTADO.editado} />
+              {etiquetaEstado('editado', p.tipo)}
+            </button>
+          )}
+          {pasos.includes('programado') && (
+            <button
+              className={`boton-rapido ${p.estado === 'programado' ? 'hecho estado-programado' : ''}`}
+              onClick={() => acciones.guardarPieza(conEstado(p, p.estado === 'programado' ? 'editado' : 'programado'))}
+            >
+              <Icono nombre={p.estado === 'programado' ? 'check' : 'programado'} />
+              Programado
+            </button>
+          )}
           <button className={`boton-rapido ${p.estado === 'subido' ? 'hecho estado-subido' : ''}`} onClick={() => alternar('subido', 'editado')}>
             <Icono nombre={p.estado === 'subido' ? 'check' : 'subir'} />
             Subido
@@ -123,7 +147,7 @@ export function FichaPieza() {
 
         {/* Estado completo */}
         <div className="pasos-estado" role="radiogroup" aria-label="Estado">
-          {ESTADOS_PIEZA.map((e) => (
+          {pasos.map((e) => (
             <button
               key={e}
               role="radio"
@@ -138,6 +162,13 @@ export function FichaPieza() {
         </div>
 
         <div className="formulario">
+          {p.tipo === 'historia' && (
+            <CampoGrabar
+              valor={p.grabar}
+              // Si deja de grabarse estando «Grabado», vuelve a pendiente (ese paso desaparece).
+              onCambiar={(grabar) => set(!grabar && p.estado === 'grabado' ? { grabar, estado: 'pendiente' } : { grabar })}
+            />
+          )}
           <CampoResponsable valor={p.responsable} onCambiar={(responsable) => set({ responsable })} />
           <Campo
             etiqueta="Fecha prevista"

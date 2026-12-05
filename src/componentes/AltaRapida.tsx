@@ -8,7 +8,7 @@ import { cuadriculaMes, DIAS_SEMANA_CORTOS, fechaLarga, hoyISO, mesActual, mesDe
 import { nuevaPieza } from '../logica/piezas';
 import { nuevoId } from '../logica/util';
 import { Modal } from './Modal';
-import { Campo } from './comunes';
+import { Campo, CampoGrabar } from './comunes';
 import { Icono, ICONO_TIPO } from './Icono';
 import { useAviso } from './Avisos';
 import { useAvisoChoque } from './MoverPieza';
@@ -220,6 +220,7 @@ function AltaRapida({
   const [titulo, setTitulo] = useState(tarea ? 'Grabación' : '');
   const [dia, setDia] = useState<FechaISO>(fecha);
   const [hora, setHora] = useState<Hora | ''>('');
+  const [grabar, setGrabar] = useState(false);
 
   const puedeGuardar = !!dia && (que === 'evento' ? titulo.trim() !== '' : !!clienteId);
 
@@ -248,6 +249,7 @@ function AltaRapida({
         fecha: dia,
         hora: hora || null,
         titulo: titulo.trim(),
+        grabar: que === 'historia' && grabar,
         responsable: responsableCliente,
         orden: Date.now(),
       });
@@ -320,6 +322,7 @@ function AltaRapida({
             placeholder={que === 'evento' ? 'Grabar montaje de Navidad' : 'Novedades de Navidad'}
           />
         </Campo>
+        {que === 'historia' && <CampoGrabar valor={grabar} onCambiar={setGrabar} />}
         {que === 'evento' && (
           <Campo etiqueta="Tipo de tarea">
             <select value={tipoEvento} onChange={(e) => setTipoEvento(e.target.value as TipoEvento)}>

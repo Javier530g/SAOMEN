@@ -100,6 +100,7 @@ input[type='color'] {
 }
 
 .campo { display: flex; flex-direction: column; gap: 5px; min-width: 0; }
+.campo > .segmentado { align-self: flex-start; }
 .campo-etiqueta { font-size: 0.82rem; font-weight: 600; color: var(--texto-2); }
 .campo-ayuda { font-size: 0.8rem; color: var(--texto-3); }
 
@@ -394,6 +395,7 @@ input[type='color'] {
 .estado-pendiente { background: color-mix(in srgb, var(--e-pendiente) 18%, transparent); color: var(--texto-2); }
 .estado-grabado { background: color-mix(in srgb, var(--e-grabado) 25%, transparent); color: color-mix(in srgb, var(--e-grabado) 55%, var(--texto)); }
 .estado-editado { background: color-mix(in srgb, var(--e-editado) 22%, transparent); color: color-mix(in srgb, var(--e-editado) 50%, var(--texto)); }
+.estado-programado { background: color-mix(in srgb, var(--e-programado) 20%, transparent); color: color-mix(in srgb, var(--e-programado) 75%, var(--texto)); }
 .estado-subido { background: color-mix(in srgb, var(--e-subido) 18%, transparent); color: var(--e-subido); }
 
 .chip-estado-mes {

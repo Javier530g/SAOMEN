@@ -27,6 +27,7 @@ export const ETIQUETA_ESTADO: Record<EstadoPieza, string> = {
   pendiente: 'Pendiente',
   grabado: 'Grabado',
   editado: 'Editado',
+  programado: 'Programado',
   subido: 'Subido',
 };
 
@@ -35,6 +36,7 @@ export const COLOR_ESTADO: Record<EstadoPieza, string> = {
   pendiente: '#9ca3af',
   grabado: '#f5b700',
   editado: '#00c2d1',
+  programado: '#7e57c2',
   subido: '#c2185b',
 };
 

@@ -44,11 +44,13 @@ export function BarraProgreso({ piezas, compacta = false }: { piezas: Pieza[]; c
   const segmento = (n: number, estado: EstadoPieza) =>
     n > 0 && <span style={{ width: `${(n / p.total) * 100}%`, background: COLOR_ESTADO[estado] }} title={`${etiquetaEstado(estado)}: ${n}`} />;
   const soloGrabadas = p.grabadas - p.editadas;
-  const soloEditadas = p.editadas - p.subidas;
+  const soloEditadas = p.editadas - p.programadas;
+  const soloProgramadas = p.programadas - p.subidas;
   return (
     <div className={`progreso ${compacta ? 'progreso-compacto' : ''}`}>
       <div className="progreso-barra" role="img" aria-label={`${p.pctGrabadas}% grabadas, ${p.pctSubidas}% subidas`}>
         {segmento(p.subidas, 'subido')}
+        {segmento(soloProgramadas, 'programado')}
         {segmento(soloEditadas, 'editado')}
         {segmento(soloGrabadas, 'grabado')}
       </div>
@@ -57,7 +59,11 @@ export function BarraProgreso({ piezas, compacta = false }: { piezas: Pieza[]; c
           <b>{p.pctGrabadas}%</b> grabadas <span className="tenue">({p.grabadas}/{p.total})</span>
         </span>
         <span>
-          <b>{p.pctSubidas}%</b> subidas <span className="tenue">({p.subidas}/{p.total})</span>
+          <b>{p.pctSubidas}%</b> subidas{' '}
+          <span className="tenue">
+            ({p.subidas}/{p.total}
+            {soloProgramadas > 0 && ` · ${soloProgramadas} ${soloProgramadas === 1 ? 'programada' : 'programadas'}`})
+          </span>
         </span>
       </div>
     </div>
@@ -111,6 +117,26 @@ export function Campo({ etiqueta, ayuda, children, ancho }: { etiqueta: ReactNod
       {children}
       {ayuda && <span className="campo-ayuda">{ayuda}</span>}
     </label>
+  );
+}
+
+/** Historias: si hay que grabarla. Los reels se graban siempre y no lo preguntan. */
+export function CampoGrabar({ valor, onCambiar }: { valor: boolean; onCambiar: (v: boolean) => void }) {
+  return (
+    <div className="campo">
+      <span className="campo-etiqueta" id="etiqueta-grabar">
+        ¿Hay que grabarla?
+      </span>
+      <div className="segmentado" role="radiogroup" aria-labelledby="etiqueta-grabar">
+        <button type="button" role="radio" aria-checked={!valor} className={!valor ? 'activo' : ''} onClick={() => onCambiar(false)}>
+          No
+        </button>
+        <button type="button" role="radio" aria-checked={valor} className={valor ? 'activo' : ''} onClick={() => onCambiar(true)}>
+          <Icono nombre="camara" tam={16} /> Sí, se graba
+        </button>
+      </div>
+      <span className="campo-ayuda">{valor ? 'Saldrá en «Por grabar» de Hoy.' : 'Normalmente las historias no se graban.'}</span>
+    </div>
   );
 }
 

@@ -7,6 +7,7 @@ import type {
   Plan,
   TipoPieza,
 } from '../modelo/tipos';
+import { ESTADOS_PIEZA } from '../modelo/tipos';
 import { ETIQUETA_TIPO } from '../modelo/catalogo';
 import { aISO, diasDelMes, hoyISO, partesFecha, partesMes, semanasDelMes } from './fechas';
 import { ahora, normalizar, nuevoId } from './util';
@@ -30,6 +31,7 @@ export function nuevaPieza(
     musica: '',
     cantidad: 1,
     numSlides: datos.tipo === 'carrusel' ? 5 : 0,
+    grabar: false,
     subidoEn: null,
     responsable: null,
     notas: '',
@@ -38,6 +40,22 @@ export function nuevaPieza(
     actualizadoEn: t,
     ...datos,
   };
+}
+
+/** Si hay que grabarla: los reels siempre; las historias, solo si se marca. */
+export const seGraba = (p: Pieza) => p.tipo === 'reel' || (p.tipo === 'historia' && p.grabar);
+
+const HISTORIA_GRABADA: readonly EstadoPieza[] = ['pendiente', 'grabado', 'editado', 'subido'];
+const HISTORIA: readonly EstadoPieza[] = ['pendiente', 'editado', 'subido'];
+
+/**
+ * Pasos de estado de una pieza. Las historias no se programan y, si no se
+ * graban, se saltan «Grabado». Si la pieza está en un estado que no le toca
+ * (p. ej. se cambió de tipo), se ofrecen todos para poder corregirlo.
+ */
+export function estadosDe(p: Pick<Pieza, 'tipo' | 'grabar' | 'estado'>): readonly EstadoPieza[] {
+  const pasos = p.tipo === 'historia' ? (p.grabar ? HISTORIA_GRABADA : HISTORIA) : ESTADOS_PIEZA;
+  return pasos.includes(p.estado) ? pasos : ESTADOS_PIEZA;
 }
 
 /** Título para mostrar: si no tiene, el tipo. */
@@ -160,6 +178,7 @@ export function copiarMes(origen: Pieza[], mesDestino: Mes, clienteDestino?: Id)
       musica: p.musica,
       cantidad: p.cantidad,
       numSlides: p.numSlides,
+      grabar: p.grabar,
       notas: p.notas,
       responsable: p.responsable,
       orden: p.orden,
@@ -181,7 +200,7 @@ export function ordenarPiezas(ps: Pieza[]): Pieza[] {
 
 // ---------- Progreso ----------
 
-const NIVEL: Record<EstadoPieza, number> = { pendiente: 0, grabado: 1, editado: 2, subido: 3 };
+const NIVEL: Record<EstadoPieza, number> = { pendiente: 0, grabado: 1, editado: 2, programado: 3, subido: 4 };
 
 export function estadoAlMenos(p: Pieza, e: EstadoPieza): boolean {
   return NIVEL[p.estado] >= NIVEL[e];
@@ -191,6 +210,8 @@ export interface Progreso {
   total: number;
   grabadas: number;
   editadas: number;
+  /** Programadas o ya subidas. */
+  programadas: number;
   subidas: number;
   pctGrabadas: number;
   pctSubidas: number;
@@ -200,14 +221,15 @@ export function calcularProgreso(ps: Pieza[]): Progreso {
   const total = ps.length;
   const grabadas = ps.filter((p) => estadoAlMenos(p, 'grabado')).length;
   const editadas = ps.filter((p) => estadoAlMenos(p, 'editado')).length;
+  const programadas = ps.filter((p) => estadoAlMenos(p, 'programado')).length;
   const subidas = ps.filter((p) => p.estado === 'subido').length;
   const pct = (n: number) => (total ? Math.round((n / total) * 100) : 0);
-  return { total, grabadas, editadas, subidas, pctGrabadas: pct(grabadas), pctSubidas: pct(subidas) };
+  return { total, grabadas, editadas, programadas, subidas, pctGrabadas: pct(grabadas), pctSubidas: pct(subidas) };
 }
 
-/** Pieza con fecha pasada que todavía no se ha subido. */
+/** Pieza con fecha pasada que todavía no se ha subido ni programado. */
 export function estaRetrasada(p: Pieza, hoy = hoyISO()): boolean {
-  return p.estado !== 'subido' && p.fecha !== null && p.fecha < hoy;
+  return p.estado !== 'subido' && p.estado !== 'programado' && p.fecha !== null && p.fecha < hoy;
 }
 
 /**

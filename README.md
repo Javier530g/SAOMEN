@@ -2,12 +2,12 @@
 
 Aplicación web para planificar el contenido mensual de redes sociales de los clientes del estudio. Reúne en un solo sitio lo que antes estaba repartido entre el **doc mensual de cada cliente** (Google Docs) y el **calendario de subidas** (Google Calendar).
 
-- **Hoy** (pantalla de inicio): lo pendiente de hoy, mañana, esta semana y la que viene, y lo retrasado. Arriba, **Por grabar** avisa de lo que hay que subir hasta el domingo de la semana que viene y sigue sin grabar, por cliente, con su grabación programada o un botón para programarla. Un toque marca como subido; botones para copiar el copy y abrir los guiones de una grabación. Filtro por persona del equipo.
+- **Hoy** (pantalla de inicio): lo pendiente de hoy, mañana, esta semana y la que viene, y lo retrasado. Arriba, **Por grabar** avisa de los reels (y las historias marcadas «¿Hay que grabarla? Sí») que hay que subir hasta el domingo de la semana que viene y siguen sin grabar, por cliente, con su grabación programada o un botón para programarla. Un toque marca como subido; botones para copiar el copy y abrir los guiones de una grabación. Filtro por persona del equipo.
 - **Equipo** (Ajustes): nombres del estudio. Cada cliente tiene quien lo lleva y sus piezas nuevas se le asignan; se puede cambiar por pieza.
 - **Calendario**: todos los clientes juntos, cada uno con su color. Muestra reels, historias, carruseles, publicaciones, grabaciones y festivos. Las piezas se pueden arrastrar a otro día.
 - **Mes de cada cliente**: el doc mensual convertido en tabla editable (Tipo · Objetivo · Contenido · Copy · Fecha · Estado), con su calendario y una pestaña de **guiones** para el día de grabación. En móvil y tablet se ve compacta, una línea por pieza.
 - **Mover** (ficha o tabla): cuando el cliente pide algo que no estaba previsto, la pieza que ocupaba ese día pasa a otro día libre, empuja a las siguientes un hueco (la última va al mes que viene) o pasa al mes que viene sin día. Al añadir algo en un día ocupado, la app avisa y ofrece moverla.
-- **Estados** con los colores de siempre: pendiente → grabado → editado (cian) → subido (rosa).
+- **Estados** con los colores de siempre: pendiente → grabado → editado (cian) → programado (violeta) → subido (rosa). *Programado* es para lo que ya está programado en Instagram: no sale como retrasado, pero no cuenta como subido hasta que se marca. Las historias no se programan, y las que no se graban van directas de pendiente a editado.
 
 Funciona en móvil, tablet y escritorio. Tiene dos modos:
 
@@ -117,7 +117,7 @@ Toda la app accede a los datos a través de la interfaz `Repositorio` ([src/dato
 
 - **Planes por semana o por mes.** Los planes del estudio son semanales (Presencia 1, Crecimiento 2, Referente 3 publicaciones + 2 historias). Cada publicación puede ser reel, carrusel o publicación: se genera como reel y se cambia en la ficha, y al completar el mes cuenta igual sea del tipo que sea. Un mes tiene 4 o 5 semanas según el calendario: cuenta una semana si su jueves cae en el mes, igual que las semanas ISO.
 - **Generar mes no borra nada.** Completa lo que falta según el plan. Rehacer el mes desde cero es otra opción del menú y pide confirmación.
-- **Un solo estado para todos los tipos** (pendiente → grabado → editado → subido), como en el doc. En carruseles y publicaciones se muestra como «Material listo» y «Diseñado». Al marcar *subido* se guarda la fecha real de subida.
-- **Feed e historias por separado al mover.** Un día puede tener una publicación del feed (reel, carrusel o publicación) y una historia sin que choquen; «correr» desplaza solo las de su mismo grupo y nunca lo ya subido.
+- **Un solo estado para todos los tipos** (pendiente → grabado → editado → programado → subido), como en el doc, con los pasos que no tocan ocultos en las historias. En carruseles y publicaciones se muestra como «Material listo» y «Diseñado». Al marcar *subido* se guarda la fecha real de subida.
+- **Feed e historias por separado al mover.** Un día puede tener una publicación del feed (reel, carrusel o publicación) y una historia sin que choquen; «correr» desplaza solo las de su mismo grupo y nunca lo ya subido o programado.
 - **Modelo de pieza plano.** Todos los tipos tienen todos los campos y *Ajustes* decide cuáles se ven. Así se puede cambiar una historia a reel sin perder lo escrito.
 - **Rutas con `#`** (`/#/clientes`), para que GitHub Pages no dé 404 al recargar.

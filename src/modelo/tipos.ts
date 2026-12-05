@@ -18,11 +18,13 @@ export const TIPOS_PIEZA = ['reel', 'historia', 'carrusel', 'post'] as const;
 export type TipoPieza = (typeof TIPOS_PIEZA)[number];
 
 /**
- * Estado de producción, común a todos los tipos. Es el mismo flujo que el
- * doc mensual: pendiente → grabado → editado → subido. En carruseles y
- * publicaciones "grabado" se muestra como "Material listo".
+ * Estado de producción. Es el mismo flujo que el doc mensual:
+ * pendiente → grabado → editado → programado → subido. En carruseles y
+ * publicaciones "grabado" se muestra como "Material listo". Las historias no
+ * se programan, y las que no se graban se saltan "grabado" (ver estadosDe).
+ * "Programado" no cuenta como subido: se marca subido cuando sale de verdad.
  */
-export const ESTADOS_PIEZA = ['pendiente', 'grabado', 'editado', 'subido'] as const;
+export const ESTADOS_PIEZA = ['pendiente', 'grabado', 'editado', 'programado', 'subido'] as const;
 export type EstadoPieza = (typeof ESTADOS_PIEZA)[number];
 
 /**
@@ -100,6 +102,8 @@ export interface Pieza {
   cantidad: number;
   /** Carrusel: número de slides. */
   numSlides: number;
+  /** Historias: si hay que grabarla (sale en «Por grabar»). Los reels se graban siempre. */
+  grabar: boolean;
   /** Fecha real de subida (se rellena al marcar como subida). */
   subidoEn: FechaISO | null;
   /** Miembro del equipo que se encarga (Ajustes → Equipo). */

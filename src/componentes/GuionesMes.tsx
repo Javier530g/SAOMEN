@@ -4,15 +4,15 @@ import { PLANTILLA_GUION, etiquetaCampo, etiquetaEstado } from '../modelo/catalo
 import { useDatos } from '../estado/DatosProvider';
 import { useTrabajo } from '../estado/Trabajo';
 import { fechaCorta } from '../logica/fechas';
-import { conEstado, estadoAlMenos, ordenarPiezas, tituloVisible } from '../logica/piezas';
+import { conEstado, estadoAlMenos, estadosDe, ordenarPiezas, seGraba, tituloVisible } from '../logica/piezas';
 import { Icono, ICONO_TIPO } from './Icono';
 import { TextoAuto, Vacio } from './comunes';
 import { LecturaGuion } from './LecturaGuion';
 
 /**
  * Todos los guiones del mes en una sola página, pensada para el día de
- * grabación: por defecto solo lo pendiente de grabar, letra grande y botón
- * para marcar grabado al terminar.
+ * grabación: por defecto solo lo pendiente de grabar (reels e historias que
+ * se graban), letra grande y botón para marcar grabado al terminar.
  */
 export function GuionesMes({ piezas }: { piezas: Pieza[] }) {
   const { datos, acciones } = useDatos();
@@ -21,7 +21,8 @@ export function GuionesMes({ piezas }: { piezas: Pieza[] }) {
   const [leyendo, setLeyendo] = useState<Pieza | null>(null);
 
   const conGuion = ordenarPiezas(piezas).filter((p) => datos.ajustes.camposActivos[p.tipo].includes('guion'));
-  const lista = soloPendientes ? conGuion.filter((p) => !estadoAlMenos(p, 'grabado')) : conGuion;
+  const pendientes = conGuion.filter((p) => seGraba(p) && !estadoAlMenos(p, 'grabado'));
+  const lista = soloPendientes ? pendientes : conGuion;
 
   if (conGuion.length === 0) {
     return (
@@ -36,7 +37,7 @@ export function GuionesMes({ piezas }: { piezas: Pieza[] }) {
       <div className="barra-herramientas">
         <div className="segmentado">
           <button className={soloPendientes ? 'activo' : ''} onClick={() => setSoloPendientes(true)}>
-            Por grabar ({conGuion.filter((p) => !estadoAlMenos(p, 'grabado')).length})
+            Por grabar ({pendientes.length})
           </button>
           <button className={!soloPendientes ? 'activo' : ''} onClick={() => setSoloPendientes(false)}>
             Todos ({conGuion.length})
@@ -76,7 +77,7 @@ export function GuionesMes({ piezas }: { piezas: Pieza[] }) {
                 Usar plantilla
               </button>
             )}
-            {!estadoAlMenos(p, 'grabado') && (
+            {estadosDe(p).includes('grabado') && !estadoAlMenos(p, 'grabado') && (
               <button className="boton boton-pequeno boton-suave" onClick={() => acciones.guardarPieza(conEstado(p, 'grabado'))}>
                 <Icono nombre="camara" tam={16} /> Marcar {etiquetaEstado('grabado', p.tipo).toLowerCase()}
               </button>

@@ -15,3 +15,16 @@ describe('planes guardados', () => {
     expect(planes[0].incluye).toEqual({ publicaciones: 2, historias: 0 });
   });
 });
+
+describe('piezas guardadas', () => {
+  it('las piezas antiguas no se graban salvo que lo diga', () => {
+    const { piezas } = normalizarDatos({
+      piezas: [
+        { id: 'a', clienteId: 'c', mes: '2026-12', tipo: 'historia' },
+        { id: 'b', clienteId: 'c', mes: '2026-12', tipo: 'historia', grabar: true, estado: 'programado' },
+      ],
+    });
+    expect(piezas.map((p) => p.grabar)).toEqual([false, true]);
+    expect(piezas[1].estado).toBe('programado');
+  });
+});

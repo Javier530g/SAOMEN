@@ -117,6 +117,7 @@ function pieza(v: unknown): Pieza | null {
     musica: txt(v.musica),
     cantidad: Math.max(1, num(v.cantidad, 1)),
     numSlides: Math.max(0, num(v.numSlides, 0)),
+    grabar: bool(v.grabar),
     subidoEn: fechaONull(v.subidoEn),
     responsable: txt(v.responsable) || null,
     notas: txt(v.notas),

@@ -1,6 +1,6 @@
 import type { Ajustes, Evento, FechaISO, Id, Mes, Pieza } from '../modelo/tipos';
 import { aISO, diaSemana, diasDelMes, mesDeFecha, partesMes, sumarDias } from './fechas';
-import { estadoAlMenos, ordenarPiezas } from './piezas';
+import { estadoAlMenos, ordenarPiezas, seGraba } from './piezas';
 
 /**
  * Agenda de pendientes: reparte piezas y tareas en tramos de tiempo a partir
@@ -52,7 +52,8 @@ export function tramoDe(fecha: FechaISO, l: Limites): Tramo | null {
 /**
  * Lo pendiente por tramos. Solo entra lo que falta por hacer (piezas sin
  * subir, tareas sin hacer), salvo en «hoy», donde también se ve lo ya hecho
- * para poder tacharlo y desmarcarlo.
+ * para poder tacharlo y desmarcarlo. Lo programado sale hasta su día (para
+ * marcarlo subido cuando salga), pero nunca como retrasado.
  */
 export function agendaPendiente(piezas: Pieza[], eventos: Evento[], hoy: FechaISO): Record<Tramo, ItemAgenda[]> {
   const l = limites(hoy);
@@ -62,7 +63,8 @@ export function agendaPendiente(piezas: Pieza[], eventos: Evento[], hoy: FechaIS
     if (tramo && (!it.hecho || tramo === 'hoy')) agenda[tramo].push(it);
   };
   for (const p of piezas) {
-    if (p.fecha) meter({ clase: 'pieza', fecha: p.fecha, hora: p.hora, hecho: p.estado === 'subido', pieza: p });
+    if (!p.fecha || (p.estado === 'programado' && p.fecha < hoy)) continue;
+    meter({ clase: 'pieza', fecha: p.fecha, hora: p.hora, hecho: p.estado === 'subido', pieza: p });
   }
   for (const e of eventos) meter({ clase: 'evento', fecha: e.fecha, hora: e.hora, hecho: e.hecho, evento: e });
   for (const t of TRAMOS) agenda[t].sort(compararItems);
@@ -104,6 +106,7 @@ export function porGrabar(piezas: Pieza[], camposActivos: Ajustes['camposActivos
         (!clienteId || p.clienteId === clienteId) &&
         (!mes || p.mes === mes) &&
         camposActivos[p.tipo].includes('guion') &&
+        seGraba(p) &&
         !estadoAlMenos(p, 'grabado'),
     ),
   );
@@ -111,22 +114,23 @@ export function porGrabar(piezas: Pieza[], camposActivos: Ajustes['camposActivos
 
 export interface AvisoGrabar {
   clienteId: Id;
-  /** Piezas sin grabar (o sin material), de la más próxima a la más lejana. */
+  /** Piezas sin grabar, de la más próxima a la más lejana. */
   piezas: Pieza[];
   /** Primera grabación ya programada para ese cliente antes de la última subida. */
   grabacion: Evento | null;
 }
 
 /**
- * Lo que hay que subir de hoy al domingo de la semana que viene y sigue
- * pendiente (sin grabar, o sin material en carruseles y publicaciones),
- * agrupado por cliente y empezando por el más urgente.
+ * Lo que hay que subir de hoy al domingo de la semana que viene y sigue sin
+ * grabar: los reels y las historias marcadas «hay que grabarla» (carruseles,
+ * publicaciones y el resto de historias no se graban). Agrupado por cliente y
+ * empezando por el más urgente.
  */
 export function avisosSinGrabar(piezas: Pieza[], eventos: Evento[], hoy: FechaISO): AvisoGrabar[] {
   const { finProxima } = limites(hoy);
   const porCliente = new Map<Id, Pieza[]>();
   for (const p of piezas) {
-    if (!p.fecha || p.fecha < hoy || p.fecha > finProxima || p.estado !== 'pendiente') continue;
+    if (!seGraba(p) || !p.fecha || p.fecha < hoy || p.fecha > finProxima || p.estado !== 'pendiente') continue;
     porCliente.set(p.clienteId, [...(porCliente.get(p.clienteId) ?? []), p]);
   }
   const avisos: AvisoGrabar[] = [];

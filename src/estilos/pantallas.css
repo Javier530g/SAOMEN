@@ -184,6 +184,7 @@
 }
 .estado-icono-grabado { background: var(--e-grabado); color: #3d2e00; }
 .estado-icono-editado { background: var(--e-editado); color: #003a3f; }
+.estado-icono-programado { background: var(--e-programado); color: #fff; }
 .estado-icono-subido { background: var(--e-subido); color: #fff; }
 .estado-icono-pendiente { background: #fff; color: #888; box-shadow: inset 0 0 0 1px #ccc; }
 
@@ -406,10 +407,12 @@
 
 /* Estados con los colores del doc: editado = cian, subido = rosa */
 :is(.fila-tabla, .fila-compacta).fila-editado { background: color-mix(in srgb, var(--e-editado) 14%, var(--superficie)); }
+:is(.fila-tabla, .fila-compacta).fila-programado { background: color-mix(in srgb, var(--e-programado) 12%, var(--superficie)); }
 :is(.fila-tabla, .fila-compacta).fila-subido { background: color-mix(in srgb, var(--e-subido) 10%, var(--superficie)); }
 :is(.fila-tabla, .fila-compacta).fila-grabado { background: color-mix(in srgb, var(--e-grabado) 10%, var(--superficie)); }
 :is(.fila-tabla, .fila-compacta).fila-retrasada { box-shadow: inset 4px 0 0 var(--peligro); }
 .fila-tabla.fila-editado { border-color: color-mix(in srgb, var(--e-editado) 45%, var(--borde)); }
+.fila-tabla.fila-programado { border-color: color-mix(in srgb, var(--e-programado) 40%, var(--borde)); }
 .fila-tabla.fila-subido { border-color: color-mix(in srgb, var(--e-subido) 35%, var(--borde)); }
 .fila-tabla.fila-subido .celda-titulo,
 .fila-tabla.fila-subido .celda-contenido textarea,
@@ -537,6 +540,7 @@ textarea.celda-input { resize: none; overflow: hidden; }
 .select-estado.estado-pendiente { background-color: color-mix(in srgb, var(--e-pendiente) 22%, var(--superficie)) !important; }
 .select-estado.estado-grabado { background-color: var(--e-grabado) !important; color: #3d2e00; }
 .select-estado.estado-editado { background-color: var(--e-editado) !important; color: #003a3f; }
+.select-estado.estado-programado { background-color: var(--e-programado) !important; color: #fff; }
 .select-estado.estado-subido { background-color: var(--e-subido) !important; color: #fff; }
 
 /* Escritorio: tabla de verdad, columnas como el doc */
@@ -613,7 +617,7 @@ textarea.celda-input { resize: none; overflow: hidden; }
   overflow: hidden;
 }
 .guion-pie { display: flex; gap: 8px; flex-wrap: wrap; }
-.guion.fila-grabado, .guion.fila-editado, .guion.fila-subido { opacity: 0.7; }
+.guion.fila-grabado, .guion.fila-editado, .guion.fila-programado, .guion.fila-subido { opacity: 0.7; }
 
 .lectura {
   position: fixed;
@@ -694,7 +698,7 @@ textarea.celda-input { resize: none; overflow: hidden; }
 }
 .selector-tipo-ficha button.activo { border-color: var(--color-cliente, var(--marca)); color: var(--texto); background: var(--superficie-2); }
 
-.botones-rapidos { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.botones-rapidos { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 8px; }
 .boton-rapido {
   display: flex;
   align-items: center;
@@ -708,10 +712,14 @@ textarea.celda-input { resize: none; overflow: hidden; }
   font-weight: 700;
   cursor: pointer;
 }
+/* Con tres botones (reels, carruseles y publicaciones): icono encima para que quepan. */
+.botones-rapidos:has(> :nth-child(3)) .boton-rapido { flex-direction: column; gap: 2px; min-height: 60px; font-size: 0.9rem; }
 .boton-rapido.hecho.estado-grabado { background: var(--e-grabado); border-color: var(--e-grabado); color: #3d2e00; }
+.boton-rapido.hecho.estado-editado { background: var(--e-editado); border-color: var(--e-editado); color: #003a3f; }
+.boton-rapido.hecho.estado-programado { background: var(--e-programado); border-color: var(--e-programado); color: #fff; }
 .boton-rapido.hecho.estado-subido { background: var(--e-subido); border-color: var(--e-subido); color: #fff; }
 
-.pasos-estado { display: grid; grid-template-columns: repeat(4, 1fr); gap: 3px; }
+.pasos-estado { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 3px; }
 .paso {
   display: flex;
   flex-direction: column;
@@ -723,6 +731,9 @@ textarea.celda-input { resize: none; overflow: hidden; }
   background: none;
   font-size: 0.75rem;
   font-weight: 600;
+  line-height: 1.15;
+  text-align: center;
+  min-width: 0;
   color: var(--texto-3);
   cursor: pointer;
 }
@@ -730,6 +741,7 @@ textarea.celda-input { resize: none; overflow: hidden; }
 .paso.paso-hecho.estado-pendiente { border-bottom-color: var(--e-pendiente); }
 .paso.paso-hecho.estado-grabado { border-bottom-color: var(--e-grabado); }
 .paso.paso-hecho.estado-editado { border-bottom-color: var(--e-editado); }
+.paso.paso-hecho.estado-programado { border-bottom-color: var(--e-programado); }
 .paso.paso-hecho.estado-subido { border-bottom-color: var(--e-subido); }
 .paso.paso-actual { font-weight: 800; }
 

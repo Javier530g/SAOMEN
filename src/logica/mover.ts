@@ -66,7 +66,9 @@ export function correrHueco(p: Pieza, piezas: Pieza[]): Pieza[] {
         q.clienteId === p.clienteId &&
         q.mes === p.mes &&
         q.fecha !== null &&
+        // Lo subido o programado ya tiene su día fijo.
         q.estado !== 'subido' &&
+        q.estado !== 'programado' &&
         mismoHueco(q.tipo, p.tipo),
     ),
   );

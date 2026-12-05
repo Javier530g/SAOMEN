@@ -101,10 +101,30 @@ describe('agenda', () => {
       pieza('2026-12-08'),
       pieza('2026-12-03', { estado: 'grabado' }),
       pieza('2026-12-09', { tipo: 'post' }), // las publicaciones no llevan guion por defecto
+      pieza('2026-12-11', { tipo: 'carrusel' }), // el texto de las slides no se graba
+      pieza('2026-12-12', { tipo: 'historia' }),
+      pieza('2026-12-13', { tipo: 'historia', grabar: true }),
       pieza('2026-12-10', { clienteId: 'otro' }),
       pieza('2027-01-05'),
     ];
-    expect(porGrabar(ps, CAMPOS_POR_DEFECTO, 'c', '2026-12').map((p) => p.fecha)).toEqual(['2026-12-08']);
+    expect(porGrabar(ps, CAMPOS_POR_DEFECTO, 'c', '2026-12').map((p) => p.fecha)).toEqual(['2026-12-08', '2026-12-13']);
+  });
+
+  it('lo programado sale hasta su día, pero nunca como retrasado', () => {
+    // Sábado 5: el domingo 6 es «esta semana» y el martes 8, «la que viene».
+    const a = agendaPendiente(
+      [
+        pieza('2026-12-02'),
+        pieza('2026-12-03', { estado: 'programado' }),
+        pieza('2026-12-05', { estado: 'programado' }),
+        pieza('2026-12-08', { estado: 'programado' }),
+      ],
+      [],
+      '2026-12-05',
+    );
+    expect(a.retrasado.map((i) => i.fecha)).toEqual(['2026-12-02']);
+    expect(a.hoy.map((i) => i.hecho)).toEqual([false]);
+    expect(a.proxima.map((i) => i.fecha)).toEqual(['2026-12-08']);
   });
 });
 
@@ -112,11 +132,14 @@ describe('avisos de piezas sin grabar', () => {
   // Hoy: sábado 5 de diciembre de 2026; la semana que viene acaba el domingo 13.
   const hoy = '2026-12-05';
 
-  it('avisa de lo pendiente hasta el domingo de la semana que viene', () => {
+  it('avisa de los reels y las historias que se graban hasta el domingo de la semana que viene', () => {
     const avisos = avisosSinGrabar(
       [
         pieza('2026-12-10'),
-        pieza('2026-12-07', { tipo: 'historia' }),
+        pieza('2026-12-07', { tipo: 'historia', grabar: true }),
+        pieza('2026-12-06', { tipo: 'historia' }), // las historias normales no se graban
+        pieza('2026-12-06', { tipo: 'carrusel' }),
+        pieza('2026-12-06', { tipo: 'post' }),
         pieza('2026-12-08', { estado: 'grabado' }),
         pieza('2026-12-14'),
         pieza('2026-12-04'),

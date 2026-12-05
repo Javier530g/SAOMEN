@@ -41,6 +41,7 @@ describe('mover subidas', () => {
       pieza('antes', '2026-12-02'),
       pieza('p', '2026-12-05', { hora: '10:00' }),
       pieza('subida', '2026-12-07', { estado: 'subido' }),
+      pieza('programada', '2026-12-07', { estado: 'programado' }),
       pieza('historia', '2026-12-08', { tipo: 'historia' }),
       pieza('q', '2026-12-09', { tipo: 'carrusel' }),
       pieza('r', '2026-12-12', { hora: '18:00' }),

@@ -1,11 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import { PLANES_INICIALES } from '../datos/semilla';
-import type { Plan } from '../modelo/tipos';
+import type { Pieza, Plan } from '../modelo/tipos';
 import {
   calcularProgreso,
   cantidadesDelMes,
   conEstado,
   copiarMes,
+  estadosDe,
+  estaRetrasada,
   filtrarPiezas,
   FILTROS_VACIOS,
   generarMes,
@@ -142,5 +144,34 @@ describe('progreso y filtros', () => {
     const p = conEstado(ps[0], 'subido', '2026-12-02');
     expect(p.subidoEn).toBe('2026-12-02');
     expect(conEstado(p, 'editado').subidoEn).toBeNull();
+  });
+});
+
+describe('estados de cada tipo', () => {
+  const p = (tipo: Pieza['tipo'], extra: Partial<Pieza> = {}) => nuevaPieza({ clienteId: 'c', mes: '2026-12', tipo, ...extra });
+
+  it('reels, carruseles y publicaciones se programan; las historias no', () => {
+    expect(estadosDe(p('reel'))).toEqual(['pendiente', 'grabado', 'editado', 'programado', 'subido']);
+    expect(estadosDe(p('carrusel'))).toContain('programado');
+    expect(estadosDe(p('historia', { grabar: true }))).toEqual(['pendiente', 'grabado', 'editado', 'subido']);
+  });
+
+  it('las historias que no se graban se saltan «grabado»', () => {
+    expect(estadosDe(p('historia'))).toEqual(['pendiente', 'editado', 'subido']);
+    // Si ya estaba en un estado que no le toca, se ofrecen todos para corregirlo.
+    expect(estadosDe(p('historia', { estado: 'grabado' }))).toContain('grabado');
+  });
+
+  it('lo programado no está retrasado ni cuenta como subido', () => {
+    const prog = p('reel', { estado: 'programado', fecha: '2026-12-01' });
+    expect(estaRetrasada(prog, '2026-12-05')).toBe(false);
+    expect(estaRetrasada(p('reel', { estado: 'editado', fecha: '2026-12-01' }), '2026-12-05')).toBe(true);
+    const progreso = calcularProgreso([prog, p('reel', { estado: 'subido' }), p('reel')]);
+    expect([progreso.subidas, progreso.programadas, progreso.editadas]).toEqual([1, 2, 2]);
+  });
+
+  it('al copiar el mes se mantiene si la historia se graba', () => {
+    const [copia] = copiarMes([p('historia', { grabar: true })], '2027-01');
+    expect(copia.grabar).toBe(true);
   });
 });

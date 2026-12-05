@@ -1,11 +1,11 @@
 import { useRef, useState, type CSSProperties } from 'react';
 import type { Ajustes, CampoOpcional, FechaISO, Id, Mes, Pieza, TipoPieza } from '../modelo/tipos';
-import { ESTADOS_PIEZA, TIPOS_PIEZA } from '../modelo/tipos';
+import { TIPOS_PIEZA } from '../modelo/tipos';
 import { ETIQUETA_TIPO, etiquetaCampo, etiquetaEstado } from '../modelo/catalogo';
 import { useDatos } from '../estado/DatosProvider';
 import { useTrabajo } from '../estado/Trabajo';
 import { fechaCorta, mesDeFecha } from '../logica/fechas';
-import { conEstado, conFecha, estaRetrasada, nuevaPieza, ordenarPiezas, tituloVisible } from '../logica/piezas';
+import { conEstado, conFecha, estaRetrasada, estadosDe, nuevaPieza, ordenarPiezas, tituloVisible } from '../logica/piezas';
 import { Icono, ICONO_TIPO } from './Icono';
 import { TextoAuto } from './comunes';
 import { useMedia } from './useMedia';
@@ -165,7 +165,7 @@ function FilaEditable({ pieza: p, ajustes }: { pieza: Pieza; ajustes: Ajustes })
           onChange={(e) => acciones.guardarPieza(conEstado(p, e.target.value as Pieza['estado']))}
           aria-label="Estado"
         >
-          {ESTADOS_PIEZA.map((e) => (
+          {estadosDe(p).map((e) => (
             <option key={e} value={e}>
               {etiquetaEstado(e, p.tipo)}
             </option>
@@ -213,7 +213,7 @@ function FilaCompacta({ pieza: p, ajustes }: { pieza: Pieza; ajustes: Ajustes })
         onChange={(e) => acciones.guardarPieza(conEstado(p, e.target.value as Pieza['estado']))}
         aria-label="Estado"
       >
-        {ESTADOS_PIEZA.map((e) => (
+        {estadosDe(p).map((e) => (
           <option key={e} value={e}>
             {etiquetaEstado(e, p.tipo)}
           </option>
