@@ -33,8 +33,6 @@ Otros comandos:
 | `npm run build`     | Comprueba tipos y genera la versión final en `dist/` |
 | `npm run preview`   | Sirve `dist/` para probar la versión final          |
 
-Para probar sin datos reales: en la pantalla Calendario vacía, pulsa **«Probar con datos de ejemplo»**. Después se borran desde *Ajustes → Borrar todos los datos*.
-
 ## Desplegar en GitHub Pages
 
 El despliegue es automático con GitHub Actions ([.github/workflows/deploy.yml](.github/workflows/deploy.yml)): cada `push` a `main` ejecuta los tests, construye la app y la publica.
@@ -99,7 +97,7 @@ src/
 ├─ modelo/      tipos.ts (modelo de datos) · catalogo.ts (textos, colores, campos)
 ├─ datos/       Repositorio.ts (interfaz) · RepositorioLocal.ts (localStorage) · RepositorioSupabase.ts
 │               supabaseConfig.ts (configuración del proyecto o null)
-│               migraciones.ts (validación/normalización) · semilla.ts · demo.ts
+│               migraciones.ts (validación/normalización) · semilla.ts
 ├─ estado/      Acceso (login con Google y elección de repositorio) · DatosProvider (estado global) · Trabajo (mes y ficha abierta) · useAccionesMes
 ├─ logica/      funciones puras con tests: generar/copiar mes, progreso, filtros, fechas
 ├─ exportar/    ics.ts · csv.ts · descargar.ts
