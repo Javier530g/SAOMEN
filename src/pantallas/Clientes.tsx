@@ -12,6 +12,7 @@ import { Modal, useConfirmar } from '../componentes/Modal';
 import { useAviso } from '../componentes/Avisos';
 import { nombreMes } from '../logica/fechas';
 import { ahora, esEnlace, normalizar, nuevoId } from '../logica/util';
+import { conTecladoFisico } from '../componentes/useMedia';
 import { CampoResponsable } from '../componentes/Equipo';
 
 export function PantallaClientes() {
@@ -226,7 +227,7 @@ export function FormularioCliente({ cliente, onCerrar }: { cliente: Cliente | nu
       <form id="form-cliente" className="formulario" onSubmit={guardar}>
         <Campo etiqueta="Nombre comercial *">
           <input
-            autoFocus
+            autoFocus={conTecladoFisico()}
             value={c.nombreComercial}
             onChange={(e) => set({ nombreComercial: e.target.value })}
             placeholder="Joyería Mabel"

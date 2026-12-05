@@ -12,6 +12,7 @@ import { useAviso } from '../componentes/Avisos';
 import { CampoResponsable } from '../componentes/Equipo';
 import { nuevoId } from '../logica/util';
 import { porGrabar } from '../logica/agenda';
+import { conTecladoFisico } from '../componentes/useMedia';
 import { mesDeFecha } from '../logica/fechas';
 
 /** Ficha de una tarea de producción (grabación, reunión, entrega…). */
@@ -103,7 +104,7 @@ export function FichaEvento() {
           </button>
         )}
         <Campo etiqueta="Qué hay que hacer" ancho="completo">
-          <input autoFocus={esNuevo} value={e.titulo} onChange={(x) => set({ titulo: x.target.value })} placeholder="Grabar montaje de Navidad" />
+          <input autoFocus={esNuevo && conTecladoFisico()} value={e.titulo} onChange={(x) => set({ titulo: x.target.value })} placeholder="Grabar montaje de Navidad" />
         </Campo>
         <Campo etiqueta="Tipo">
           <select value={e.tipo} onChange={(x) => set({ tipo: x.target.value as Evento['tipo'] })}>

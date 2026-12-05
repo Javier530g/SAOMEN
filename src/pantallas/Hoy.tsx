@@ -6,7 +6,7 @@ import { useClientesPorId, useDatos } from '../estado/DatosProvider';
 import { useTrabajo } from '../estado/Trabajo';
 import { useAviso } from '../componentes/Avisos';
 import { Icono, ICONO_ESTADO, ICONO_TIPO } from '../componentes/Icono';
-import { AltaRapida } from '../componentes/AltaRapida';
+import { Anadir } from '../componentes/AltaRapida';
 import { PrimerosPasos } from '../componentes/PrimerosPasos';
 import { Inicial, useFiltroPersona } from '../componentes/Equipo';
 import { agendaPendiente, esDe, porGrabar, sinFechaDelMes, type ItemAgenda, type Tramo } from '../logica/agenda';
@@ -210,7 +210,7 @@ export function PantallaHoy() {
         </button>
       </div>
 
-      {anadir && <AltaRapida fecha={hoy} onCerrar={() => setAnadir(false)} />}
+      {anadir && <Anadir onCerrar={() => setAnadir(false)} />}
     </div>
   );
 }

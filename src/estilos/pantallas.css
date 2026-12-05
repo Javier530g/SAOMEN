@@ -1062,3 +1062,61 @@ textarea.celda-input { resize: none; overflow: hidden; }
   .navidad .nav::before,
   .navidad .nav::after { display: none; }
 }
+
+/* ---------- Añadir: elegir cliente y día (pantalla completa) ---------- */
+
+.elegir-lista { display: flex; flex-direction: column; gap: 8px; }
+.elegir-cliente {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  min-height: 64px;
+  padding: 10px 14px;
+  border: 1.5px solid var(--borde);
+  border-radius: var(--radio);
+  background: var(--superficie);
+  color: var(--texto);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.elegir-cliente:hover { border-color: var(--borde-fuerte); }
+.elegir-cliente:active { background: var(--superficie-2); }
+.elegir-color { width: 14px; height: 14px; border-radius: 50%; flex: none; background: var(--borde-fuerte); }
+.elegir-texto { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.elegir-texto b { font-size: 1.05rem; font-weight: 600; }
+.elegir-texto .tenue { font-size: 0.85rem; }
+.elegir-sin { border-style: dashed; margin-top: 8px; }
+.elegir-subtitulo { font-weight: 450; }
+
+.elegir-dia { display: flex; flex-direction: column; gap: 12px; }
+.elegir-mes { display: flex; align-items: center; justify-content: space-between; font-size: 1.1rem; }
+.elegir-rejilla { display: grid; grid-template-columns: repeat(7, 1fr); gap: 6px; }
+.elegir-semana { text-align: center; font-size: 0.78rem; font-weight: 600; color: var(--texto-3); padding-bottom: 2px; }
+.elegir-celda {
+  position: relative;
+  aspect-ratio: 1;
+  min-height: var(--toque);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  border: 1.5px solid var(--borde);
+  border-radius: var(--radio);
+  background: var(--superficie);
+  color: var(--texto);
+  font: inherit;
+  font-size: 1.05rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+.elegir-celda:hover { border-color: var(--borde-fuerte); }
+.elegir-celda:active { background: var(--marca-suave); border-color: var(--marca); }
+.elegir-celda.pasado { color: var(--texto-3); font-weight: 450; }
+.elegir-celda.fuera { opacity: 0.35; }
+.elegir-celda.hoy { border-color: var(--marca); box-shadow: inset 0 0 0 1px var(--marca); }
+.elegir-puntos { font-size: 0.9rem; line-height: 0.5; letter-spacing: 1px; }
+@media (min-width: 720px) {
+  .elegir-celda { aspect-ratio: auto; height: 72px; }
+}

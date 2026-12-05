@@ -6,7 +6,7 @@ import { senaladasDelMes } from '../logica/fechasSenaladas';
 import { conFecha, ordenarPiezas } from '../logica/piezas';
 import { CalendarioMes, FilaAgenda } from './CalendarioMes';
 import { ListaMes } from './ListaMes';
-import { AltaRapida } from './AltaRapida';
+import { Anadir } from './AltaRapida';
 
 /**
  * Calendario (o lista) del mes con todo lo necesario: mover piezas,
@@ -82,7 +82,7 @@ export function VistaCalendario({
         </section>
       )}
 
-      <AltaRapida fecha={anadirEn} clienteFijo={clienteFijo} onCerrar={() => setAnadirEn(null)} />
+      {anadirEn && <Anadir fecha={anadirEn} clienteFijo={clienteFijo} onCerrar={() => setAnadirEn(null)} />}
     </>
   );
 }

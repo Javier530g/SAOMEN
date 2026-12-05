@@ -8,7 +8,8 @@ const abiertas: symbol[] = [];
 /**
  * Ventana modal. En móvil sube desde abajo (hoja inferior) y en escritorio
  * aparece centrada. Con `lateral` se muestra como panel a la derecha en
- * pantallas grandes (lo usa la ficha de pieza).
+ * pantallas grandes (lo usa la ficha de pieza). Con `completa` ocupa toda la
+ * pantalla (pasos para elegir cliente y día al añadir).
  */
 export function Modal({
   abierto,
@@ -19,6 +20,8 @@ export function Modal({
   lateral = false,
   ancho,
   cabecera,
+  completa = false,
+  onAtras,
 }: {
   abierto: boolean;
   titulo: ReactNode;
@@ -28,6 +31,9 @@ export function Modal({
   lateral?: boolean;
   ancho?: number;
   cabecera?: ReactNode;
+  completa?: boolean;
+  /** Muestra una flecha para volver al paso anterior. */
+  onAtras?: () => void;
 }) {
   const ref = useRef<HTMLDivElement>(null);
   const alCerrar = useRef(onCerrar);
@@ -52,15 +58,23 @@ export function Modal({
 
   if (!abierto) return null;
   return createPortal(
-    <div className={`modal-fondo ${lateral ? 'modal-fondo-lateral' : ''}`} onMouseDown={(e) => e.target === e.currentTarget && onCerrar()}>
+    <div
+      className={`modal-fondo ${lateral ? 'modal-fondo-lateral' : ''} ${completa ? 'modal-fondo-completa' : ''}`}
+      onMouseDown={(e) => e.target === e.currentTarget && onCerrar()}
+    >
       <div
         ref={ref}
-        className={`modal ${lateral ? 'modal-lateral' : ''}`}
+        className={`modal ${lateral ? 'modal-lateral' : ''} ${completa ? 'modal-completa' : ''}`}
         role="dialog"
         aria-modal="true"
         style={ancho ? { maxWidth: ancho } : undefined}
       >
-        <header className="modal-cabecera">
+        <header className={`modal-cabecera ${onAtras ? 'con-atras' : ''}`}>
+          {onAtras && (
+            <button className="boton-icono" onClick={onAtras} aria-label="Volver">
+              <Icono nombre="izq" />
+            </button>
+          )}
           <div className="modal-titulo">{titulo}</div>
           {cabecera}
           <button className="boton-icono" onClick={onCerrar} aria-label="Cerrar">

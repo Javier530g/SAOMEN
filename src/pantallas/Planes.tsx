@@ -9,6 +9,7 @@ import { Modal, useConfirmar } from '../componentes/Modal';
 import { useAviso } from '../componentes/Avisos';
 import { cantidadesDelMes } from '../logica/piezas';
 import { nombreMes, semanasDelMes } from '../logica/fechas';
+import { conTecladoFisico } from '../componentes/useMedia';
 import { nuevoId } from '../logica/util';
 
 const CANTIDADES: { clave: keyof Plan['incluye']; etiqueta: string; singular: string; ayuda?: string; icono: NombreIcono }[] = [
@@ -159,7 +160,7 @@ function FormularioPlan({ plan, onCerrar }: { plan: Plan | null; onCerrar: () =>
     >
       <form id="form-plan" className="formulario" onSubmit={guardar}>
         <Campo etiqueta="Nombre *">
-          <input autoFocus value={p.nombre} onChange={(e) => setP({ ...p, nombre: e.target.value })} required />
+          <input autoFocus={conTecladoFisico()} value={p.nombre} onChange={(e) => setP({ ...p, nombre: e.target.value })} required />
         </Campo>
         <Campo etiqueta="Descripción">
           <input value={p.descripcion} onChange={(e) => setP({ ...p, descripcion: e.target.value })} />

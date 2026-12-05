@@ -1,10 +1,10 @@
-import { useState } from 'react';
-import type { FechaISO, Hora, Id, TipoEvento, TipoPieza } from '../modelo/tipos';
+import { useMemo, useState } from 'react';
+import type { FechaISO, Hora, Id, Mes, TipoEvento, TipoPieza } from '../modelo/tipos';
 import { TIPOS_EVENTO, TIPOS_PIEZA } from '../modelo/tipos';
 import { ETIQUETA_TIPO, ETIQUETA_TIPO_EVENTO } from '../modelo/catalogo';
 import { useDatos } from '../estado/DatosProvider';
 import { useTrabajo } from '../estado/Trabajo';
-import { fechaLarga, mesDeFecha } from '../logica/fechas';
+import { cuadriculaMes, DIAS_SEMANA_CORTOS, fechaLarga, hoyISO, mesActual, mesDeFecha, nombreMesCapital, partesFecha, sumarMeses } from '../logica/fechas';
 import { nuevaPieza } from '../logica/piezas';
 import { nuevoId } from '../logica/util';
 import { Modal } from './Modal';
@@ -12,44 +12,201 @@ import { Campo } from './comunes';
 import { Icono, ICONO_TIPO } from './Icono';
 import { useAviso } from './Avisos';
 import { useAvisoChoque } from './MoverPieza';
+import { conTecladoFisico } from './useMedia';
 
 type Que = TipoPieza | 'evento';
-const CLAVE_ULTIMO = 'saomen:sesion:ultimoCliente';
 
 /**
- * Añadir algo a un día en pocos toques: qué es (reel, historia…, o una
- * grabación), para qué cliente y un título. Lo demás se completa después.
+ * Añadir algo: primero el cliente y luego el día, cada uno a pantalla
+ * completa; después la ficha rápida con los dos ya elegidos. Se salta lo que
+ * ya se sabe (el cliente en su mes, el día si se añade desde el calendario).
  */
-export function AltaRapida({
+export function Anadir({
   fecha,
   clienteFijo,
+  mesInicial,
   onCerrar,
 }: {
-  fecha: FechaISO | null;
+  fecha?: FechaISO;
+  clienteFijo?: Id;
+  mesInicial?: Mes;
+  onCerrar: () => void;
+}) {
+  const [clienteId, setClienteId] = useState<Id | ''>(clienteFijo ?? '');
+  const [dia, setDia] = useState<FechaISO | undefined>(fecha);
+  const [paso, setPaso] = useState<'cliente' | 'dia' | 'ficha'>(clienteFijo ? (fecha ? 'ficha' : 'dia') : 'cliente');
+
+  if (paso === 'cliente')
+    return (
+      <ElegirCliente
+        onCerrar={onCerrar}
+        onElegir={(id) => {
+          setClienteId(id);
+          setPaso(fecha ? 'ficha' : 'dia');
+        }}
+      />
+    );
+  if (paso === 'dia' || !dia)
+    return (
+      <ElegirDia
+        clienteId={clienteId}
+        mesInicial={mesInicial ?? mesActual()}
+        onCerrar={onCerrar}
+        onAtras={clienteFijo ? undefined : () => setPaso('cliente')}
+        onElegir={(f) => {
+          setDia(f);
+          setPaso('ficha');
+        }}
+      />
+    );
+  return (
+    <AltaRapida
+      fecha={dia}
+      clienteInicial={clienteId}
+      clienteFijo={clienteFijo}
+      onCerrar={onCerrar}
+      onAtras={!fecha ? () => setPaso('dia') : !clienteFijo ? () => setPaso('cliente') : undefined}
+    />
+  );
+}
+
+function ElegirCliente({ onElegir, onCerrar }: { onElegir: (id: Id | '') => void; onCerrar: () => void }) {
+  const { datos } = useDatos();
+  const activos = datos.clientes.filter((c) => c.activo).sort((a, b) => a.nombreComercial.localeCompare(b.nombreComercial, 'es'));
+  return (
+    <Modal abierto completa titulo="¿Para qué cliente?" onCerrar={onCerrar}>
+      <div className="elegir-lista">
+        {activos.map((c) => (
+          <button key={c.id} className="elegir-cliente" onClick={() => onElegir(c.id)}>
+            <span className="elegir-color" style={{ background: c.color }} />
+            <span className="elegir-texto">
+              <b>{c.nombreComercial}</b>
+              {c.sector && <span className="tenue">{c.sector}</span>}
+            </span>
+            <Icono nombre="der" tam={18} />
+          </button>
+        ))}
+        <button className="elegir-cliente elegir-sin" onClick={() => onElegir('')}>
+          <span className="elegir-color" />
+          <span className="elegir-texto">
+            <b>Sin cliente</b>
+            <span className="tenue">Tarea general del estudio</span>
+          </span>
+          <Icono nombre="der" tam={18} />
+        </button>
+      </div>
+    </Modal>
+  );
+}
+
+function ElegirDia({
+  clienteId,
+  mesInicial,
+  onElegir,
+  onAtras,
+  onCerrar,
+}: {
+  clienteId: Id | '';
+  mesInicial: Mes;
+  onElegir: (f: FechaISO) => void;
+  onAtras?: () => void;
+  onCerrar: () => void;
+}) {
+  const { datos } = useDatos();
+  const [mes, setMes] = useState(mesInicial);
+  const hoy = hoyISO();
+  const cliente = datos.clientes.find((c) => c.id === clienteId);
+  // Lo que ya tiene ese cliente cada día, para ver los huecos libres.
+  const ocupados = useMemo(() => {
+    const n = new Map<FechaISO, number>();
+    const suma = (f: FechaISO | null) => f && n.set(f, (n.get(f) ?? 0) + 1);
+    for (const p of datos.piezas) if (p.clienteId === clienteId) suma(p.fecha);
+    for (const e of datos.eventos) if ((e.clienteId ?? '') === clienteId) suma(e.fecha);
+    return n;
+  }, [datos.piezas, datos.eventos, clienteId]);
+
+  return (
+    <Modal
+      abierto
+      completa
+      titulo={
+        <>
+          ¿Qué día?
+          {cliente && <span className="tenue elegir-subtitulo"> · {cliente.nombreComercial}</span>}
+        </>
+      }
+      onCerrar={onCerrar}
+      onAtras={onAtras}
+    >
+      <div className="elegir-dia">
+        <div className="elegir-mes">
+          <button className="boton-icono" onClick={() => setMes(sumarMeses(mes, -1))} aria-label="Mes anterior">
+            <Icono nombre="izq" />
+          </button>
+          <b>{nombreMesCapital(mes)}</b>
+          <button className="boton-icono" onClick={() => setMes(sumarMeses(mes, 1))} aria-label="Mes siguiente">
+            <Icono nombre="der" />
+          </button>
+        </div>
+        <div className="elegir-rejilla">
+          {DIAS_SEMANA_CORTOS.map((d) => (
+            <span key={d} className="elegir-semana">
+              {d}
+            </span>
+          ))}
+          {cuadriculaMes(mes).map((f) => {
+            const n = ocupados.get(f) ?? 0;
+            return (
+              <button
+                key={f}
+                className={`elegir-celda ${mesDeFecha(f) !== mes ? 'fuera' : ''} ${f === hoy ? 'hoy' : ''} ${f < hoy ? 'pasado' : ''}`}
+                onClick={() => onElegir(f)}
+                aria-label={`${fechaLarga(f)}${n ? `, ${n} ya` : ''}`}
+              >
+                {partesFecha(f)[2]}
+                {n > 0 && (
+                  <span className="elegir-puntos" style={cliente ? { color: cliente.color } : undefined}>
+                    {'•'.repeat(Math.min(n, 3))}
+                  </span>
+                )}
+              </button>
+            );
+          })}
+        </div>
+      </div>
+    </Modal>
+  );
+}
+
+/**
+ * Ficha rápida: qué es (reel, historia…, o una grabación) y un título. Lo
+ * demás se completa después.
+ */
+function AltaRapida({
+  fecha,
+  clienteInicial,
+  clienteFijo,
+  onCerrar,
+  onAtras,
+}: {
+  fecha: FechaISO;
+  clienteInicial: Id | '';
   clienteFijo?: Id;
   onCerrar: () => void;
+  onAtras?: () => void;
 }) {
   const { datos, acciones } = useDatos();
   const { abrirPieza } = useTrabajo();
   const aviso = useAviso();
   const avisarChoque = useAvisoChoque();
   const activos = datos.clientes.filter((c) => c.activo).sort((a, b) => a.nombreComercial.localeCompare(b.nombreComercial, 'es'));
-  const [que, setQue] = useState<Que>('reel');
+  // Sin cliente solo puede ser una tarea (grabación, reunión…).
+  const [que, setQue] = useState<Que>(clienteInicial ? 'reel' : 'evento');
   const [tipoEvento, setTipoEvento] = useState<TipoEvento>('grabacion');
-  const [clienteId, setClienteId] = useState<Id>(() => {
-    const ultimo = sessionStorage.getItem(CLAVE_ULTIMO);
-    return clienteFijo ?? (activos.some((c) => c.id === ultimo) ? ultimo! : (activos[0]?.id ?? ''));
-  });
+  const [clienteId, setClienteId] = useState<Id>(clienteInicial);
   const [titulo, setTitulo] = useState('');
-  const [dia, setDia] = useState<FechaISO>(fecha ?? '');
+  const [dia, setDia] = useState<FechaISO>(fecha);
   const [hora, setHora] = useState<Hora | ''>('');
-  const [previa, setPrevia] = useState(fecha);
-  if (fecha !== previa) {
-    setPrevia(fecha);
-    setDia(fecha ?? '');
-    setTitulo('');
-  }
-  if (fecha === null) return null;
 
   const puedeGuardar = !!dia && (que === 'evento' ? titulo.trim() !== '' : !!clienteId);
 
@@ -57,7 +214,6 @@ export function AltaRapida({
 
   function guardar(abrir: boolean) {
     if (!puedeGuardar) return;
-    sessionStorage.setItem(CLAVE_ULTIMO, clienteId);
     if (que === 'evento') {
       acciones.guardarEvento({
         id: nuevoId(),
@@ -94,6 +250,7 @@ export function AltaRapida({
       abierto
       titulo={`Añadir · ${dia ? fechaLarga(dia) : ''}`}
       onCerrar={onCerrar}
+      onAtras={onAtras}
       ancho={520}
       pie={
         <>
@@ -144,7 +301,7 @@ export function AltaRapida({
         )}
         <Campo etiqueta={que === 'evento' ? 'Qué hay que hacer *' : 'Título'} ancho="completo">
           <input
-            autoFocus
+            autoFocus={conTecladoFisico()}
             value={titulo}
             onChange={(e) => setTitulo(e.target.value)}
             placeholder={que === 'evento' ? 'Grabar montaje de Navidad' : 'Novedades de Navidad'}

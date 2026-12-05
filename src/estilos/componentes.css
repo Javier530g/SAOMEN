@@ -233,6 +233,20 @@ input[type='color'] {
   border-top: 1px solid var(--borde);
 }
 .texto-confirmar { color: var(--texto-2); line-height: 1.55; }
+.modal-cabecera.con-atras { padding-left: 8px; }
+
+/* Pantalla completa (pasos al añadir), en todos los tamaños */
+.modal-fondo-completa { padding: 0 !important; align-items: stretch !important; }
+.modal-completa {
+  max-width: none !important;
+  max-height: none !important;
+  height: 100%;
+  border-radius: 0 !important;
+  padding-top: env(safe-area-inset-top);
+  animation: aparecer 0.15s ease-out;
+}
+.modal-completa .modal-cuerpo { padding-bottom: calc(16px + env(safe-area-inset-bottom)); }
+.modal-completa .modal-cuerpo > * { max-width: 720px; margin-left: auto; margin-right: auto; }
 
 @media (min-width: 720px) {
   .modal-fondo { align-items: center; padding: 24px; }

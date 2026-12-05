@@ -6,10 +6,10 @@ import { PrimerosPasos } from '../componentes/PrimerosPasos';
 import { BarraFiltros, Leyenda } from '../componentes/BarraFiltros';
 import { Icono } from '../componentes/Icono';
 import { VistaCalendario } from '../componentes/VistaCalendario';
-import { AltaRapida } from '../componentes/AltaRapida';
+import { Anadir } from '../componentes/AltaRapida';
 import { MenuExportar } from '../componentes/MenuExportar';
 import { filtrarPiezas, FILTROS_VACIOS, hayFiltros, type Filtros } from '../logica/piezas';
-import { hoyISO, mesDeFecha, nombreMes } from '../logica/fechas';
+import { mesDeFecha, nombreMes } from '../logica/fechas';
 
 /**
  * Calendario general: todos los clientes en un solo sitio (lo que antes
@@ -95,12 +95,7 @@ export function PantallaCalendario() {
 
       <VistaCalendario mes={mes} piezas={piezas} eventos={eventos} vista={vista} />
 
-      {anadir && (
-        <AltaRapida
-          fecha={mesDeFecha(hoyISO()) === mes ? hoyISO() : `${mes}-01`}
-          onCerrar={() => setAnadir(false)}
-        />
-      )}
+      {anadir && <Anadir mesInicial={mes} onCerrar={() => setAnadir(false)} />}
     </div>
   );
 }
