@@ -112,7 +112,9 @@ export function Acceso({ children }: { children: (repo: Repositorio) => ReactNod
   }, [sb]);
 
   // ¿Está su email en la lista de acceso?
-  const uid = usuario?.id ?? null;
+  // undefined = aún no se sabe; null = nadie ha entrado. Deben ser distintos
+  // para que el efecto se repita al confirmarse que no hay sesión.
+  const uid = usuario === undefined ? undefined : (usuario?.id ?? null);
   useEffect(() => {
     if (!sb || usuario === undefined) return;
     if (!usuario) {
