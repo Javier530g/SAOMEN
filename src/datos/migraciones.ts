@@ -73,7 +73,6 @@ function cliente(v: unknown): Cliente | null {
     color: /^#[0-9a-f]{6}$/i.test(txt(v.color)) ? txt(v.color) : '#9c4dcc',
     planId: txt(v.planId) || null,
     responsable: txt(v.responsable) || null,
-    enlaceDocMensual: txt(v.enlaceDocMensual),
     activo: bool(v.activo, true),
     notas: txt(v.notas),
     creadoEn: txt(v.creadoEn) || ahora(),

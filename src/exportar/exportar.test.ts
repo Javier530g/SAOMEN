@@ -15,7 +15,6 @@ const cliente: Cliente = {
   color: '#9c4dcc',
   planId: 'plan-presencia',
   responsable: null,
-  enlaceDocMensual: '',
   activo: true,
   notas: '',
   creadoEn: '2026-12-01T10:00:00.000Z',

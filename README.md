@@ -85,7 +85,7 @@ La URL y la clave *anon* no son secretas: identifican el proyecto, pero quién p
 - **En modo local**: los datos se guardan **en este navegador**. Otro navegador u otro dispositivo empieza vacío.
 - **Ajustes → Copia de seguridad** exporta e importa todo en un `.json`. Exporta una copia de vez en cuando también con Supabase, por si alguien borra algo por error. La app avisa si la última copia tiene más de 7 días.
 - Si dos personas editan **la misma pieza a la vez**, se queda la última versión guardada.
-- Por diseño **no se guardan datos sensibles** (teléfonos, emails, DNI, direcciones, datos bancarios). Solo nombre comercial, sector, color, plan, enlaces y notas de trabajo.
+- Por diseño **no se guardan datos sensibles** (teléfonos, emails, DNI, direcciones, datos bancarios). Solo nombre comercial, sector, color, plan y notas de trabajo. El doc mensual ya no está en Google Docs: es el mes de cada cliente en la app.
 
 ## Exportar
 

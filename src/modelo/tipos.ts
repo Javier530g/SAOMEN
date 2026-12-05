@@ -3,7 +3,7 @@
  *
  * Restricción: aquí NO se guardan datos personales ni sensibles
  * (teléfonos, emails, DNI, direcciones, datos bancarios). Solo información
- * de trabajo: nombre comercial, sector, color, plan, enlaces y notas.
+ * de trabajo: nombre comercial, sector, color, plan y notas.
  */
 
 export type Id = string;
@@ -54,7 +54,6 @@ export interface Cliente {
   planId: Id | null;
   /** Quién del equipo lleva el cliente: sus piezas nuevas se le asignan. */
   responsable: Id | null;
-  enlaceDocMensual: string;
   activo: boolean;
   notas: string;
   creadoEn: string;

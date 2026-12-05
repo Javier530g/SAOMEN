@@ -11,7 +11,7 @@ import { Menu } from '../componentes/Menu';
 import { Modal, useConfirmar } from '../componentes/Modal';
 import { useAviso } from '../componentes/Avisos';
 import { nombreMes } from '../logica/fechas';
-import { ahora, esEnlace, normalizar, nuevoId } from '../logica/util';
+import { ahora, normalizar, nuevoId } from '../logica/util';
 import { conTecladoFisico } from '../componentes/useMedia';
 import { CampoResponsable } from '../componentes/Equipo';
 import { AltaCliente } from '../componentes/AltaCliente';
@@ -45,7 +45,6 @@ export function PantallaClientes() {
     color: COLORES_CLIENTE[datos.clientes.length % COLORES_CLIENTE.length],
     planId: datos.planes[0]?.id ?? null,
     responsable: null,
-    enlaceDocMensual: '',
     activo: true,
     notas: '',
     creadoEn: ahora(),
@@ -155,17 +154,6 @@ export function PantallaClientes() {
                 </div>
                 <div className="tarjeta-cliente-mes">
                   <span className={`chip-estado-mes mes-${estadoMes}`}>{ETIQUETA_ESTADO_MES[estadoMes]}</span>
-                  {esEnlace(c.enlaceDocMensual) && (
-                    <a
-                      href={c.enlaceDocMensual}
-                      target="_blank"
-                      rel="noreferrer"
-                      className="enlace-pequeno"
-                      onClick={(e) => e.stopPropagation()}
-                    >
-                      <Icono nombre="externo" tam={14} /> Doc
-                    </a>
-                  )}
                 </div>
                 {piezas.length > 0 ? (
                   <BarraProgreso piezas={piezas} compacta />
@@ -280,15 +268,6 @@ export function FormularioCliente({
           </select>
         </Campo>
         <CampoResponsable etiqueta="Lo lleva" valor={c.responsable} onCambiar={(responsable) => set({ responsable })} />
-        <Campo etiqueta="Enlace al doc mensual" ancho="completo" ayuda="Carpeta o documento de Google Drive del cliente">
-          <input
-            type="url"
-            inputMode="url"
-            value={c.enlaceDocMensual}
-            onChange={(e) => set({ enlaceDocMensual: e.target.value })}
-            placeholder="https://docs.google.com/…"
-          />
-        </Campo>
         <Campo etiqueta="Notas generales" ancho="completo">
           <textarea
             rows={3}

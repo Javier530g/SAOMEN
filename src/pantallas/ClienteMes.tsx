@@ -17,7 +17,6 @@ import { MenuExportar } from '../componentes/MenuExportar';
 import { FormularioCliente } from './Clientes';
 import { mesDeFecha, nombreMes, nombreMesCapital, sumarMeses } from '../logica/fechas';
 import { cantidadesDelMes } from '../logica/piezas';
-import { esEnlace } from '../logica/util';
 
 type Pestana = 'tabla' | 'calendario' | 'guiones';
 
@@ -69,11 +68,6 @@ export function PantallaClienteMes() {
         </div>
         <SelectorMes mes={mes} onCambiar={setMes} />
         <div className="cabecera-acciones">
-          {esEnlace(cliente.enlaceDocMensual) && (
-            <a className="boton" href={cliente.enlaceDocMensual} target="_blank" rel="noreferrer">
-              <Icono nombre="externo" tam={18} /> <span className="texto-boton">Doc</span>
-            </a>
-          )}
           <MenuExportar
             piezas={piezas}
             eventos={eventos}
