@@ -2,13 +2,13 @@ import { useState } from 'react';
 import type { Plan } from '../modelo/tipos';
 import { useDatos } from '../estado/DatosProvider';
 import { useTrabajo } from '../estado/Trabajo';
-import { Campo, NumeroPasos, Vacio, resumenPlan } from '../componentes/comunes';
+import { Campo, NumeroPasos, Vacio } from '../componentes/comunes';
 import { Icono, type NombreIcono } from '../componentes/Icono';
 import { Menu } from '../componentes/Menu';
 import { Modal, useConfirmar } from '../componentes/Modal';
 import { useAviso } from '../componentes/Avisos';
 import { cantidadesDelMes } from '../logica/piezas';
-import { nombreMes } from '../logica/fechas';
+import { nombreMes, semanasDelMes } from '../logica/fechas';
 import { nuevoId } from '../logica/util';
 
 const CANTIDADES: { clave: keyof Plan['incluye']; etiqueta: string; singular: string; ayuda?: string; icono: NombreIcono }[] = [
@@ -114,8 +114,16 @@ export function PantallaPlanes() {
   );
 }
 
+/** «En diciembre (5 semanas): 10 publicaciones y 10 historias». */
+function resumenMes(p: Plan, mes: string) {
+  const { publicaciones: n, historias: h } = cantidadesDelMes(p, mes);
+  const semanas = p.periodo === 'semana' ? ` (${semanasDelMes(mes).length} semanas)` : '';
+  return `En ${nombreMes(mes, false)}${semanas}: ${n} ${n === 1 ? 'publicación' : 'publicaciones'} y ${h} ${h === 1 ? 'historia' : 'historias'}.`;
+}
+
 function FormularioPlan({ plan, onCerrar }: { plan: Plan | null; onCerrar: () => void }) {
   const { datos, acciones } = useDatos();
+  const { mes } = useTrabajo();
   const [p, setP] = useState<Plan | null>(plan);
   const [previo, setPrevio] = useState(plan);
   if (plan !== previo) {
@@ -156,6 +164,7 @@ function FormularioPlan({ plan, onCerrar }: { plan: Plan | null; onCerrar: () =>
         <Campo etiqueta="Descripción">
           <input value={p.descripcion} onChange={(e) => setP({ ...p, descripcion: e.target.value })} />
         </Campo>
+        {plan?.periodo === 'mes' && (
         <div className="campo campo-completo">
           <span className="campo-etiqueta">Las cantidades son</span>
           <div className="segmentado">
@@ -167,7 +176,9 @@ function FormularioPlan({ plan, onCerrar }: { plan: Plan | null; onCerrar: () =>
             </button>
           </div>
         </div>
+        )}
         <div className="campo-completo lista-cantidades">
+          {p.periodo === 'semana' && <span className="campo-etiqueta">Cada semana</span>}
           {CANTIDADES.map((c) => (
             <div key={c.clave} className="fila-cantidad">
               <span className="fila-cantidad-texto">
@@ -185,7 +196,7 @@ function FormularioPlan({ plan, onCerrar }: { plan: Plan | null; onCerrar: () =>
             </div>
           ))}
         </div>
-        <p className="tenue campo-completo">Resumen: {resumenPlan(p)}</p>
+        <p className="tenue campo-completo">{resumenMes(p, mes)}</p>
       </form>
     </Modal>
   );
