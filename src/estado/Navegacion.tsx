@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { useLocation, useNavigate, useNavigationType } from 'react-router-dom';
 import type { Mes } from '../modelo/tipos';
 import { Icono } from '../componentes/Icono';
@@ -20,6 +21,8 @@ import { useTrabajo } from './Trabajo';
 interface EstadoNavegacion {
   /** Se llegó desde otra página de la app: hay a dónde volver. */
   atras?: boolean;
+  /** Mes en el que se abre la página. Se aplica junto con el cambio de página. */
+  mes?: Mes;
 }
 
 interface Recuerdo {
@@ -90,8 +93,9 @@ export function MemoriaNavegacion() {
     if (previa.clave === location.key) return;
     recordar(previa.clave, { y: previa.y, mes: previa.mes });
     const vuelta = tipo === 'POP' ? recuerdos.get(location.key) : undefined;
-    actual.current = { clave: location.key, y: vuelta?.y ?? 0, mes: vuelta?.mes ?? mes };
-    if (vuelta && vuelta.mes !== mes) setMes(vuelta.mes);
+    const nuevoMes = vuelta?.mes ?? (location.state as EstadoNavegacion | null)?.mes ?? mes;
+    actual.current = { clave: location.key, y: vuelta?.y ?? 0, mes: nuevoMes };
+    if (nuevoMes !== mes) setMes(nuevoMes);
     desplazarA(vuelta?.y ?? 0);
     // Solo al cambiar de página.
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -100,16 +104,18 @@ export function MemoriaNavegacion() {
   return null;
 }
 
-/** Ir a otra página de la app dejando la flecha para volver. Con `mes`, la página se abre en ese mes. */
+/**
+ * Ir a otra página de la app dejando la flecha para volver. Con `mes`, la
+ * página se abre en ese mes. El mes no se cambia aquí sino al llegar
+ * (MemoriaNavegacion): el router cambia de página en una transición y, si
+ * el mes cambiara antes, la página de la que se sale se recordaría con el
+ * mes nuevo.
+ */
 export function useIr() {
   const navigate = useNavigate();
-  const { setMes } = useTrabajo();
   return useCallback(
-    (ruta: string, mes?: Mes) => {
-      if (mes) setMes(mes);
-      navigate(ruta, { state: { atras: true } satisfies EstadoNavegacion });
-    },
-    [navigate, setMes],
+    (ruta: string, mes?: Mes) => navigate(ruta, { state: { atras: true, mes } satisfies EstadoNavegacion }),
+    [navigate],
   );
 }
 
@@ -119,23 +125,42 @@ export const CON_ATRAS: EstadoNavegacion = { atras: true };
 /**
  * Flecha para volver a donde se estaba. Si se llegó a la página directamente
  * (enlace, recarga sin historial…) lleva a `alternativa`; sin ella no se
- * muestra (las pestañas principales no la necesitan).
+ * muestra (las pestañas principales no la necesitan). Al bajar por la página
+ * y dejar de verse, aparece una flecha flotante arriba a la izquierda.
  */
 export function Atras({ alternativa }: { alternativa?: string }) {
   const location = useLocation();
   const navigate = useNavigate();
+  const ref = useRef<HTMLButtonElement>(null);
+  const [fuera, setFuera] = useState(false);
   const puedeVolver = (location.state as EstadoNavegacion | null)?.atras === true && window.history.length > 1;
-  if (!puedeVolver && !alternativa) return null;
+  const visible = puedeVolver || !!alternativa;
+
+  useEffect(() => {
+    const el = ref.current;
+    if (!el || typeof IntersectionObserver === 'undefined') return;
+    // En pantallas anchas la barra de arriba (56 px) también la tapa.
+    const barra = window.matchMedia('(min-width: 720px)').matches ? 56 : 0;
+    const io = new IntersectionObserver(([e]) => setFuera(!e.isIntersecting), { rootMargin: `-${barra}px 0px 0px 0px` });
+    io.observe(el);
+    return () => io.disconnect();
+  }, [visible]);
+
+  if (!visible) return null;
+  const volver = () => (puedeVolver ? navigate(-1) : navigate(alternativa!, { replace: true }));
   return (
-    <button
-      type="button"
-      className="boton-icono boton-atras"
-      aria-label="Volver"
-      title="Volver"
-      onClick={() => (puedeVolver ? navigate(-1) : navigate(alternativa!, { replace: true }))}
-    >
-      <Icono nombre="volver" />
-    </button>
+    <>
+      <button ref={ref} type="button" className="boton-icono boton-atras" aria-label="Volver" title="Volver" onClick={volver}>
+        <Icono nombre="volver" />
+      </button>
+      {fuera &&
+        createPortal(
+          <button type="button" className="boton-atras-flotante" aria-label="Volver" title="Volver" onClick={volver}>
+            <Icono nombre="volver" />
+          </button>,
+          document.body,
+        )}
+    </>
   );
 }
 

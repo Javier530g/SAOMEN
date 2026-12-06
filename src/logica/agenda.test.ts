@@ -1,6 +1,20 @@
 import { describe, expect, it } from 'vitest';
-import type { Evento } from '../modelo/tipos';
-import { agendaPendiente, avisosSinEditar, avisosSinGrabar, esDe, limites, mesesDeAvisos, porGrabar, sinFechaDelMes, tramoDe } from './agenda';
+import type { Cliente, Evento } from '../modelo/tipos';
+import {
+  agendaPendiente,
+  avisosSinEditar,
+  avisosSinGrabar,
+  esDe,
+  guionesDeGrabacion,
+  limites,
+  mesesDeAvisos,
+  piezasDeGrabacion,
+  porConfirmar,
+  porGrabar,
+  sinFechaDelMes,
+  sinPlanificar,
+  tramoDe,
+} from './agenda';
 import { CAMPOS_POR_DEFECTO } from '../datos/semilla';
 import { nuevaPieza } from './piezas';
 
@@ -191,7 +205,18 @@ describe('avisos de piezas sin grabar', () => {
     );
     expect(avisos.map((a) => a.clienteId)).toEqual(['otro', 'c']);
     expect(avisos[1].grabacion?.fecha).toBe('2026-12-08');
+    expect(avisos[1].antes).toBe(0);
     expect(avisos[0].grabacion).toBeNull();
+  });
+
+  it('cuenta lo que se sube antes de la grabación', () => {
+    const [a] = avisosSinGrabar(
+      [pieza('2026-12-08'), pieza('2026-12-04'), pieza('2026-12-09'), pieza('2026-12-15'), pieza(null)],
+      [evento('2026-12-09', { clienteId: 'c' })],
+      hoy,
+    );
+    expect(a.grabacion?.fecha).toBe('2026-12-09');
+    expect(a.antes).toBe(2); // el 4 (ya pasado) y el 8; el mismo día 9 no
   });
 
   it('por editar: lo grabado y lo que no se graba, aún sin editar', () => {
@@ -218,5 +243,87 @@ describe('avisos de piezas sin grabar', () => {
       ['2026-12-13', 'carrusel'],
       [null, 'post'],
     ]);
+  });
+});
+
+describe('grabaciones', () => {
+  const campos = CAMPOS_POR_DEFECTO;
+  const reel = (fecha: string | null, extra = {}) => pieza(fecha, { guion: 'Guion', ...extra });
+
+  it('los guiones de una grabación son los de su mes', () => {
+    const ps = [reel('2026-12-10'), reel('2027-01-05')];
+    expect(guionesDeGrabacion(evento('2026-12-09', { clienteId: 'c' }), ps, campos).map((p) => p.fecha)).toEqual(['2026-12-10']);
+  });
+
+  it('en la última semana del mes, también los del siguiente', () => {
+    const ps = [reel('2026-12-29'), reel('2027-01-05'), reel('2027-02-02')];
+    expect(guionesDeGrabacion(evento('2026-12-28', { clienteId: 'c' }), ps, campos).map((p) => p.fecha)).toEqual([
+      '2026-12-29',
+      '2027-01-05',
+    ]);
+  });
+
+  it('si en su mes ya está todo grabado, los del siguiente', () => {
+    const ps = [reel('2026-12-10', { estado: 'grabado' }), reel('2027-01-05')];
+    expect(guionesDeGrabacion(evento('2026-12-15', { clienteId: 'c' }), ps, campos).map((p) => p.fecha)).toEqual(['2027-01-05']);
+  });
+
+  it('al marcarla hecha propone lo que falta por grabar de su mes', () => {
+    const ps = [
+      reel('2026-12-10'),
+      reel(null),
+      reel('2026-12-12', { tipo: 'historia', grabar: true }),
+      reel('2026-12-13', { tipo: 'historia' }), // no se graba
+      reel('2026-12-14', { estado: 'grabado' }),
+      reel('2027-01-05'), // se ve, pero sin marcar
+      reel('2026-11-28'), // del mes anterior, sin marcar
+      reel('2026-12-11', { clienteId: 'otro' }),
+    ];
+    const r = piezasDeGrabacion(evento('2026-12-09', { clienteId: 'c' }), ps, []);
+    expect(r.piezas.map((p) => p.fecha)).toEqual(['2026-11-28', '2026-12-10', '2026-12-12', '2027-01-05', null]);
+    expect(r.piezas.filter((p) => r.marcadas.includes(p.id)).map((p) => p.fecha)).toEqual(['2026-12-10', '2026-12-12', null]);
+  });
+
+  it('con otra grabación después, solo propone lo que se sube antes de esa', () => {
+    const ps = [reel('2026-12-10'), reel('2026-12-20'), reel(null)];
+    const eventos = [evento('2026-12-09', { clienteId: 'c' }), evento('2026-12-18', { clienteId: 'c', id: 'segunda' })];
+    const r = piezasDeGrabacion(eventos[0], ps, eventos);
+    expect(r.piezas.filter((p) => r.marcadas.includes(p.id)).map((p) => p.fecha)).toEqual(['2026-12-10']);
+  });
+});
+
+describe('otros avisos de Hoy', () => {
+  it('por confirmar: lo programado cuyo día ya pasó', () => {
+    const ps = [
+      pieza('2026-12-03', { estado: 'programado' }),
+      pieza('2026-12-01', { estado: 'programado' }),
+      pieza('2026-12-05', { estado: 'programado' }), // hoy: aún no
+      pieza('2026-12-02', { estado: 'subido' }),
+      pieza('2026-12-02', { estado: 'editado' }),
+    ];
+    expect(porConfirmar(ps, '2026-12-05').map((p) => p.fecha)).toEqual(['2026-12-01', '2026-12-03']);
+  });
+
+  it('en la última semana avisa de los clientes sin el mes siguiente', () => {
+    const cliente = (id: string, extra: Partial<Cliente> = {}): Cliente => ({
+      id,
+      nombreComercial: id,
+      sector: '',
+      color: '#000',
+      planId: 'p',
+      responsable: null,
+      notas: '',
+      activo: true,
+      creadoEn: '',
+      ...extra,
+    });
+    const clientes = [cliente('hecho'), cliente('falta'), cliente('sinPlan', { planId: null }), cliente('archivado', { activo: false })];
+    const planes = [{ id: 'p' }] as never;
+    const ps = [pieza('2027-01-05', { clienteId: 'hecho' }), pieza('2026-12-28', { clienteId: 'falta' })];
+    expect(sinPlanificar(clientes, planes, ps, '2026-12-20')).toBeNull();
+    const r = sinPlanificar(clientes, planes, ps, '2026-12-26');
+    expect(r?.mes).toBe('2027-01');
+    expect(r?.clientes.map((c) => c.id)).toEqual(['falta']);
+    expect(sinPlanificar([clientes[0]], planes, ps, '2026-12-26')).toBeNull();
   });
 });

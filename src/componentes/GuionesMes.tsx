@@ -1,4 +1,5 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
+import { useNavigationType, useSearchParams } from 'react-router-dom';
 import type { Pieza } from '../modelo/tipos';
 import { PLANTILLA_GUION, etiquetaCampo, etiquetaEstado } from '../modelo/catalogo';
 import { useDatos } from '../estado/DatosProvider';
@@ -13,16 +14,28 @@ import { LecturaGuion } from './LecturaGuion';
  * Todos los guiones del mes en una sola página, pensada para el día de
  * grabación: por defecto solo lo pendiente de grabar (reels e historias que
  * se graban), letra grande y botón para marcar grabado al terminar.
+ * Con `?pieza=` en la dirección (desde «Por grabar» de Hoy) baja hasta ese
+ * guion y lo resalta.
  */
 export function GuionesMes({ piezas }: { piezas: Pieza[] }) {
   const { datos, acciones } = useDatos();
   const { abrirPieza } = useTrabajo();
-  const [soloPendientes, setSoloPendientes] = useState(true);
+  const [params] = useSearchParams();
+  const destino = params.get('pieza');
+  const navegacion = useNavigationType();
   const [leyendo, setLeyendo] = useState<Pieza | null>(null);
 
   const conGuion = ordenarPiezas(piezas).filter((p) => datos.ajustes.camposActivos[p.tipo].includes('guion'));
   const pendientes = conGuion.filter((p) => seGraba(p) && !estadoAlMenos(p, 'grabado'));
+  // Si el guion buscado ya está grabado, se ven todos para que aparezca.
+  const [soloPendientes, setSoloPendientes] = useState(() => !destino || pendientes.some((p) => p.id === destino));
   const lista = soloPendientes ? pendientes : conGuion;
+
+  useEffect(() => {
+    // Al volver con «atrás» se respeta el scroll que se tenía.
+    if (!destino || navegacion === 'POP') return;
+    document.getElementById(`guion-${destino}`)?.scrollIntoView({ block: 'start' });
+  }, [destino, navegacion]);
 
   if (conGuion.length === 0) {
     return (
@@ -46,7 +59,7 @@ export function GuionesMes({ piezas }: { piezas: Pieza[] }) {
       </div>
       {lista.length === 0 && <p className="tenue centrado">Todo grabado. 🎉</p>}
       {lista.map((p) => (
-        <article key={p.id} className={`tarjeta guion fila-${p.estado}`}>
+        <article key={p.id} id={`guion-${p.id}`} className={`tarjeta guion fila-${p.estado} ${p.id === destino ? 'guion-destacado' : ''}`}>
           <header className="guion-cabecera">
             <Icono nombre={ICONO_TIPO[p.tipo]} />
             <div className="guion-titulo">

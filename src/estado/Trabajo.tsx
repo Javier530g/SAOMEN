@@ -6,7 +6,8 @@ import { mesActual } from '../logica/fechas';
  * Estado de la sesión de trabajo, compartido entre pantallas:
  * - el mes que se está planificando (se mantiene al cambiar de pantalla);
  * - la ficha abierta (pieza o evento), que puede abrirse desde cualquier sitio;
- * - la pieza que se está moviendo (ventana «Mover»).
+ * - la pieza que se está moviendo (ventana «Mover»);
+ * - la grabación recién hecha (ventana «¿Qué habéis grabado?»).
  */
 type EventoAbierto = { id: Id } | { nuevo: { fecha: FechaISO; clienteId: Id | null } } | null;
 
@@ -19,6 +20,8 @@ interface Valor {
   abrirEvento(e: EventoAbierto): void;
   piezaMoviendo: Id | null;
   moverPieza(id: Id | null): void;
+  grabacionHecha: Id | null;
+  revisarGrabacion(id: Id | null): void;
 }
 
 const Contexto = createContext<Valor | null>(null);
@@ -29,12 +32,15 @@ export function TrabajoProvider({ children }: { children: ReactNode }) {
   const [piezaAbierta, abrirPieza] = useState<Id | null>(null);
   const [eventoAbierto, abrirEvento] = useState<EventoAbierto>(null);
   const [piezaMoviendo, moverPieza] = useState<Id | null>(null);
+  const [grabacionHecha, revisarGrabacion] = useState<Id | null>(null);
   const setMes = (m: Mes) => {
     sessionStorage.setItem(CLAVE_MES, m);
     setMesEstado(m);
   };
   return (
-    <Contexto.Provider value={{ mes, setMes, piezaAbierta, abrirPieza, eventoAbierto, abrirEvento, piezaMoviendo, moverPieza }}>
+    <Contexto.Provider
+      value={{ mes, setMes, piezaAbierta, abrirPieza, eventoAbierto, abrirEvento, piezaMoviendo, moverPieza, grabacionHecha, revisarGrabacion }}
+    >
       {children}
     </Contexto.Provider>
   );

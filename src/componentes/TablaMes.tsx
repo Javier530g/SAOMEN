@@ -231,6 +231,7 @@ function AltaEnTabla({ clienteId, mes }: { clienteId: Id; mes: Mes }) {
   const [tipo, setTipo] = useState<TipoPieza>('reel');
   const [fecha, setFecha] = useState<FechaISO | ''>('');
   const [titulo, setTitulo] = useState('');
+  const [grabar, setGrabar] = useState(false);
   const ref = useRef<HTMLInputElement>(null);
 
   function anadir(e: React.FormEvent) {
@@ -242,6 +243,7 @@ function AltaEnTabla({ clienteId, mes }: { clienteId: Id; mes: Mes }) {
       mes: f ? mesDeFecha(f) : mes,
       fecha: f,
       titulo: titulo.trim(),
+      grabar: tipo === 'historia' && grabar,
       responsable: datos.clientes.find((c) => c.id === clienteId)?.responsable ?? null,
       orden: Date.now(),
     });
@@ -269,6 +271,12 @@ function AltaEnTabla({ clienteId, mes }: { clienteId: Id; mes: Mes }) {
           </button>
         ))}
       </div>
+      {tipo === 'historia' && (
+        <label className="interruptor alta-tabla-grabar" title="Si hay que grabarla, sale en «Por grabar»">
+          <input type="checkbox" checked={grabar} onChange={(e) => setGrabar(e.target.checked)} />
+          <span>Se graba</span>
+        </label>
+      )}
       <input
         type="date"
         value={fecha}

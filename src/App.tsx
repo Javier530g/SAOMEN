@@ -6,6 +6,7 @@ import { useSesion } from './estado/Acceso';
 import { FichaPieza } from './pantallas/FichaPieza';
 import { FichaEvento } from './pantallas/FichaEvento';
 import { MoverPieza } from './componentes/MoverPieza';
+import { GrabacionHecha } from './componentes/GrabacionHecha';
 import { Isotipo } from './componentes/Isotipo';
 import { PantallaHoy } from './pantallas/Hoy';
 import { PantallaCalendario } from './pantallas/Calendario';
@@ -56,6 +57,7 @@ export default function App() {
         <FichaPieza />
         <FichaEvento />
         <MoverPieza />
+        <GrabacionHecha />
       </div>
     </TrabajoProvider>
   );

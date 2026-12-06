@@ -11,9 +11,9 @@ import { Icono } from '../componentes/Icono';
 import { useAviso } from '../componentes/Avisos';
 import { CampoResponsable } from '../componentes/Equipo';
 import { nuevoId } from '../logica/util';
-import { porGrabar } from '../logica/agenda';
+import { guionesDeGrabacion } from '../logica/agenda';
 import { conTecladoFisico } from '../componentes/useMedia';
-import { mesDeFecha } from '../logica/fechas';
+import { useMarcarTarea } from '../componentes/GrabacionHecha';
 
 /** Ficha de una tarea de producción (grabación, reunión, entrega…). */
 export function FichaEvento() {
@@ -21,6 +21,7 @@ export function FichaEvento() {
   const { eventoAbierto, abrirEvento } = useTrabajo();
   const aviso = useAviso();
   const ir = useIr();
+  const marcarTarea = useMarcarTarea();
   const [borrador, setBorrador] = useState<Evento | null>(null);
   const [previo, setPrevio] = useState(eventoAbierto);
 
@@ -45,10 +46,9 @@ export function FichaEvento() {
   const e = existente ?? borrador;
   if (!eventoAbierto || !e) return null;
   const esNuevo = !existente;
-  const nGuiones =
-    !esNuevo && e.tipo === 'grabacion' && e.clienteId
-      ? porGrabar(datos.piezas, datos.ajustes.camposActivos, e.clienteId, mesDeFecha(e.fecha)).length
-      : 0;
+  // Lo de su mes y, si se graba a final de mes, lo del siguiente.
+  const guiones = esNuevo ? [] : guionesDeGrabacion(e, datos.piezas, datos.ajustes.camposActivos);
+  const mesGuiones = guiones.map((p) => p.mes).sort()[0];
   const cerrar = () => abrirEvento(null);
   // Los existentes se guardan al momento; los nuevos al pulsar "Crear".
   const set = (c: Partial<Evento>) => (esNuevo ? setBorrador({ ...e, ...c }) : acciones.guardarEvento({ ...e, ...c }));
@@ -83,7 +83,7 @@ export function FichaEvento() {
             >
               <Icono nombre="papelera" tam={18} /> Eliminar
             </button>
-            <button className={`boton ${e.hecho ? '' : 'boton-primario'}`} onClick={() => set({ hecho: !e.hecho })}>
+            <button className={`boton ${e.hecho ? '' : 'boton-primario'}`} onClick={() => marcarTarea(e)}>
               <Icono nombre="check" tam={18} /> {e.hecho ? 'Marcar pendiente' : 'Marcar hecha'}
             </button>
           </>
@@ -91,15 +91,15 @@ export function FichaEvento() {
       }
     >
       <div className="formulario">
-        {nGuiones > 0 && (
+        {guiones.length > 0 && (
           <button
             className="boton boton-suave campo-completo"
             onClick={() => {
               cerrar();
-              ir(`/clientes/${e.clienteId}?vista=guiones`, mesDeFecha(e.fecha));
+              ir(`/clientes/${e.clienteId}?vista=guiones`, mesGuiones);
             }}
           >
-            <Icono nombre="guion" tam={18} /> Guiones por grabar ({nGuiones})
+            <Icono nombre="guion" tam={18} /> Guiones por grabar ({guiones.length})
           </button>
         )}
         <Campo etiqueta="Qué hay que hacer" ancho="completo">

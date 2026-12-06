@@ -52,12 +52,20 @@ export function PantallaClientes() {
   });
 
   async function eliminar(c: Cliente) {
-    const n = (await datosCompletos()).piezas.filter((p) => p.clienteId === c.id).length;
+    const todo = await datosCompletos();
+    const n = todo.piezas.filter((p) => p.clienteId === c.id).length;
+    const t = todo.eventos.filter((e) => e.clienteId === c.id).length;
     const ok = await confirmar({
       titulo: `¿Eliminar ${c.nombreComercial}?`,
       mensaje: (
         <>
-          Se borrarán el cliente y <b>sus {n} piezas</b> de todos los meses. Esta acción no se puede deshacer.
+          Se borrarán el cliente, <b>sus {n} piezas</b>
+          {t > 0 && (
+            <>
+              , <b>{t === 1 ? 'su grabación o tarea' : `sus ${t} grabaciones y tareas`}</b>
+            </>
+          )}{' '}
+          y las notas de todos los meses. Esta acción no se puede deshacer.
           <br />
           Si solo quieres ocultarlo, usa <b>Archivar</b>.
         </>
