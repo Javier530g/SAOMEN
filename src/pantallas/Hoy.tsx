@@ -1,16 +1,16 @@
 import { useMemo, useState, type CSSProperties, type ReactNode } from 'react';
 import { useNavigate } from 'react-router-dom';
-import type { Cliente, FechaISO, Id, MiembroEquipo, Pieza, TipoPieza } from '../modelo/tipos';
+import type { Cliente, Id, Mes, MiembroEquipo, Pieza, TipoPieza } from '../modelo/tipos';
 import { TIPOS_PIEZA } from '../modelo/tipos';
 import { ETIQUETA_TIPO, ETIQUETA_TIPO_EVENTO, ETIQUETA_TIPO_PLURAL, etiquetaEstado } from '../modelo/catalogo';
 import { useClientesPorId, useDatos } from '../estado/DatosProvider';
 import { useTrabajo } from '../estado/Trabajo';
 import { useAviso } from '../componentes/Avisos';
-import { Icono, ICONO_ESTADO, ICONO_TIPO } from '../componentes/Icono';
+import { Icono, ICONO_ESTADO, ICONO_TIPO, type NombreIcono } from '../componentes/Icono';
 import { Anadir } from '../componentes/AltaRapida';
 import { PrimerosPasos } from '../componentes/PrimerosPasos';
 import { Inicial, useFiltroPersona } from '../componentes/Equipo';
-import { agendaPendiente, avisosSinGrabar, esDe, porGrabar, sinFechaDelMes, type AvisoGrabar, type ItemAgenda, type Tramo } from '../logica/agenda';
+import { agendaPendiente, avisosSinEditar, avisosSinGrabar, esDe, porGrabar, sinFechaDelMes, type GrupoPiezas, type ItemAgenda, type Tramo } from '../logica/agenda';
 import { conEstado, tituloVisible } from '../logica/piezas';
 import { DIAS_SEMANA_CORTOS, diaSemana, fechaCorta, fechaLarga, hoyISO, mesDeFecha, nombreMesCapital, partesFecha } from '../logica/fechas';
 import { copiarTexto } from '../logica/util';
@@ -59,6 +59,9 @@ export function PantallaHoy() {
   const sinFecha = useMemo(() => sinFechaDelMes(piezas, hoy).length, [piezas, hoy]);
   // Las grabaciones cuentan aunque las lleve otra persona del equipo.
   const sinGrabar = useMemo(() => avisosSinGrabar(piezas, datos.eventos, hoy), [piezas, datos.eventos, hoy]);
+  const sinEditar = useMemo(() => avisosSinEditar(piezas, hoy), [piezas, hoy]);
+  // Con las dos, en escritorio van una al lado de la otra.
+  const ancha = sinGrabar.length > 0 && sinEditar.length > 0 ? '' : 'hoy-ancha';
 
   if (idsActivos.size === 0) return <PrimerosPasos titulo="Hoy" />;
 
@@ -77,9 +80,14 @@ export function PantallaHoy() {
     aviso((await copiarTexto(p.copy)) ? 'Copy copiado' : 'No se ha podido copiar', 'ok');
   }
 
-  function irAGuiones(clienteId: Id, fecha: FechaISO) {
-    setMes(mesDeFecha(fecha));
+  function irAGuiones(clienteId: Id, mes: Mes) {
+    setMes(mes);
     navigate(`/clientes/${clienteId}?vista=guiones`);
+  }
+
+  function irAlMes(clienteId: Id, mes: Mes) {
+    setMes(mes);
+    navigate(`/clientes/${clienteId}`);
   }
 
   /** Botones a la derecha de la fila: copiar el copy o ir a los guiones. */
@@ -99,7 +107,7 @@ export function PantallaHoy() {
       return (
         <button
           className="pendiente-accion pendiente-guiones"
-          onClick={() => irAGuiones(clienteId, it.fecha)}
+          onClick={() => irAGuiones(clienteId, mesDeFecha(it.fecha))}
           aria-label={`Ver ${n} guiones por grabar`}
           title="Guiones por grabar"
         >
@@ -179,16 +187,49 @@ export function PantallaHoy() {
           <Seccion
             titulo="Por grabar"
             cuenta={sinGrabar.reduce((n, a) => n + a.piezas.length, 0)}
-            clase="hoy-ancha hoy-por-grabar"
+            clase={`${ancha} hoy-por-grabar`}
           >
             <Plegable>
               {sinGrabar.map((a) => (
-                <FilaSinGrabar
-                  key={a.clienteId}
-                  aviso={a}
+                <FilaGrupo
+                  key={`${a.mes}|${a.clienteId}`}
+                  grupo={a}
                   cliente={clientes.get(a.clienteId)}
-                  onAbrir={() => irAGuiones(a.clienteId, a.piezas[0].fecha!)}
-                  onProgramar={() => setProgramar(a.clienteId)}
+                  otroMes={a.mes !== mesDeFecha(hoy)}
+                  icono="camara"
+                  titulo="Ver los guiones por grabar"
+                  onAbrir={() => irAGuiones(a.clienteId, a.mes)}
+                >
+                  {a.grabacion ? (
+                    <span className="fila-grupo-grabacion" title={a.grabacion.titulo}>
+                      <Icono nombre="check" tam={14} /> Grabación {diaCorto(a.grabacion.fecha).toLowerCase()}
+                    </span>
+                  ) : (
+                    <button className="boton boton-pequeno fila-grupo-boton" onClick={() => setProgramar(a.clienteId)}>
+                      Programar
+                    </button>
+                  )}
+                </FilaGrupo>
+              ))}
+            </Plegable>
+          </Seccion>
+        )}
+        {sinEditar.length > 0 && (
+          <Seccion
+            titulo="Por editar"
+            cuenta={sinEditar.reduce((n, a) => n + a.piezas.length, 0)}
+            clase={`${ancha} hoy-por-editar`}
+          >
+            <Plegable>
+              {sinEditar.map((a) => (
+                <FilaGrupo
+                  key={`${a.mes}|${a.clienteId}`}
+                  grupo={a}
+                  cliente={clientes.get(a.clienteId)}
+                  otroMes={a.mes !== mesDeFecha(hoy)}
+                  icono="tijera"
+                  titulo="Abrir el mes del cliente"
+                  onAbrir={() => irAlMes(a.clienteId, a.mes)}
                 />
               ))}
             </Plegable>
@@ -287,43 +328,47 @@ function resumenTipos(piezas: Pieza[]) {
 }
 
 /**
- * Un cliente con piezas por grabar: qué falta y para cuándo. Si ya hay una
- * grabación programada se indica; si no, un botón para programarla.
+ * Un cliente con piezas por grabar o por editar en un mes: qué falta y desde
+ * cuándo. A la derecha, lo propio de cada sección (grabación o «Programar»).
  */
-function FilaSinGrabar({
-  aviso,
+function FilaGrupo({
+  grupo,
   cliente,
+  otroMes,
+  icono,
+  titulo,
   onAbrir,
-  onProgramar,
+  children,
 }: {
-  aviso: AvisoGrabar;
+  grupo: GrupoPiezas;
   cliente?: Cliente;
+  /** Es del mes siguiente (en la última semana del mes). */
+  otroMes: boolean;
+  icono: NombreIcono;
+  titulo: string;
   onAbrir: () => void;
-  onProgramar: () => void;
+  children?: ReactNode;
 }) {
-  const primera = aviso.piezas[0].fecha!;
+  const primera = grupo.piezas[0].fecha;
+  const meta = [
+    otroMes && nombreMesCapital(grupo.mes, false),
+    primera ? `desde el ${diaCorto(primera).toLowerCase()}` : 'sin día',
+    resumenTipos(grupo.piezas),
+  ]
+    .filter(Boolean)
+    .join(' · ');
   return (
-    <div className="pendiente sin-grabar" style={{ '--color-cliente': cliente?.color ?? 'var(--texto-3)' } as CSSProperties}>
-      <button className="pendiente-cuerpo" onClick={onAbrir} title="Ver los guiones por grabar">
+    <div className="pendiente fila-grupo" style={{ '--color-cliente': cliente?.color ?? 'var(--texto-3)' } as CSSProperties}>
+      <button className="pendiente-cuerpo" onClick={onAbrir} title={titulo}>
         <span className="pendiente-icono">
-          <Icono nombre="camara" tam={18} />
+          <Icono nombre={icono} tam={18} />
         </span>
         <span className="pendiente-texto">
           <span className="pendiente-titulo">{cliente?.nombreComercial ?? 'Cliente'}</span>
-          <span className="pendiente-meta">
-            Desde el {diaCorto(primera).toLowerCase()} · {resumenTipos(aviso.piezas)}
-          </span>
+          <span className="pendiente-meta">{meta.charAt(0).toUpperCase() + meta.slice(1)}</span>
         </span>
       </button>
-      {aviso.grabacion ? (
-        <span className="sin-grabar-programada" title={aviso.grabacion.titulo}>
-          <Icono nombre="check" tam={14} /> Grabación {diaCorto(aviso.grabacion.fecha).toLowerCase()}
-        </span>
-      ) : (
-        <button className="boton boton-pequeno sin-grabar-programar" onClick={onProgramar}>
-          Programar
-        </button>
-      )}
+      {children}
     </div>
   );
 }

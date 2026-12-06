@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Evento } from '../modelo/tipos';
-import { agendaPendiente, avisosSinGrabar, esDe, limites, porGrabar, sinFechaDelMes, tramoDe } from './agenda';
+import { agendaPendiente, avisosSinEditar, avisosSinGrabar, esDe, limites, mesesDeAvisos, porGrabar, sinFechaDelMes, tramoDe } from './agenda';
 import { CAMPOS_POR_DEFECTO } from '../datos/semilla';
 import { nuevaPieza } from './piezas';
 
@@ -132,7 +132,7 @@ describe('avisos de piezas sin grabar', () => {
   // Hoy: sábado 5 de diciembre de 2026; la semana que viene acaba el domingo 13.
   const hoy = '2026-12-05';
 
-  it('avisa de los reels y las historias que se graban hasta el domingo de la semana que viene', () => {
+  it('avisa de todo lo que queda por grabar del mes: reels e historias que se graban', () => {
     const avisos = avisosSinGrabar(
       [
         pieza('2026-12-10'),
@@ -142,15 +142,40 @@ describe('avisos de piezas sin grabar', () => {
         pieza('2026-12-06', { tipo: 'post' }),
         pieza('2026-12-08', { estado: 'grabado' }),
         pieza('2026-12-14'),
-        pieza('2026-12-04'),
-        pieza(null),
+        pieza('2026-12-04'), // retrasada, pero sigue sin grabar
+        pieza(null), // de diciembre, sin día
+        pieza('2027-01-05'), // el mes que viene aún no
         pieza('2026-12-09', { clienteId: 'otro' }),
       ],
       [],
       hoy,
     );
-    expect(avisos.map((a) => a.clienteId)).toEqual(['c', 'otro']);
-    expect(avisos[0].piezas.map((p) => p.fecha)).toEqual(['2026-12-07', '2026-12-10']);
+    expect(avisos.map((a) => [a.clienteId, a.mes])).toEqual([
+      ['c', '2026-12'],
+      ['otro', '2026-12'],
+    ]);
+    expect(avisos[0].piezas.map((p) => p.fecha)).toEqual(['2026-12-04', '2026-12-07', '2026-12-10', '2026-12-14', null]);
+  });
+
+  it('en la última semana del mes añade lo del mes siguiente', () => {
+    expect(mesesDeAvisos('2026-12-24')).toEqual(['2026-12']);
+    expect(mesesDeAvisos('2026-12-25')).toEqual(['2026-12', '2027-01']);
+    const avisos = avisosSinGrabar(
+      [
+        pieza('2027-01-04'),
+        pieza(null, { mes: '2027-01' }),
+        pieza('2026-12-28'),
+        pieza('2027-02-01'),
+      ],
+      [evento('2027-01-02', { clienteId: 'c' })],
+      '2026-12-26',
+    );
+    expect(avisos.map((a) => [a.mes, a.piezas.length])).toEqual([
+      ['2026-12', 1],
+      ['2027-01', 2],
+    ]);
+    // La grabación del 2 de enero llega a tiempo para enero (tiene una pieza sin día), no para el día 28.
+    expect(avisos.map((a) => a.grabacion?.fecha ?? null)).toEqual([null, '2027-01-02']);
   });
 
   it('indica la grabación ya programada y la deja para el final', () => {
@@ -167,5 +192,31 @@ describe('avisos de piezas sin grabar', () => {
     expect(avisos.map((a) => a.clienteId)).toEqual(['otro', 'c']);
     expect(avisos[1].grabacion?.fecha).toBe('2026-12-08');
     expect(avisos[0].grabacion).toBeNull();
+  });
+
+  it('por editar: lo grabado y lo que no se graba, aún sin editar', () => {
+    const avisos = avisosSinEditar(
+      [
+        pieza('2026-12-10', { estado: 'grabado' }),
+        pieza('2026-12-11'), // aún por grabar: sale en «Por grabar», no aquí
+        pieza('2026-12-03', { tipo: 'historia' }), // no se graba: se edita directamente
+        pieza('2026-12-12', { tipo: 'historia', grabar: true }), // por grabar
+        pieza('2026-12-13', { tipo: 'carrusel', estado: 'grabado' }), // material listo, por diseñar
+        pieza(null, { tipo: 'post' }),
+        pieza('2026-12-14', { estado: 'editado' }),
+        pieza('2026-12-15', { estado: 'programado' }),
+        pieza('2026-12-16', { tipo: 'historia', estado: 'subido' }),
+        pieza('2027-01-05', { estado: 'grabado' }), // el mes que viene aún no
+        pieza('2026-12-09', { clienteId: 'otro', estado: 'grabado' }),
+      ],
+      hoy,
+    );
+    expect(avisos.map((a) => a.clienteId)).toEqual(['c', 'otro']);
+    expect(avisos[0].piezas.map((p) => [p.fecha, p.tipo])).toEqual([
+      ['2026-12-03', 'historia'],
+      ['2026-12-10', 'reel'],
+      ['2026-12-13', 'carrusel'],
+      [null, 'post'],
+    ]);
   });
 });

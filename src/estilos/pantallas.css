@@ -848,10 +848,13 @@ textarea.celda-input { resize: none; overflow: hidden; }
 .hoy-retrasado h2 { color: var(--peligro); }
 .hoy-por-grabar h2 { color: var(--aviso); }
 .hoy-por-grabar .hoy-cuenta { background: color-mix(in srgb, var(--aviso) 16%, transparent); color: var(--aviso); }
-.sin-grabar .pendiente-cuerpo { padding-left: 12px; }
-.sin-grabar .pendiente-icono { color: var(--aviso); }
-.sin-grabar-programar { align-self: center; margin: 0 10px; flex: none; }
-.sin-grabar-programada {
+.hoy-por-editar h2 { color: color-mix(in srgb, var(--e-editado) 55%, var(--texto)); }
+.hoy-por-editar .hoy-cuenta { background: color-mix(in srgb, var(--e-editado) 18%, transparent); color: color-mix(in srgb, var(--e-editado) 55%, var(--texto)); }
+.fila-grupo .pendiente-cuerpo { padding-left: 12px; }
+.hoy-por-grabar .pendiente-icono { color: var(--aviso); }
+.hoy-por-editar .pendiente-icono { color: color-mix(in srgb, var(--e-editado) 60%, var(--texto)); }
+.fila-grupo-boton { align-self: center; margin: 0 10px; flex: none; }
+.fila-grupo-grabacion {
   flex: none;
   align-self: center;
   display: inline-flex;

@@ -1,5 +1,5 @@
 import type { Ajustes, Evento, FechaISO, Id, Mes, Pieza } from '../modelo/tipos';
-import { aISO, diaSemana, diasDelMes, mesDeFecha, partesMes, sumarDias } from './fechas';
+import { aISO, diaSemana, diasDelMes, mesDeFecha, partesMes, sumarDias, sumarMeses } from './fechas';
 import { estadoAlMenos, ordenarPiezas, seGraba } from './piezas';
 
 /**
@@ -112,39 +112,79 @@ export function porGrabar(piezas: Pieza[], camposActivos: Ajustes['camposActivos
   );
 }
 
-export interface AvisoGrabar {
+/** Piezas de un cliente en un mes (para «Por grabar» y «Por editar»). */
+export interface GrupoPiezas {
   clienteId: Id;
-  /** Piezas sin grabar, de la más próxima a la más lejana. */
+  /** El mes actual o, en su última semana, también el siguiente. */
+  mes: Mes;
+  /** Por fecha y las que aún no tienen día al final. */
   piezas: Pieza[];
+}
+
+export interface AvisoGrabar extends GrupoPiezas {
   /** Primera grabación ya programada para ese cliente antes de la última subida. */
   grabacion: Evento | null;
 }
 
+/** Meses que miran «Por grabar» y «Por editar»: el actual y, en su última semana, también el siguiente. */
+export function mesesDeAvisos(hoy: FechaISO): Mes[] {
+  const mes = mesDeFecha(hoy);
+  return sumarDias(hoy, 7) > limites(hoy).finMes ? [mes, sumarMeses(mes, 1)] : [mes];
+}
+
+const finDeMes = (mes: Mes) => {
+  const [a, m] = partesMes(mes);
+  return aISO(a, m, diasDelMes(mes));
+};
+
+const primeraFecha = (g: GrupoPiezas) => g.piezas[0].fecha ?? '9999';
+
+/** Todo lo que cumple `entra` en los meses de los avisos (también lo retrasado y lo que no tiene día), por cliente y mes. */
+function agrupar(piezas: Pieza[], hoy: FechaISO, entra: (p: Pieza) => boolean): GrupoPiezas[] {
+  const meses = mesesDeAvisos(hoy);
+  const grupos = new Map<string, Pieza[]>();
+  for (const p of piezas) {
+    if (!entra(p) || !meses.includes(p.mes)) continue;
+    const clave = `${p.mes}|${p.clienteId}`;
+    grupos.set(clave, [...(grupos.get(clave) ?? []), p]);
+  }
+  return [...grupos.values()].map((g) => {
+    const lista = ordenarPiezas(g);
+    return { clienteId: lista[0].clienteId, mes: lista[0].mes, piezas: lista };
+  });
+}
+
 /**
- * Lo que hay que subir de hoy al domingo de la semana que viene y sigue sin
- * grabar: los reels y las historias marcadas «hay que grabarla» (carruseles,
- * publicaciones y el resto de historias no se graban). Agrupado por cliente y
- * empezando por el más urgente.
+ * Todo lo que queda por grabar del mes y, en la última semana, lo del mes
+ * siguiente. Solo cuenta lo que se graba: los reels y las historias marcadas
+ * «hay que grabarla». Primero este mes y, dentro, lo que no tiene grabación
+ * programada y lo más próximo.
  */
 export function avisosSinGrabar(piezas: Pieza[], eventos: Evento[], hoy: FechaISO): AvisoGrabar[] {
-  const { finProxima } = limites(hoy);
-  const porCliente = new Map<Id, Pieza[]>();
-  for (const p of piezas) {
-    if (!seGraba(p) || !p.fecha || p.fecha < hoy || p.fecha > finProxima || p.estado !== 'pendiente') continue;
-    porCliente.set(p.clienteId, [...(porCliente.get(p.clienteId) ?? []), p]);
-  }
-  const avisos: AvisoGrabar[] = [];
-  for (const [clienteId, lista] of porCliente) {
-    lista.sort((a, b) => a.fecha!.localeCompare(b.fecha!) || a.orden - b.orden);
-    const limite = lista[lista.length - 1].fecha!;
+  const avisos = agrupar(piezas, hoy, (p) => seGraba(p) && p.estado === 'pendiente').map((g): AvisoGrabar => {
+    // Sirve una grabación hasta la última subida; si ya pasaron todas o hay
+    // piezas sin día, cualquiera de aquí a fin de mes.
+    const ultima = g.piezas[g.piezas.length - 1].fecha;
+    const limite = ultima && ultima >= hoy ? ultima : finDeMes(g.mes);
     const grabacion =
       eventos
-        .filter((e) => e.tipo === 'grabacion' && !e.hecho && e.clienteId === clienteId && e.fecha >= hoy && e.fecha <= limite)
+        .filter((e) => e.tipo === 'grabacion' && !e.hecho && e.clienteId === g.clienteId && e.fecha >= hoy && e.fecha <= limite)
         .sort((a, b) => a.fecha.localeCompare(b.fecha))[0] ?? null;
-    avisos.push({ clienteId, piezas: lista, grabacion });
-  }
-  // Primero lo que no tiene grabación programada; dentro, lo más próximo.
+    return { ...g, grabacion };
+  });
   return avisos.sort(
-    (a, b) => Number(!!a.grabacion) - Number(!!b.grabacion) || a.piezas[0].fecha!.localeCompare(b.piezas[0].fecha!),
+    (a, b) => a.mes.localeCompare(b.mes) || Number(!!a.grabacion) - Number(!!b.grabacion) || primeraFecha(a).localeCompare(primeraFecha(b)),
   );
+}
+
+/**
+ * Lo que falta por editar (o diseñar) y ya se puede: lo grabado y lo que no
+ * se graba (historias normales, carruseles y publicaciones). Lo que aún está
+ * por grabar sale solo en «Por grabar».
+ */
+export const faltaEditar = (p: Pieza) => !estadoAlMenos(p, 'editado') && (p.estado === 'grabado' || !seGraba(p));
+
+/** Lo que queda por editar del mes y, en la última semana, lo del siguiente. */
+export function avisosSinEditar(piezas: Pieza[], hoy: FechaISO): GrupoPiezas[] {
+  return agrupar(piezas, hoy, faltaEditar).sort((a, b) => a.mes.localeCompare(b.mes) || primeraFecha(a).localeCompare(primeraFecha(b)));
 }
