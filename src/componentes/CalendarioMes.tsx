@@ -21,6 +21,8 @@ interface Props {
   onMoverPieza: (id: Id, fecha: FechaISO) => void;
   onMoverEvento: (id: Id, fecha: FechaISO) => void;
   onAnadir: (fecha: FechaISO) => void;
+  /** En el móvil, tocar un día de otro mes lleva a ese mes. */
+  onIrAMes?: (mes: Mes) => void;
 }
 
 type ItemDia = { clase: 'pieza'; pieza: Pieza } | { clase: 'evento'; evento: Evento };
@@ -205,8 +207,11 @@ function CalendarioMovil(p: Props & { porDia: Map<FechaISO, ItemDia[]> }) {
             <button
               key={f}
               className={`cal-mini-dia ${fuera ? 'cal-fuera' : ''} ${f === hoy ? 'cal-hoy' : ''} ${f === diaElegido ? 'cal-elegido' : ''} ${p.senaladas.has(f) ? 'cal-con-senal' : ''}`}
-              onClick={() => !fuera && setElegido(f)}
-              disabled={fuera}
+              onClick={() => {
+                setElegido(f);
+                if (fuera) p.onIrAMes?.(mesDeFecha(f));
+              }}
+              disabled={fuera && !p.onIrAMes}
               aria-label={`${fechaLarga(f)}: ${its.length} elementos`}
             >
               <span className="cal-num">{partesFecha(f)[2]}</span>

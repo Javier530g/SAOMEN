@@ -16,7 +16,7 @@ import { GuionesMes } from '../componentes/GuionesMes';
 import { VistaCalendario } from '../componentes/VistaCalendario';
 import { MenuExportar } from '../componentes/MenuExportar';
 import { FormularioCliente } from './Clientes';
-import { mesDeFecha, nombreMes, nombreMesCapital, sumarMeses } from '../logica/fechas';
+import { enCuadricula, mesDeFecha, nombreMes, nombreMesCapital, sumarMeses } from '../logica/fechas';
 import { cantidadesDelMes, generarMes, inicioGenerar } from '../logica/piezas';
 
 type Pestana = 'tabla' | 'calendario' | 'guiones';
@@ -36,7 +36,8 @@ export function PantallaClienteMes() {
   const [copiando, setCopiando] = useState(false);
   const [verNotas, setVerNotas] = useState(false);
   const [compacta, setCompacta] = useTablaCompacta();
-  const listo = useMesesListos(mes);
+  // También el mes siguiente, por sus primeros días en el calendario.
+  const listo = useMesesListos(mes, sumarMeses(mes, 1));
 
   const cliente = datos.clientes.find((c) => c.id === id);
   const piezas = useMemo(() => datos.piezas.filter((p) => p.clienteId === id && p.mes === mes), [datos.piezas, id, mes]);
@@ -44,6 +45,14 @@ export function PantallaClienteMes() {
     () => datos.eventos.filter((e) => e.clienteId === id && mesDeFecha(e.fecha) === mes),
     [datos.eventos, id, mes],
   );
+  // Lo de los meses vecinos que cae en los días «de fuera» del calendario.
+  const vecinos = useMemo(() => {
+    const enVista = enCuadricula(mes);
+    return {
+      piezas: datos.piezas.filter((p) => p.clienteId === id && p.mes !== mes && enVista(p.fecha)),
+      eventos: datos.eventos.filter((e) => e.clienteId === id && mesDeFecha(e.fecha) !== mes && enVista(e.fecha)),
+    };
+  }, [datos.piezas, datos.eventos, id, mes]);
   if (!cliente) return <Navigate to="/clientes" replace />;
 
   const plan = datos.planes.find((p) => p.id === cliente.planId);
@@ -196,7 +205,7 @@ export function PantallaClienteMes() {
       ) : pestana === 'tabla' ? (
         <TablaMes piezas={piezas} clienteId={cliente.id} mes={mes} compacta={compacta} />
       ) : pestana === 'calendario' ? (
-        <VistaCalendario mes={mes} piezas={piezas} eventos={eventos} clienteFijo={cliente.id} />
+        <VistaCalendario mes={mes} piezas={piezas} eventos={eventos} vecinos={vecinos} clienteFijo={cliente.id} />
       ) : (
         <GuionesMes piezas={piezas} />
       )}

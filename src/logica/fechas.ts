@@ -102,6 +102,13 @@ export function cuadriculaMes(mes: Mes): FechaISO[] {
   return dias;
 }
 
+/** ¿Se ve esa fecha en la cuadrícula del mes (incluidos los días de los meses vecinos)? */
+export function enCuadricula(mes: Mes): (f: FechaISO | null | undefined) => boolean {
+  const dias = cuadriculaMes(mes);
+  const [ini, fin] = [dias[0], dias[dias.length - 1]];
+  return (f) => !!f && f >= ini && f <= fin;
+}
+
 /**
  * Semanas que pertenecen al mes, con el mismo criterio que las semanas ISO:
  * una semana (lunes-domingo) es del mes si su jueves cae en él. Devuelve, para

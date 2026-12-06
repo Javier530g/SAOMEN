@@ -10,7 +10,7 @@ import { VistaCalendario } from '../componentes/VistaCalendario';
 import { Anadir } from '../componentes/AltaRapida';
 import { MenuExportar } from '../componentes/MenuExportar';
 import { filtrarPiezas, FILTROS_VACIOS, hayFiltros, type Filtros } from '../logica/piezas';
-import { mesDeFecha, nombreMes } from '../logica/fechas';
+import { enCuadricula, mesDeFecha, nombreMes, sumarMeses } from '../logica/fechas';
 
 /**
  * Calendario general: todos los clientes en un solo sitio (lo que antes
@@ -35,28 +35,37 @@ export function PantallaCalendario() {
     [guardados, idsActivos],
   );
 
-  const piezas = useMemo(
+  // Lo del mes y lo de los días de los meses vecinos que se ven en la cuadrícula.
+  const enVista = useMemo(() => enCuadricula(mes), [mes]);
+  const todas = useMemo(
     () =>
       filtrarPiezas(
-        datos.piezas.filter((p) => p.mes === mes && idsActivos.has(p.clienteId)),
+        datos.piezas.filter((p) => (p.mes === mes || enVista(p.fecha)) && idsActivos.has(p.clienteId)),
         filtros,
         (id) => clientes.get(id)?.nombreComercial ?? '',
       ),
-    [datos.piezas, mes, idsActivos, filtros, clientes],
+    [datos.piezas, mes, enVista, idsActivos, filtros, clientes],
   );
   // Las tareas (grabaciones…) se ocultan si se filtra por tipo o estado de pieza.
-  const eventos = useMemo(() => {
+  const todosEventos = useMemo(() => {
     if (filtros.tipos.length || filtros.estados.length) return [];
     return datos.eventos.filter(
       (e) =>
-        mesDeFecha(e.fecha) === mes &&
+        (mesDeFecha(e.fecha) === mes || enVista(e.fecha)) &&
         (!e.clienteId || idsActivos.has(e.clienteId)) &&
         (!filtros.clientes.length || (e.clienteId && filtros.clientes.includes(e.clienteId))) &&
         (!filtros.texto || e.titulo.toLowerCase().includes(filtros.texto.toLowerCase())),
     );
-  }, [datos.eventos, mes, idsActivos, filtros]);
+  }, [datos.eventos, mes, enVista, idsActivos, filtros]);
+  const piezas = useMemo(() => todas.filter((p) => p.mes === mes), [todas, mes]);
+  const eventos = useMemo(() => todosEventos.filter((e) => mesDeFecha(e.fecha) === mes), [todosEventos, mes]);
+  const vecinos = useMemo(
+    () => ({ piezas: todas.filter((p) => p.mes !== mes), eventos: todosEventos.filter((e) => mesDeFecha(e.fecha) !== mes) }),
+    [todas, todosEventos, mes],
+  );
 
-  const listo = useMesesListos(mes);
+  // También el mes siguiente, por sus primeros días.
+  const listo = useMesesListos(mes, sumarMeses(mes, 1));
 
   if (activos.length === 0) return <PrimerosPasos titulo="Calendario" />;
 
@@ -102,7 +111,7 @@ export function PantallaCalendario() {
         <Leyenda />
       </div>
 
-      {listo ? <VistaCalendario mes={mes} piezas={piezas} eventos={eventos} vista={vista} /> : <CargandoMes />}
+      {listo ? <VistaCalendario mes={mes} piezas={piezas} eventos={eventos} vecinos={vecinos} vista={vista} /> : <CargandoMes />}
 
       {anadir && <Anadir mesInicial={mes} onCerrar={() => setAnadir(false)} />}
     </div>

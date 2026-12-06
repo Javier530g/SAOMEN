@@ -3,7 +3,7 @@ import type { FechaISO, Pieza } from '../modelo/tipos';
 import { useDatos } from '../estado/DatosProvider';
 import { useTrabajo } from '../estado/Trabajo';
 import { fechaCorta, nombreMes, sumarMeses } from '../logica/fechas';
-import { conFecha, tituloVisible } from '../logica/piezas';
+import { conFecha, textoMovida, tituloVisible } from '../logica/piezas';
 import { alMesSiguiente, choqueCon, correrHueco, diasLibres, inicioSugerencias } from '../logica/mover';
 import { Modal } from './Modal';
 import { Icono, ICONO_TIPO } from './Icono';
@@ -41,7 +41,7 @@ export function MoverPieza() {
   function aDia(f: FechaISO) {
     if (!p) return;
     const movida = conFecha(p, f);
-    aplicar([movida], `Movida al ${fechaCorta(f).toLowerCase()}`);
+    aplicar([movida], textoMovida(p.mes, f));
     // Si ese día ya había algo, se avisa (y se puede mover también).
     avisarChoque(movida);
   }

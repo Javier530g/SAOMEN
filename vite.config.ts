@@ -12,7 +12,7 @@ const NOMBRE_REPOSITORIO = 'SAOMEN';
 
 /** Versión que se ve en Ajustes (fecha de publicación y commit), para saber si un dispositivo va atrasado. */
 function version() {
-  const fecha = new Date().toISOString().slice(0, 16).replace('T', ' ');
+  const fecha = new Date().toLocaleString('sv-SE', { timeZone: 'Europe/Madrid' }).slice(0, 16);
   try {
     return `${fecha} · ${execSync('git rev-parse --short HEAD', { stdio: ['ignore', 'pipe', 'ignore'] }).toString().trim()}`;
   } catch {

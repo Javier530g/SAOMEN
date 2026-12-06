@@ -16,6 +16,7 @@ import {
   mismoDiaSemana,
   nuevaPieza,
   repartir,
+  textoMovida,
 } from './piezas';
 import { domingoDePascua, semanasDelMes, sumarMeses } from './fechas';
 import { fechasDelAnio } from './fechasSenaladas';
@@ -222,5 +223,13 @@ describe('estados de cada tipo', () => {
   it('al copiar el mes se mantiene si la historia se graba', () => {
     const [copia] = copiarMes([p('historia', { grabar: true })], '2027-01');
     expect(copia.grabar).toBe(true);
+  });
+});
+
+describe('textoMovida', () => {
+  it('dice a qué mes va si cambia de mes', () => {
+    expect(textoMovida('2026-12', '2026-12-15')).toBe('Movida al mar 15 dic');
+    expect(textoMovida('2026-12', '2027-01-02')).toBe('Movida al sáb 2 ene: ahora está en enero de 2027');
+    expect(textoMovida('2027-02', '2027-01-31')).toBe('Movida al dom 31 ene: ahora está en enero');
   });
 });

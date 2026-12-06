@@ -1278,3 +1278,7 @@ textarea.celda-input { resize: none; overflow: hidden; }
 .sincronizacion-datos { display: grid; grid-template-columns: max-content 1fr; gap: 6px 16px; margin: 0; font-size: 0.9rem; }
 .sincronizacion-datos dt { color: var(--texto-2); }
 .sincronizacion-datos dd { margin: 0; overflow-wrap: anywhere; }
+
+/* Días de los meses vecinos: se ve lo que tienen, más apagado. */
+.cal-fuera .chip { opacity: 0.6; }
+.cal-fuera .chip:hover, .cal-fuera .chip:focus-visible { opacity: 1; }

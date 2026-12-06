@@ -9,7 +9,7 @@ import type {
 } from '../modelo/tipos';
 import { ESTADOS_PIEZA } from '../modelo/tipos';
 import { ETIQUETA_TIPO } from '../modelo/catalogo';
-import { aISO, diaSemana, diasDelMes, enesimoDiaSemana, hoyISO, mesDeFecha, partesFecha, partesMes, semanasDelMes } from './fechas';
+import { aISO, diaSemana, diasDelMes, enesimoDiaSemana, fechaCorta, hoyISO, mesDeFecha, nombreMes, partesFecha, partesMes, semanasDelMes } from './fechas';
 import { ahora, normalizar, nuevoId } from './util';
 
 /** Crea una pieza vacía con valores por defecto. */
@@ -316,4 +316,14 @@ export function filtrarPiezas(ps: Pieza[], f: Filtros, nombreCliente: (id: Id) =
 /** Cambia la fecha manteniendo el mes coherente (si se mueve a otro mes, la pieza pasa a ese mes). */
 export function conFecha(p: Pieza, fecha: FechaISO | null): Pieza {
   return { ...p, fecha, mes: fecha ? fecha.slice(0, 7) : p.mes };
+}
+
+/**
+ * «Movida al sáb 2 ene» y, si cambia de mes, a cuál ha ido: la pieza pasa al
+ * mes de su nueva fecha y deja de verse en el que se estaba mirando.
+ */
+export function textoMovida(mesAntes: Mes, fecha: FechaISO): string {
+  const texto = `Movida al ${fechaCorta(fecha).toLowerCase()}`;
+  const mes = mesDeFecha(fecha);
+  return mes === mesAntes ? texto : `${texto}: ahora está en ${nombreMes(mes, mes.slice(0, 4) !== mesAntes.slice(0, 4))}`;
 }

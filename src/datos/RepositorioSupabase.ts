@@ -21,8 +21,12 @@ const BORRADOS = 'borrados';
 const MARGEN_MS = 5 * 60 * 1000;
 /** Supabase guarda lo borrado 60 días; pasado este tiempo se descarga todo. */
 const MAX_SIN_SINCRONIZAR_MS = 45 * 24 * 3600 * 1000;
-/** Por seguridad, una descarga completa de vez en cuando. */
-const DESCARGA_COMPLETA_MS = 30 * 24 * 3600 * 1000;
+/**
+ * Por seguridad, una descarga completa al día: si algún cambio se escapó
+ * (tiempo real cortado mientras otra persona creaba un mes, un reloj mal
+ * puesto…), como mucho tarda un día en aparecer.
+ */
+const DESCARGA_COMPLETA_MS = 24 * 3600 * 1000;
 /** Espera antes de enviar una edición, para no escribir en cada tecla. */
 const ESPERA_MS = 500;
 /** Espera antes de guardar en el dispositivo. */

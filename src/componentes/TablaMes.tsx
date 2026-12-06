@@ -5,7 +5,7 @@ import { ETIQUETA_TIPO, etiquetaCampo, etiquetaEstado } from '../modelo/catalogo
 import { useDatos } from '../estado/DatosProvider';
 import { useTrabajo } from '../estado/Trabajo';
 import { fechaCorta, mesDeFecha } from '../logica/fechas';
-import { conEstado, conFecha, estaRetrasada, estadosDe, nuevaPieza, ordenarPiezas, tituloVisible } from '../logica/piezas';
+import { conEstado, conFecha, estaRetrasada, estadosDe, nuevaPieza, ordenarPiezas, textoMovida, tituloVisible } from '../logica/piezas';
 import { Icono, ICONO_TIPO } from './Icono';
 import { TextoAuto } from './comunes';
 import { useMedia } from './useMedia';
@@ -74,6 +74,7 @@ export function TablaMes({ piezas, clienteId, mes, compacta = false }: { piezas:
 function FilaEditable({ pieza: p, ajustes }: { pieza: Pieza; ajustes: Ajustes }) {
   const { acciones } = useDatos();
   const { abrirPieza, moverPieza } = useTrabajo();
+  const aviso = useAviso();
   const activos = ajustes.camposActivos[p.tipo];
   const ve = (c: CampoOpcional) => activos.includes(c);
   const set = (cambios: Partial<Pieza>) => acciones.guardarPieza({ ...p, ...cambios });
@@ -149,7 +150,12 @@ function FilaEditable({ pieza: p, ajustes }: { pieza: Pieza; ajustes: Ajustes })
           type="date"
           className="celda-input"
           value={p.fecha ?? ''}
-          onChange={(e) => acciones.guardarPieza(conFecha(p, e.target.value || null))}
+          onChange={(e) => {
+            const f = e.target.value || null;
+            acciones.guardarPieza(conFecha(p, f));
+            // Pasa al mes de su nueva fecha y sale de esta tabla.
+            if (f && mesDeFecha(f) !== p.mes) aviso(textoMovida(p.mes, f), 'ok', () => acciones.guardarPieza(p));
+          }}
           aria-label="Fecha"
         />
         <span className={`fecha-texto ${retrasada ? 'texto-retrasada' : ''}`}>

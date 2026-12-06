@@ -395,6 +395,34 @@ describe('RepositorioSupabase', () => {
     repo.cerrar();
   });
 
+  it('lo que se escapó al descargar solo los cambios llega con la descarga completa del día', async () => {
+    const sb = falsoSupabase();
+    const copia = copiaEnMemoria();
+    await new RepositorioSupabase(sb.db, 'sao', copia).cargarTodo(); // siembra
+    await espera(200);
+    await new RepositorioSupabase(sb.db, 'sao', copia).cargarTodo();
+    await espera(200);
+    // Un registro que la descarga de cambios no ve (p. ej. con la hora mal puesta).
+    const [a] = [...sb.tabla.values()].filter((f) => f.coleccion === 'planes');
+    const escapado = { ...(a.datos as { id: string }), id: 'escapado', nombre: 'Escapado' };
+    sb.tabla.set('sao|planes|escapado', { espacio: 'sao', coleccion: 'planes', id: 'escapado', datos: escapado, origen: 'otra', actualizado: '2020-01-01T00:00:00.000Z' });
+    const tiene = async (repo: RepositorioSupabase) => (await repo.planes.listar()).some((p) => p.id === 'escapado');
+
+    const hoy = new RepositorioSupabase(sb.db, 'sao', copia);
+    await hoy.cargarTodo();
+    await espera(50);
+    expect(await tiene(hoy)).toBe(false);
+    hoy.cerrar();
+
+    const ahora = Date.now();
+    vi.spyOn(Date, 'now').mockReturnValue(ahora + 25 * 3600 * 1000);
+    const manana = new RepositorioSupabase(sb.db, 'sao', copia);
+    await manana.cargarTodo();
+    await espera(50);
+    expect(await tiene(manana)).toBe(true);
+    manana.cerrar();
+  });
+
   it('«Sincronizar ahora» lo vuelve a descargar todo', async () => {
     const sb = falsoSupabase();
     const copia = copiaEnMemoria();
