@@ -11,6 +11,9 @@
   gap: 8px 14px;
 }
 .cabecera h1 { margin-right: auto; }
+/* Flecha para volver: pegada al borde, delante del título. */
+.boton-atras { flex: none; margin-left: -8px; margin-right: -6px; }
+.cabecera-cliente .boton-atras { margin-right: 0; }
 .cabecera-acciones { display: flex; gap: 8px; flex-wrap: wrap; }
 @media (max-width: 719px) {
   .cabecera .selector-mes { order: 3; width: 100%; justify-content: space-between; }
@@ -329,7 +332,6 @@
 
 /* ---------- Mes del cliente ---------- */
 
-.cabecera-cliente .boton-icono { margin-left: -8px; }
 .cabecera-cliente-nombre { margin-right: auto; min-width: 0; }
 .cabecera-cliente-nombre h1 { display: flex; align-items: center; gap: 8px; }
 .cabecera-cliente h1 { margin-right: 0; }

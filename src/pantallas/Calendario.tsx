@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react';
+import { Atras, usePorSesion } from '../estado/Navegacion';
 import { useClientesPorId, useDatos, useMesesListos } from '../estado/DatosProvider';
 import { useTrabajo } from '../estado/Trabajo';
 import { CargandoMes, BarraProgreso, SelectorMes } from '../componentes/comunes';
@@ -19,8 +20,8 @@ export function PantallaCalendario() {
   const { datos } = useDatos();
   const { mes, setMes } = useTrabajo();
   const clientes = useClientesPorId();
-  const [filtros, setFiltros] = useState<Filtros>(FILTROS_VACIOS);
-  const [vista, setVista] = useState<'calendario' | 'lista'>('calendario');
+  const [guardados, setFiltros] = usePorSesion<Filtros>('calendario:filtros', FILTROS_VACIOS);
+  const [vista, setVista] = usePorSesion<'calendario' | 'lista'>('calendario:vista', 'calendario');
   const [anadir, setAnadir] = useState(false);
 
   const activos = useMemo(
@@ -28,6 +29,11 @@ export function PantallaCalendario() {
     [datos.clientes],
   );
   const idsActivos = useMemo(() => new Set(activos.map((c) => c.id)), [activos]);
+  // Un cliente archivado o borrado deja de filtrar.
+  const filtros = useMemo(
+    () => ({ ...guardados, clientes: guardados.clientes.filter((id) => idsActivos.has(id)) }),
+    [guardados, idsActivos],
+  );
 
   const piezas = useMemo(
     () =>
@@ -57,6 +63,7 @@ export function PantallaCalendario() {
   return (
     <div className="pantalla">
       <header className="cabecera">
+        <Atras />
         <h1>Calendario</h1>
         <SelectorMes mes={mes} onCambiar={setMes} />
         <div className="cabecera-acciones">

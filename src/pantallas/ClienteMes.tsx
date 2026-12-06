@@ -1,5 +1,6 @@
 import { useMemo, useState, type CSSProperties } from 'react';
-import { Link, Navigate, useParams, useSearchParams } from 'react-router-dom';
+import { Navigate, useParams, useSearchParams } from 'react-router-dom';
+import { Atras } from '../estado/Navegacion';
 import type { Cliente, Mes } from '../modelo/tipos';
 import { ESTADOS_MES } from '../modelo/tipos';
 import { ETIQUETA_ESTADO_MES } from '../modelo/catalogo';
@@ -54,9 +55,7 @@ export function PantallaClienteMes() {
   return (
     <div className="pantalla" style={{ '--color-cliente': cliente.color } as CSSProperties}>
       <header className="cabecera cabecera-cliente">
-        <Link to="/clientes" className="boton-icono" aria-label="Volver a clientes">
-          <Icono nombre="izq" />
-        </Link>
+        <Atras alternativa="/clientes" />
         <div className="cabecera-cliente-nombre">
           <h1>
             <span className="punto-cliente" /> {cliente.nombreComercial}

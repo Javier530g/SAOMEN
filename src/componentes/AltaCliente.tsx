@@ -1,8 +1,7 @@
 import { useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useIr } from '../estado/Navegacion';
 import type { Cliente, FechaISO, Mes, Pieza } from '../modelo/tipos';
 import { useDatos } from '../estado/DatosProvider';
-import { useTrabajo } from '../estado/Trabajo';
 import { generarMes } from '../logica/piezas';
 import { fechaLarga, hoyISO, mesActual, nombreMesCapital, sumarMeses } from '../logica/fechas';
 import { nuevoId } from '../logica/util';
@@ -19,8 +18,7 @@ import { useAviso } from './Avisos';
  */
 export function AltaCliente({ cliente, onTerminar }: { cliente: Cliente; onTerminar: () => void }) {
   const { datos, acciones } = useDatos();
-  const { setMes } = useTrabajo();
-  const navegar = useNavigate();
+  const ir = useIr();
   const aviso = useAviso();
   const plan = datos.planes.find((p) => p.id === cliente.planId);
   const [paso, setPaso] = useState<'mes' | 'grabacion'>(plan ? 'mes' : 'grabacion');
@@ -51,8 +49,7 @@ export function AltaCliente({ cliente, onTerminar }: { cliente: Cliente; onTermi
     }
     const partes = [creadas && `${creadas.n} piezas creadas`, grabacion && `grabación el ${fechaLarga(grabacion).toLowerCase()}`].filter(Boolean);
     aviso(`${cliente.nombreComercial} listo${partes.length ? `: ${partes.join(' y ')}` : ''}`, 'ok');
-    setMes(creadas?.mes ?? actual);
-    navegar(`/clientes/${cliente.id}`);
+    ir(`/clientes/${cliente.id}`, creadas?.mes ?? actual);
     onTerminar();
   }
 

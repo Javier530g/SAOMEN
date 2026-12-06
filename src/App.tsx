@@ -1,6 +1,7 @@
 import { NavLink, Navigate, Route, Routes } from 'react-router-dom';
 import { Icono, type NombreIcono } from './componentes/Icono';
 import { TrabajoProvider } from './estado/Trabajo';
+import { MemoriaNavegacion } from './estado/Navegacion';
 import { useSesion } from './estado/Acceso';
 import { FichaPieza } from './pantallas/FichaPieza';
 import { FichaEvento } from './pantallas/FichaEvento';
@@ -24,6 +25,7 @@ const NAV: { a: string; texto: string; icono: NombreIcono }[] = [
 export default function App() {
   return (
     <TrabajoProvider>
+      <MemoriaNavegacion />
       <div className="app">
         <nav className="nav" aria-label="Principal">
           <div className="nav-marca">

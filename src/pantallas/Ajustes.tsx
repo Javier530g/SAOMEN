@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { Atras } from '../estado/Navegacion';
 import type { Ajustes, CampoOpcional, TipoPieza } from '../modelo/tipos';
 import { CAMPOS_OPCIONALES, TIPOS_PIEZA } from '../modelo/tipos';
 import { CAMPOS, ETIQUETA_TIPO } from '../modelo/catalogo';
@@ -24,6 +25,7 @@ export function PantallaAjustes() {
   return (
     <div className="pantalla ajustes">
       <header className="cabecera">
+        <Atras />
         <h1>Ajustes</h1>
       </header>
       <SeccionCuenta />

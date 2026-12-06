@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { Atras } from '../estado/Navegacion';
 import type { Plan } from '../modelo/tipos';
 import { useDatos } from '../estado/DatosProvider';
 import { useTrabajo } from '../estado/Trabajo';
@@ -58,6 +59,7 @@ export function PantallaPlanes() {
   return (
     <div className="pantalla">
       <header className="cabecera">
+        <Atras />
         <h1>Planes</h1>
         <div className="cabecera-acciones">
           <button className="boton boton-primario" onClick={() => setEditando(nuevo())}>

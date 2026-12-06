@@ -1,5 +1,5 @@
 import { useMemo, useState, type CSSProperties, type ReactNode } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { Atras, useIr } from '../estado/Navegacion';
 import type { Cliente, Id, Mes, MiembroEquipo, Pieza, TipoPieza } from '../modelo/tipos';
 import { TIPOS_PIEZA } from '../modelo/tipos';
 import { ETIQUETA_TIPO, ETIQUETA_TIPO_EVENTO, ETIQUETA_TIPO_PLURAL, etiquetaEstado } from '../modelo/catalogo';
@@ -33,10 +33,10 @@ const VISIBLES = 3;
  */
 export function PantallaHoy() {
   const { datos, acciones } = useDatos();
-  const { abrirPieza, abrirEvento, setMes } = useTrabajo();
+  const { abrirPieza, abrirEvento } = useTrabajo();
   const clientes = useClientesPorId();
   const aviso = useAviso();
-  const navigate = useNavigate();
+  const ir = useIr();
   const [anadir, setAnadir] = useState(false);
   const [programar, setProgramar] = useState<Id | null>(null);
   const [yo, setYo] = useFiltroPersona();
@@ -80,15 +80,8 @@ export function PantallaHoy() {
     aviso((await copiarTexto(p.copy)) ? 'Copy copiado' : 'No se ha podido copiar', 'ok');
   }
 
-  function irAGuiones(clienteId: Id, mes: Mes) {
-    setMes(mes);
-    navigate(`/clientes/${clienteId}?vista=guiones`);
-  }
-
-  function irAlMes(clienteId: Id, mes: Mes) {
-    setMes(mes);
-    navigate(`/clientes/${clienteId}`);
-  }
+  const irAGuiones = (clienteId: Id, mes: Mes) => ir(`/clientes/${clienteId}?vista=guiones`, mes);
+  const irAlMes = (clienteId: Id, mes: Mes) => ir(`/clientes/${clienteId}`, mes);
 
   /** Botones a la derecha de la fila: copiar el copy o ir a los guiones. */
   function accionesDe(it: ItemAgenda): ReactNode {
@@ -144,6 +137,7 @@ export function PantallaHoy() {
   return (
     <div className="pantalla pantalla-hoy">
       <header className="cabecera">
+        <Atras />
         <div className="hoy-titulo">
           <h1>Hoy</h1>
           <span className="tenue">
@@ -256,10 +250,7 @@ export function PantallaHoy() {
 
         <button
           className="hoy-mes hoy-ancha"
-          onClick={() => {
-            setMes(mes);
-            navigate('/calendario');
-          }}
+          onClick={() => ir('/calendario', mes)}
         >
           <Icono nombre="calendario" tam={22} />
           <span className="hoy-mes-texto">

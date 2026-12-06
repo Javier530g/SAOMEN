@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useIr } from '../estado/Navegacion';
 import type { Evento } from '../modelo/tipos';
 import { TIPOS_EVENTO } from '../modelo/tipos';
 import { ETIQUETA_TIPO_EVENTO } from '../modelo/catalogo';
@@ -18,9 +18,9 @@ import { mesDeFecha } from '../logica/fechas';
 /** Ficha de una tarea de producción (grabación, reunión, entrega…). */
 export function FichaEvento() {
   const { datos, acciones } = useDatos();
-  const { eventoAbierto, abrirEvento, setMes } = useTrabajo();
+  const { eventoAbierto, abrirEvento } = useTrabajo();
   const aviso = useAviso();
-  const navigate = useNavigate();
+  const ir = useIr();
   const [borrador, setBorrador] = useState<Evento | null>(null);
   const [previo, setPrevio] = useState(eventoAbierto);
 
@@ -96,8 +96,7 @@ export function FichaEvento() {
             className="boton boton-suave campo-completo"
             onClick={() => {
               cerrar();
-              setMes(mesDeFecha(e.fecha));
-              navigate(`/clientes/${e.clienteId}?vista=guiones`);
+              ir(`/clientes/${e.clienteId}?vista=guiones`, mesDeFecha(e.fecha));
             }}
           >
             <Icono nombre="guion" tam={18} /> Guiones por grabar ({nGuiones})

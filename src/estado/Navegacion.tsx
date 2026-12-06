@@ -1,0 +1,168 @@
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { useLocation, useNavigate, useNavigationType } from 'react-router-dom';
+import type { Mes } from '../modelo/tipos';
+import { Icono } from '../componentes/Icono';
+import { useTrabajo } from './Trabajo';
+
+/**
+ * Navegación entre páginas, siempre igual:
+ *
+ * - Al entrar en una página desde otra (un aviso de Hoy, una tarjeta de
+ *   cliente…) se usa `useIr()`. Esa página muestra arriba la flecha
+ *   `<Atras />`, que vuelve exactamente a donde se estaba.
+ * - Las pestañas de la barra (Hoy, Calendario, Clientes…) son el punto de
+ *   partida: ahí no hay flecha.
+ * - Al volver (con la flecha o con el «atrás» del móvil) cada página recupera
+ *   su scroll y el mes que tenía. Al entrar en una página nueva se empieza
+ *   arriba del todo.
+ */
+
+interface EstadoNavegacion {
+  /** Se llegó desde otra página de la app: hay a dónde volver. */
+  atras?: boolean;
+}
+
+interface Recuerdo {
+  y: number;
+  mes: Mes;
+}
+
+const CLAVE = 'saomen:sesion:navegacion';
+const MAX_RECUERDOS = 50;
+
+function leerRecuerdos(): Map<string, Recuerdo> {
+  try {
+    return new Map(JSON.parse(sessionStorage.getItem(CLAVE) ?? '[]') as [string, Recuerdo][]);
+  } catch {
+    return new Map();
+  }
+}
+const recuerdos = leerRecuerdos();
+function recordar(clave: string, r: Recuerdo) {
+  recuerdos.delete(clave);
+  recuerdos.set(clave, r);
+  while (recuerdos.size > MAX_RECUERDOS) recuerdos.delete(recuerdos.keys().next().value!);
+  try {
+    sessionStorage.setItem(CLAVE, JSON.stringify([...recuerdos]));
+  } catch {
+    // Sin sessionStorage solo se pierde el recuerdo al recargar.
+  }
+}
+
+/** Lleva el scroll a `y`; si la página aún se está pintando y no llega, lo reintenta un momento. */
+function desplazarA(y: number) {
+  window.scrollTo(0, y);
+  if (y === 0) return;
+  let intentos = 0;
+  const reintentar = () => {
+    if (Math.abs(window.scrollY - y) < 2 || ++intentos > 30) return;
+    window.scrollTo(0, y);
+    requestAnimationFrame(reintentar);
+  };
+  requestAnimationFrame(reintentar);
+}
+
+/**
+ * Apunta el scroll y el mes de cada página mientras se está en ella y los
+ * recupera al volver. Va una sola vez, dentro del router y de TrabajoProvider.
+ */
+export function MemoriaNavegacion() {
+  const location = useLocation();
+  const tipo = useNavigationType();
+  const { mes, setMes } = useTrabajo();
+  const actual = useRef({ clave: location.key, y: window.scrollY, mes });
+
+  useEffect(() => {
+    // El navegador no debe poner el scroll por su cuenta: lo hace esta memoria.
+    if ('scrollRestoration' in history) history.scrollRestoration = 'manual';
+    const alDesplazar = () => (actual.current.y = window.scrollY);
+    window.addEventListener('scroll', alDesplazar, { passive: true });
+    return () => window.removeEventListener('scroll', alDesplazar);
+  }, []);
+
+  // El mes que se ve en la página actual (cambia con el selector de mes).
+  useEffect(() => {
+    if (actual.current.clave === location.key) actual.current.mes = mes;
+  }, [mes, location.key]);
+
+  useLayoutEffect(() => {
+    const previa = actual.current;
+    if (previa.clave === location.key) return;
+    recordar(previa.clave, { y: previa.y, mes: previa.mes });
+    const vuelta = tipo === 'POP' ? recuerdos.get(location.key) : undefined;
+    actual.current = { clave: location.key, y: vuelta?.y ?? 0, mes: vuelta?.mes ?? mes };
+    if (vuelta && vuelta.mes !== mes) setMes(vuelta.mes);
+    desplazarA(vuelta?.y ?? 0);
+    // Solo al cambiar de página.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [location.key]);
+
+  return null;
+}
+
+/** Ir a otra página de la app dejando la flecha para volver. Con `mes`, la página se abre en ese mes. */
+export function useIr() {
+  const navigate = useNavigate();
+  const { setMes } = useTrabajo();
+  return useCallback(
+    (ruta: string, mes?: Mes) => {
+      if (mes) setMes(mes);
+      navigate(ruta, { state: { atras: true } satisfies EstadoNavegacion });
+    },
+    [navigate, setMes],
+  );
+}
+
+/** Estado para un `<Link>`: la página de destino muestra la flecha para volver. */
+export const CON_ATRAS: EstadoNavegacion = { atras: true };
+
+/**
+ * Flecha para volver a donde se estaba. Si se llegó a la página directamente
+ * (enlace, recarga sin historial…) lleva a `alternativa`; sin ella no se
+ * muestra (las pestañas principales no la necesitan).
+ */
+export function Atras({ alternativa }: { alternativa?: string }) {
+  const location = useLocation();
+  const navigate = useNavigate();
+  const puedeVolver = (location.state as EstadoNavegacion | null)?.atras === true && window.history.length > 1;
+  if (!puedeVolver && !alternativa) return null;
+  return (
+    <button
+      type="button"
+      className="boton-icono boton-atras"
+      aria-label="Volver"
+      title="Volver"
+      onClick={() => (puedeVolver ? navigate(-1) : navigate(alternativa!, { replace: true }))}
+    >
+      <Icono nombre="volver" />
+    </button>
+  );
+}
+
+/**
+ * Como useState, pero se recuerda durante la sesión: al volver a la página
+ * (o cambiar de pestaña y regresar) sigue como se dejó (filtros, vista…).
+ */
+export function usePorSesion<T>(clave: string, inicial: T): [T, (v: T) => void] {
+  const k = `saomen:sesion:${clave}`;
+  const [valor, setValor] = useState<T>(() => {
+    try {
+      const guardado = sessionStorage.getItem(k);
+      return guardado === null ? inicial : (JSON.parse(guardado) as T);
+    } catch {
+      return inicial;
+    }
+  });
+  const cambiar = useCallback(
+    (v: T) => {
+      setValor(v);
+      try {
+        sessionStorage.setItem(k, JSON.stringify(v));
+      } catch {
+        // Sin sessionStorage se recuerda solo mientras la página está abierta.
+      }
+    },
+    [k],
+  );
+  return [valor, cambiar];
+}

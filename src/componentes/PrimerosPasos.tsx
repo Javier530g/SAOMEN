@@ -1,4 +1,5 @@
 import { Link } from 'react-router-dom';
+import { Atras, CON_ATRAS } from '../estado/Navegacion';
 import { Icono } from './Icono';
 import { Vacio } from './comunes';
 
@@ -7,10 +8,11 @@ export function PrimerosPasos({ titulo }: { titulo: string }) {
   return (
     <div className="pantalla">
       <header className="cabecera">
+        <Atras />
         <h1>{titulo}</h1>
       </header>
       <Vacio titulo="Sin clientes todavía">
-        <Link to="/clientes" className="boton boton-primario">
+        <Link to="/clientes" state={CON_ATRAS} className="boton boton-primario">
           <Icono nombre="clientes" /> Crear cliente
         </Link>
       </Vacio>

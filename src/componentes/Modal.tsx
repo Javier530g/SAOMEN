@@ -72,7 +72,7 @@ export function Modal({
         <header className={`modal-cabecera ${onAtras ? 'con-atras' : ''}`}>
           {onAtras && (
             <button className="boton-icono" onClick={onAtras} aria-label="Volver">
-              <Icono nombre="izq" />
+              <Icono nombre="volver" />
             </button>
           )}
           <div className="modal-titulo">{titulo}</div>

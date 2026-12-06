@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link } from 'react-router-dom';
+import { Atras, CON_ATRAS, useIr, usePorSesion } from '../estado/Navegacion';
 import type { Cliente } from '../modelo/tipos';
 import { COLORES_CLIENTE, ETIQUETA_ESTADO_MES } from '../modelo/catalogo';
 import { useDatos, useMesesListos } from '../estado/DatosProvider';
@@ -22,11 +23,11 @@ export function PantallaClientes() {
   const { generar } = useAccionesMes();
   const confirmar = useConfirmar();
   const aviso = useAviso();
-  const navegar = useNavigate();
+  const ir = useIr();
   const [editando, setEditando] = useState<Cliente | null>(null);
   const [alta, setAlta] = useState<Cliente | null>(null);
-  const [verArchivados, setVerArchivados] = useState(false);
-  const [busqueda, setBusqueda] = useState('');
+  const [verArchivados, setVerArchivados] = usePorSesion('clientes:archivados', false);
+  const [busqueda, setBusqueda] = usePorSesion('clientes:busqueda', '');
   const listo = useMesesListos(mes);
 
   const archivados = datos.clientes.filter((c) => !c.activo).length;
@@ -80,6 +81,7 @@ export function PantallaClientes() {
   return (
     <div className="pantalla">
       <header className="cabecera">
+        <Atras />
         <h1>Clientes</h1>
         <SelectorMes mes={mes} onCambiar={setMes} />
         <div className="cabecera-acciones">
@@ -134,7 +136,7 @@ export function PantallaClientes() {
                 key={c.id}
                 className="tarjeta tarjeta-cliente"
                 style={{ '--color-cliente': c.color } as React.CSSProperties}
-                onClick={() => navegar(`/clientes/${c.id}`)}
+                onClick={() => ir(`/clientes/${c.id}`)}
               >
                 <div className="tarjeta-cliente-cabecera">
                   <span className="punto-cliente" />
@@ -292,7 +294,7 @@ export function FormularioCliente({
 
 export function EnlaceCliente({ cliente }: { cliente: Cliente }) {
   return (
-    <Link to={`/clientes/${cliente.id}`} className="enlace-cliente" style={{ '--color-cliente': cliente.color } as React.CSSProperties}>
+    <Link to={`/clientes/${cliente.id}`} state={CON_ATRAS} className="enlace-cliente" style={{ '--color-cliente': cliente.color } as React.CSSProperties}>
       <span className="punto-cliente" />
       {cliente.nombreComercial}
     </Link>
