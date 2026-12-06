@@ -7,6 +7,7 @@ import { FichaPieza } from './pantallas/FichaPieza';
 import { FichaEvento } from './pantallas/FichaEvento';
 import { MoverPieza } from './componentes/MoverPieza';
 import { GrabacionHecha } from './componentes/GrabacionHecha';
+import { useAviso } from './componentes/Avisos';
 import { Isotipo } from './componentes/Isotipo';
 import { PantallaHoy } from './pantallas/Hoy';
 import { PantallaCalendario } from './pantallas/Calendario';
@@ -63,20 +64,62 @@ export default function App() {
   );
 }
 
-/** Sin cobertura: se sigue trabajando con la copia del dispositivo y se avisa de lo pendiente. */
+/**
+ * Aviso cuando lo que se hace no llega a Supabase: sin cobertura (se envía
+ * solo al volver), con la sesión caducada o si Supabase rechaza los cambios.
+ */
 function BandaConexion() {
-  const { conexion } = useSesion();
-  if (!conexion || conexion.enLinea) return null;
-  const n = conexion.pendientes;
+  const { conexion, volverAEntrar, sincronizarAhora } = useSesion();
+  const aviso = useAviso();
+  if (!conexion) return null;
+  const { enLinea, pendientes: n, fallo } = conexion;
+  const cambios = n === 1 ? '1 cambio' : `${n} cambios`;
+  if (!enLinea) {
+    return (
+      <div className="banda-conexion" role="status">
+        <Icono nombre="alerta" tam={16} />
+        <span>
+          <b>Sin conexión.</b>{' '}
+          {n
+            ? `${n === 1 ? '1 cambio se enviará' : `${n} cambios se enviarán`} en cuanto vuelva la red.`
+            : 'Puedes seguir trabajando: se guarda en este dispositivo.'}
+        </span>
+      </div>
+    );
+  }
+  if (!fallo) return null;
+  const reintentar = () =>
+    sincronizarAhora?.().then(
+      () => aviso('Sincronizado'),
+      (e: unknown) => aviso(e instanceof Error ? e.message : 'No se ha podido sincronizar', 'error'),
+    );
   return (
-    <div className="banda-conexion" role="status">
+    <div className="banda-conexion banda-conexion-fallo" role="alert">
       <Icono nombre="alerta" tam={16} />
       <span>
-        <b>Sin conexión.</b>{' '}
-        {n
-          ? `${n === 1 ? '1 cambio se enviará' : `${n} cambios se enviarán`} en cuanto vuelva la red.`
-          : 'Puedes seguir trabajando: se guarda en este dispositivo.'}
+        {fallo.tipo === 'sesion' ? (
+          <>
+            <b>La sesión ha caducado.</b> {n ? `${cambios} sin guardar en la nube: ` : ''}vuelve a entrar para que el resto vea lo que haces.
+          </>
+        ) : fallo.tipo === 'permiso' ? (
+          <>
+            <b>Esta cuenta no puede guardar en el equipo.</b> {n ? `${cambios} sin guardar en la nube. ` : ''}Revisa que su email esté en la lista de acceso.
+          </>
+        ) : (
+          <>
+            <b>{n ? `${cambios} no se han podido guardar en la nube.` : 'No se ha podido sincronizar.'}</b> Se reintenta solo.
+          </>
+        )}
       </span>
+      {fallo.tipo === 'sesion' && volverAEntrar ? (
+        <button className="boton boton-pequeno" onClick={volverAEntrar}>
+          Volver a entrar
+        </button>
+      ) : fallo.tipo === 'otro' && sincronizarAhora ? (
+        <button className="boton boton-pequeno" onClick={reintentar}>
+          Reintentar
+        </button>
+      ) : null}
     </div>
   );
 }

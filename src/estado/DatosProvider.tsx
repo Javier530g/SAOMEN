@@ -1,6 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import type { Ajustes, Cliente, DatosApp, EstadoMes, Evento, Id, Mes, MesCliente, Pieza, Plan } from '../modelo/tipos';
 import { crearRepositorio, type Repositorio } from '../datos';
+import { queFalta, totalFaltan } from '../datos/combinar';
 import { ahora, upsert, upsertVarios } from '../logica/util';
 import { useAviso } from '../componentes/Avisos';
 import { sumarMeses } from '../logica/fechas';
@@ -24,6 +25,8 @@ interface Acciones {
   eliminarEvento(id: Id): void;
   guardarAjustes(a: Ajustes): void;
   reemplazarTodo(d: DatosApp): Promise<void>;
+  /** Añade lo de `d` que no exista aún, sin borrar ni pisar nada. Devuelve cuánto ha añadido. */
+  anadirQueFalte(d: DatosApp): Promise<number>;
 }
 
 interface Valor {
@@ -176,6 +179,21 @@ export function DatosProvider({ children, repositorio }: { children: ReactNode; 
       async reemplazarTodo(nuevos) {
         await repo.reemplazarTodo(nuevos);
         await recargar();
+      },
+      async anadirQueFalte(otros) {
+        // Contra todo, también los meses antiguos que no están cargados.
+        const actual = repo.cargarCompleto ? await repo.cargarCompleto() : datosRef.current;
+        if (!actual) return 0;
+        const f = queFalta(actual, otros);
+        await Promise.all([
+          f.planes.length && repo.planes.guardarVarios(f.planes),
+          f.clientes.length && repo.clientes.guardarVarios(f.clientes),
+          f.meses.length && repo.meses.guardarVarios(f.meses),
+          f.piezas.length && repo.piezas.guardarVarios(f.piezas),
+          f.eventos.length && repo.eventos.guardarVarios(f.eventos),
+        ]);
+        await recargar();
+        return totalFaltan(f);
       },
     };
   }, [repo, recargar, aviso]);

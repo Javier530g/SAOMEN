@@ -144,6 +144,10 @@ textarea {
   line-height: 1.35;
 }
 .banda-conexion svg { flex: none; color: color-mix(in srgb, var(--e-grabado) 60%, var(--texto)); }
+.banda-conexion span { flex: 1; }
+.banda-conexion .boton { flex: none; }
+.banda-conexion-fallo { background: color-mix(in srgb, var(--peligro) 14%, var(--superficie)); }
+.banda-conexion-fallo svg { color: var(--peligro); }
 
 .oculto-visual {
   position: absolute !important;

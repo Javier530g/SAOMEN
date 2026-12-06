@@ -64,22 +64,22 @@ function SeccionCuenta() {
     );
   }
 
+  // Solo añade: lo que ya está en la nube (de cualquiera del equipo) no se toca.
   async function subir() {
     if (!locales) return;
     const ok = await confirmar({
       titulo: 'Subir los datos de este navegador',
       mensaje: (
         <>
-          Se reemplazará lo que hay en la nube por los datos de este navegador: {locales.clientes.length} clientes y{' '}
-          {locales.piezas.length} piezas. <b>Lo verán todas las personas del equipo.</b>
+          Se añadirá a la nube lo de este navegador que aún no esté ({locales.clientes.length} clientes y{' '}
+          {locales.piezas.length} piezas en total). No se borra ni se cambia nada de lo que ya hay. <b>Lo verá todo el equipo.</b>
         </>
       ),
-      aceptar: 'Subir y reemplazar',
-      peligro: true,
+      aceptar: 'Añadir lo que falte',
     });
     if (!ok) return;
-    await acciones.reemplazarTodo(locales);
-    aviso('Datos subidos a la nube');
+    const n = await acciones.anadirQueFalte(locales);
+    aviso(n ? `Añadido a la nube: ${n} ${n === 1 ? 'elemento' : 'elementos'}` : 'Ya estaba todo en la nube');
     setLocales(null);
   }
 
@@ -108,7 +108,90 @@ function SeccionCuenta() {
           </button>
         </div>
       )}
+      <Sincronizacion />
     </section>
+  );
+}
+
+/** «hace 3 min», «hace 2 h»… */
+function haceCuanto(iso: string, ahora: number) {
+  const s = Math.max(0, Math.round((ahora - Date.parse(iso)) / 1000));
+  if (s < 45) return 'hace unos segundos';
+  const min = Math.round(s / 60);
+  if (min < 60) return `hace ${min} min`;
+  const h = Math.round(min / 60);
+  if (h < 24) return `hace ${h} h`;
+  const d = Math.round(h / 24);
+  return `hace ${d} ${d === 1 ? 'día' : 'días'}`;
+}
+
+/**
+ * Si este dispositivo está al día con el resto del equipo, y un botón para
+ * forzarlo (envía lo pendiente y lo vuelve a descargar todo).
+ */
+function Sincronizacion() {
+  const { conexion, sincronizarAhora } = useSesion();
+  const aviso = useAviso();
+  const [trabajando, setTrabajando] = useState(false);
+  const [ahora, setAhora] = useState(() => Date.now());
+  useEffect(() => {
+    const reloj = setInterval(() => setAhora(Date.now()), 15000);
+    return () => clearInterval(reloj);
+  }, []);
+  if (!conexion) return null;
+  const { enLinea, pendientes: n, alDia, fallo, tiempoReal } = conexion;
+
+  async function sincronizar() {
+    if (!sincronizarAhora) return;
+    setTrabajando(true);
+    try {
+      await sincronizarAhora();
+      aviso('Sincronizado: tienes lo último del equipo');
+    } catch (e) {
+      aviso(e instanceof Error ? e.message : 'No se ha podido sincronizar', 'error');
+    } finally {
+      setTrabajando(false);
+      setAhora(Date.now());
+    }
+  }
+
+  const estado = !enLinea
+    ? 'Sin conexión'
+    : fallo?.tipo === 'sesion'
+      ? 'Sesión caducada'
+      : fallo?.tipo === 'permiso'
+        ? 'Sin permiso para guardar'
+        : fallo
+          ? 'Con errores'
+          : 'Conectado';
+  const mal = !enLinea || !!fallo;
+
+  return (
+    <div className="sincronizacion">
+      <h3>Sincronización</h3>
+      <dl className="sincronizacion-datos">
+        <dt>Estado</dt>
+        <dd className={mal ? 'texto-retrasada' : ''}>{estado}</dd>
+        <dt>Al día</dt>
+        <dd>{alDia ? haceCuanto(alDia, ahora) : 'Todavía no'}</dd>
+        <dt>Sin enviar</dt>
+        <dd className={n ? 'texto-retrasada' : ''}>{n ? `${n} ${n === 1 ? 'cambio' : 'cambios'}` : 'Nada'}</dd>
+        <dt>Tiempo real</dt>
+        <dd>{tiempoReal ? 'Conectado' : 'Sin conectar: se pone al día cada minuto'}</dd>
+        <dt>Versión</dt>
+        <dd>{__VERSION__}</dd>
+      </dl>
+      {fallo && <p className="pequeno texto-retrasada">{fallo.mensaje}</p>}
+      <div className="fila-botones-izq">
+        <button className="boton boton-pequeno" onClick={sincronizar} disabled={trabajando || !sincronizarAhora}>
+          <Icono nombre="sincronizar" tam={16} /> {trabajando ? 'Sincronizando…' : 'Sincronizar ahora'}
+        </button>
+      </div>
+      <p className="tenue pequeno">
+        Si alguien no ve lo mismo que tú, que pulse «Sincronizar ahora» y compare la versión: si es más antigua, que cierre y
+        vuelva a abrir la app.
+      </p>
+    </div>
   );
 }
 

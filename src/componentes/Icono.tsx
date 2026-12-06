@@ -40,6 +40,7 @@ const TRAZOS = {
   hoy: 'M4 6h16v14H4zM4 10h16M8 3v4M16 3v4M12 13v4',
   archivo: 'M3 5h18v4H3zM5 9v11h14V9M10 13h4',
   pantalla: 'M4 4h6M4 4v6M20 4h-6M20 4v6M4 20h6M4 20v-6M20 20h-6M20 20v-6',
+  sincronizar: 'M20 11a8 8 0 0 0-14.3-4.9L4 8M4 3v5h5M4 13a8 8 0 0 0 14.3 4.9L20 16M20 21v-5h-5',
 } as const;
 
 export type NombreIcono = keyof typeof TRAZOS;

@@ -1269,3 +1269,12 @@ textarea.celda-input { resize: none; overflow: hidden; }
 .grabacion-hecha-fila > svg { flex: none; color: var(--texto-2); }
 .grabacion-hecha-titulo { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .grabacion-hecha-fila .tenue { flex: none; font-size: 0.85rem; }
+
+/* ---------- Ajustes: sincronización ---------- */
+
+.sincronizacion { display: flex; flex-direction: column; gap: 10px; padding-top: 12px; border-top: 1px solid var(--borde); }
+.sincronizacion h3 { margin: 0; }
+.sincronizacion p { margin: 0; }
+.sincronizacion-datos { display: grid; grid-template-columns: max-content 1fr; gap: 6px 16px; margin: 0; font-size: 0.9rem; }
+.sincronizacion-datos dt { color: var(--texto-2); }
+.sincronizacion-datos dd { margin: 0; overflow-wrap: anywhere; }

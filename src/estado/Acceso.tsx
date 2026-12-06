@@ -27,6 +27,13 @@ interface Sesion {
   cerrarSesion: () => void;
   /** Solo en la nube: si hay conexión y cuántos cambios faltan por enviar. */
   conexion: EstadoConexion | null;
+  /** Solo en la nube: envía lo pendiente y lo vuelve a descargar todo. */
+  sincronizarAhora?: () => Promise<void>;
+  /**
+   * Solo en la nube: vuelve a entrar con Google sin cerrar sesión, para
+   * renovar una sesión caducada sin perder lo que falta por enviar.
+   */
+  volverAEntrar?: () => void;
 }
 
 const Contexto = createContext<Sesion>({ modo: 'local', email: null, nombre: null, cerrarSesion: () => {}, conexion: null });
@@ -205,6 +212,8 @@ export function Acceso({ children }: { children: (repo: Repositorio) => ReactNod
           nombre: (meta.full_name ?? meta.name ?? null) as string | null,
           cerrarSesion: salir,
           conexion,
+          sincronizarAhora: repo instanceof RepositorioSupabase ? () => repo.sincronizarAhora() : undefined,
+          volverAEntrar: () => void entrar(),
         }}
       >
         {children(repo)}
