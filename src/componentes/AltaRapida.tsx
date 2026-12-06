@@ -237,6 +237,7 @@ function AltaRapida({
         fecha: dia,
         hora: hora || null,
         hecho: false,
+        grabadas: [],
         responsable: responsableCliente,
         notas: '',
       });

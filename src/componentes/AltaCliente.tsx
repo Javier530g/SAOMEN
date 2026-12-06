@@ -41,6 +41,7 @@ export function AltaCliente({ cliente, onTerminar }: { cliente: Cliente; onTermi
         fecha: grabacion,
         hora: null,
         hecho: false,
+        grabadas: [],
         responsable: cliente.responsable,
         notas: '',
       });
@@ -102,7 +103,8 @@ export function AltaCliente({ cliente, onTerminar }: { cliente: Cliente; onTermi
       titulo="Primera grabación"
       onElegir={terminar}
       onAtras={plan && !creadas ? () => setPaso('mes') : undefined}
-      onCerrar={onTerminar}
+      // Cerrar no programa la grabación; si ya se creó el mes, se termina como con «Ahora no».
+      onCerrar={creadas ? () => terminar(null) : onTerminar}
       pie={
         <button className="boton" onClick={() => terminar(null)}>
           Ahora no

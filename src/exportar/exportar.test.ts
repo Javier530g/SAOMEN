@@ -42,7 +42,7 @@ describe('ICS', () => {
         nuevaPieza({ id: 'p2', clienteId: 'c1', mes: '2026-12', tipo: 'historia', fecha: '2026-12-04', hora: '23:45' }),
         nuevaPieza({ id: 'p3', clienteId: 'c1', mes: '2026-12', tipo: 'post', fecha: null }),
       ],
-      [{ id: 'e1', clienteId: 'c1', tipo: 'grabacion', titulo: 'Grabar montaje', fecha: '2026-12-06', hora: null, hecho: false, responsable: null, notas: '' }],
+      [{ id: 'e1', clienteId: 'c1', tipo: 'grabacion', titulo: 'Grabar montaje', fecha: '2026-12-06', hora: null, hecho: false, grabadas: [], responsable: null, notas: '' }],
       clientes,
     );
     expect(ics).toContain('UID:p1@saomen');

@@ -243,6 +243,12 @@ export function piezasDeGrabacion(e: Evento, piezas: Pieza[], eventos: Evento[])
   return { piezas: lista, marcadas };
 }
 
+/** Al volver a dejar pendiente una grabación: lo que se marcó grabado al terminarla y sigue así vuelve a «Por grabar». */
+export function piezasADesgrabar(e: Evento, piezas: Pieza[]): Pieza[] {
+  const ids = new Set(e.grabadas);
+  return piezas.filter((p) => ids.has(p.id) && p.estado === 'grabado');
+}
+
 // ---------- Otros avisos de Hoy ----------
 
 /** Programadas cuyo día ya pasó: hay que confirmar que se subieron (las más antiguas primero). */

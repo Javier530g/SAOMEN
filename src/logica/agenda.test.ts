@@ -8,6 +8,7 @@ import {
   guionesDeGrabacion,
   limites,
   mesesDeAvisos,
+  piezasADesgrabar,
   piezasDeGrabacion,
   porConfirmar,
   porGrabar,
@@ -28,6 +29,7 @@ const evento = (fecha: string, extra: Partial<Evento> = {}): Evento => ({
   fecha,
   hora: null,
   hecho: false,
+  grabadas: [],
   responsable: null,
   notas: '',
   ...extra,
@@ -289,6 +291,17 @@ describe('grabaciones', () => {
     const eventos = [evento('2026-12-09', { clienteId: 'c' }), evento('2026-12-18', { clienteId: 'c', id: 'segunda' })];
     const r = piezasDeGrabacion(eventos[0], ps, eventos);
     expect(r.piezas.filter((p) => r.marcadas.includes(p.id)).map((p) => p.fecha)).toEqual(['2026-12-10']);
+  });
+});
+
+describe('volver a dejar pendiente una grabación', () => {
+  it('solo vuelve a «Por grabar» lo que se marcó al terminarla y sigue grabado', () => {
+    const marcada = pieza('2026-12-10', { estado: 'grabado' });
+    const yaEditada = pieza('2026-12-11', { estado: 'editado' });
+    const otra = pieza('2026-12-12', { estado: 'grabado' }); // grabada por otro lado
+    const e = evento('2026-12-09', { clienteId: 'c', hecho: true, grabadas: [marcada.id, yaEditada.id] });
+    expect(piezasADesgrabar(e, [marcada, yaEditada, otra]).map((p) => p.id)).toEqual([marcada.id]);
+    expect(piezasADesgrabar(evento('2026-12-09'), [marcada])).toEqual([]);
   });
 });
 

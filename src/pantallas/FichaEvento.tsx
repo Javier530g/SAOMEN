@@ -36,6 +36,7 @@ export function FichaEvento() {
         fecha: eventoAbierto.nuevo.fecha,
         hora: null,
         hecho: false,
+        grabadas: [],
         responsable: datos.clientes.find((c) => c.id === eventoAbierto.nuevo.clienteId)?.responsable ?? null,
         notas: '',
       });

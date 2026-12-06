@@ -139,6 +139,7 @@ function evento(v: unknown): Evento | null {
     fecha,
     hora: horaONull(v.hora),
     hecho: bool(v.hecho),
+    grabadas: lista(v.grabadas).filter((x): x is string => typeof x === 'string'),
     responsable: txt(v.responsable) || null,
     notas: txt(v.notas),
   };

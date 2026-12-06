@@ -126,6 +126,8 @@ export interface Evento {
   fecha: FechaISO;
   hora: Hora | null;
   hecho: boolean;
+  /** Grabaciones: piezas que se marcaron como grabadas al terminarla (para dejarlo como estaba si se vuelve a pendiente). */
+  grabadas: Id[];
   responsable: Id | null;
   notas: string;
 }

@@ -28,3 +28,15 @@ describe('piezas guardadas', () => {
     expect(piezas[1].estado).toBe('programado');
   });
 });
+
+describe('tareas guardadas', () => {
+  it('las grabaciones antiguas no tienen piezas marcadas al terminarlas', () => {
+    const { eventos } = normalizarDatos({
+      eventos: [
+        { id: 'a', fecha: '2026-12-09', tipo: 'grabacion', hecho: true },
+        { id: 'b', fecha: '2026-12-09', tipo: 'grabacion', hecho: true, grabadas: ['p1', 3, 'p2'] },
+      ],
+    });
+    expect(eventos.map((e) => e.grabadas)).toEqual([[], ['p1', 'p2']]);
+  });
+});
