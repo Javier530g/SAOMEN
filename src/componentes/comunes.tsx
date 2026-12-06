@@ -37,7 +37,7 @@ export function SelectorMes({ mes, onCambiar }: { mes: Mes; onCambiar: (m: Mes) 
 
 // ---------- Progreso ----------
 
-/** Barra apilada por estado + texto con el % de grabadas y subidas. */
+/** Barra apilada por estado + texto con el % hecho de todo el mes y el de subidas. */
 export function BarraProgreso({ piezas, compacta = false }: { piezas: Pieza[]; compacta?: boolean }) {
   const p = calcularProgreso(piezas);
   if (p.total === 0) return <div className="progreso-vacio">Sin piezas este mes</div>;
@@ -48,15 +48,15 @@ export function BarraProgreso({ piezas, compacta = false }: { piezas: Pieza[]; c
   const soloProgramadas = p.programadas - p.subidas;
   return (
     <div className={`progreso ${compacta ? 'progreso-compacto' : ''}`}>
-      <div className="progreso-barra" role="img" aria-label={`${p.pctGrabadas}% grabadas, ${p.pctSubidas}% subidas`}>
+      <div className="progreso-barra" role="img" aria-label={`${p.pctHecho}% hecho, ${p.pctSubidas}% subidas`}>
         {segmento(p.subidas, 'subido')}
         {segmento(soloProgramadas, 'programado')}
         {segmento(soloEditadas, 'editado')}
         {segmento(soloGrabadas, 'grabado')}
       </div>
       <div className="progreso-texto">
-        <span>
-          <b>{p.pctGrabadas}%</b> grabadas <span className="tenue">({p.grabadas}/{p.total})</span>
+        <span title="Cuánto está hecho de todo el mes: cada pieza cuenta por los pasos que lleva (grabar, editar, programar y subir)">
+          <b>{p.pctHecho}%</b> hecho
         </span>
         <span>
           <b>{p.pctSubidas}%</b> subidas{' '}

@@ -9,7 +9,7 @@ import type {
 } from '../modelo/tipos';
 import { ESTADOS_PIEZA } from '../modelo/tipos';
 import { ETIQUETA_TIPO } from '../modelo/catalogo';
-import { aISO, diasDelMes, hoyISO, partesFecha, partesMes, semanasDelMes } from './fechas';
+import { aISO, diaSemana, diasDelMes, enesimoDiaSemana, hoyISO, mesDeFecha, partesFecha, partesMes, semanasDelMes } from './fechas';
 import { ahora, normalizar, nuevoId } from './util';
 
 /** Crea una pieza vacía con valores por defecto. */
@@ -108,12 +108,19 @@ const distanciaDias = (a: FechaISO, b: FechaISO) => {
 
 export type ModoGenerar = 'completar' | 'reemplazar';
 
+/** Desde qué día generar: en el mes en curso, desde hoy (lo de días pasados ya no se va a subir); en otro mes, todo. */
+export function inicioGenerar(mes: Mes, hoy: FechaISO = hoyISO()): FechaISO | null {
+  return mes === mesDeFecha(hoy) ? hoy : null;
+}
+
 /**
  * Genera las piezas del mes según el plan.
  * - "completar": solo añade lo que falta; las piezas ya creadas ocupan el
  *   hueco más cercano de su grupo (un carrusel cuenta como publicación).
  * Las publicaciones nuevas se crean como reel.
  * - "reemplazar": borra las piezas del mes y crea todas de nuevo.
+ * Con `desde` (ver inicioGenerar) no se crea nada antes de ese día y, al
+ * reemplazar, se mantiene lo de los días anteriores.
  */
 export function generarMes(
   clienteId: Id,
@@ -123,10 +130,12 @@ export function generarMes(
   modo: ModoGenerar,
   /** Responsable de las piezas nuevas (el del cliente). */
   responsable: Id | null = null,
+  desde: FechaISO | null = null,
 ): { crear: Pieza[]; eliminar: Id[] } {
   const delMes = existentes.filter((p) => p.clienteId === clienteId && p.mes === mes);
-  const eliminar = modo === 'reemplazar' ? delMes.map((p) => p.id) : [];
-  const quedan = modo === 'reemplazar' ? [] : delMes;
+  const pasada = (p: Pieza) => !!desde && !!p.fecha && p.fecha < desde;
+  const eliminar = modo === 'reemplazar' ? delMes.filter((p) => !pasada(p)).map((p) => p.id) : [];
+  const quedan = modo === 'reemplazar' ? delMes.filter(pasada) : delMes;
 
   const crear: Pieza[] = [];
   const huecos = huecosDelPlan(plan, mes);
@@ -143,6 +152,8 @@ export function generarMes(
     }
     const sinFecha = mismas.filter((p) => !p.fecha).length;
     libres = libres.slice(0, Math.max(0, libres.length - sinFecha));
+    // Los huecos de días ya pasados se quedan sin crear.
+    if (desde) libres = libres.filter((f) => f >= desde);
     for (const fecha of libres) {
       crear.push(nuevaPieza({ clienteId, mes, tipo, fecha, responsable }));
     }
@@ -154,16 +165,25 @@ export function generarMes(
 }
 
 /**
- * Duplica la planificación de un mes en otro. Se mantiene el día del mes
- * (ajustado si el mes destino es más corto), el tipo y los textos; se
- * reinician estado, avisos, enlaces y fecha de subida.
+ * El mismo día de la semana en la misma semana de otro mes: el 2.º martes
+ * pasa al 2.º martes. Si el mes de destino no tiene 5.º martes, va al 4.º.
+ */
+export function mismoDiaSemana(fecha: FechaISO, mesDestino: Mes): FechaISO {
+  const [a, m] = partesMes(mesDestino);
+  const dia = diaSemana(fecha);
+  const n = Math.ceil(partesFecha(fecha)[2] / 7);
+  const f = enesimoDiaSemana(a, m, dia, n);
+  return mesDeFecha(f) === mesDestino ? f : enesimoDiaSemana(a, m, dia, n - 1);
+}
+
+/**
+ * Duplica la planificación de un mes en otro. Cada pieza cae en el mismo día
+ * de la semana y la misma semana (ver mismoDiaSemana); se mantienen el tipo y
+ * los textos y se reinician estado, avisos, enlaces y fecha de subida.
  */
 export function copiarMes(origen: Pieza[], mesDestino: Mes, clienteDestino?: Id): Pieza[] {
-  const ultimo = diasDelMes(mesDestino);
-  const [a, m] = partesMes(mesDestino);
   return origen.map((p) => {
-    let fecha: FechaISO | null = null;
-    if (p.fecha) fecha = aISO(a, m, Math.min(partesFecha(p.fecha)[2], ultimo));
+    const fecha = p.fecha ? mismoDiaSemana(p.fecha, mesDestino) : null;
     return nuevaPieza({
       clienteId: clienteDestino ?? p.clienteId,
       mes: mesDestino,
@@ -206,6 +226,17 @@ export function estadoAlMenos(p: Pieza, e: EstadoPieza): boolean {
   return NIVEL[p.estado] >= NIVEL[e];
 }
 
+/**
+ * Cuánto lleva hecho una pieza, de 0 a 1, según los pasos que le tocan: un
+ * reel editado va por la mitad (grabar, editar, programar, subir), una
+ * historia que no se graba también (editar, subir) y un carrusel diseñado,
+ * por un tercio (diseñar, programar, subir).
+ */
+export function avance(p: Pieza): number {
+  const pasos = estadosDe(p).filter((e) => e !== 'grabado' || seGraba(p) || p.estado === 'grabado');
+  return pasos.indexOf(p.estado) / (pasos.length - 1);
+}
+
 export interface Progreso {
   total: number;
   grabadas: number;
@@ -213,7 +244,8 @@ export interface Progreso {
   /** Programadas o ya subidas. */
   programadas: number;
   subidas: number;
-  pctGrabadas: number;
+  /** Avance de todo el mes: cada pieza cuenta según los pasos que lleva (ver avance). */
+  pctHecho: number;
   pctSubidas: number;
 }
 
@@ -224,7 +256,8 @@ export function calcularProgreso(ps: Pieza[]): Progreso {
   const programadas = ps.filter((p) => estadoAlMenos(p, 'programado')).length;
   const subidas = ps.filter((p) => p.estado === 'subido').length;
   const pct = (n: number) => (total ? Math.round((n / total) * 100) : 0);
-  return { total, grabadas, editadas, programadas, subidas, pctGrabadas: pct(grabadas), pctSubidas: pct(subidas) };
+  const hecho = ps.reduce((s, p) => s + avance(p), 0);
+  return { total, grabadas, editadas, programadas, subidas, pctHecho: pct(hecho), pctSubidas: pct(subidas) };
 }
 
 /** Pieza con fecha pasada que todavía no se ha subido ni programado. */

@@ -17,7 +17,7 @@ import { VistaCalendario } from '../componentes/VistaCalendario';
 import { MenuExportar } from '../componentes/MenuExportar';
 import { FormularioCliente } from './Clientes';
 import { mesDeFecha, nombreMes, nombreMesCapital, sumarMeses } from '../logica/fechas';
-import { cantidadesDelMes } from '../logica/piezas';
+import { cantidadesDelMes, generarMes, inicioGenerar } from '../logica/piezas';
 
 type Pestana = 'tabla' | 'calendario' | 'guiones';
 
@@ -50,6 +50,9 @@ export function PantallaClienteMes() {
   const infoMes = datos.meses.find((m) => m.clienteId === cliente.id && m.mes === mes);
   const estadoMes = infoMes?.estado ?? 'borrador';
   const previsto = plan ? Object.values(cantidadesDelMes(plan, mes)).reduce((a, b) => a + b, 0) : 0;
+  // Lo que crearía «Generar» (en el mes en curso, solo de hoy en adelante).
+  const desde = inicioGenerar(mes);
+  const faltan = plan ? generarMes(cliente.id, plan, mes, piezas, 'completar', null, desde).crear.length : 0;
   const cambiarPestana = (p: Pestana) => setParams({ vista: p }, { replace: true });
 
   return (
@@ -114,7 +117,7 @@ export function PantallaClienteMes() {
           <BarraProgreso piezas={piezas} compacta />
         </div>
         <div className="panel-mes-acciones">
-          {plan && piezas.length < previsto && (piezas.length > 0 || pestana === 'calendario') && (
+          {faltan > 0 && (piezas.length > 0 || pestana === 'calendario') && (
             <button className="boton boton-primario" onClick={() => generar(cliente, mes)}>
               <Icono nombre="mas" /> {piezas.length === 0 ? 'Generar mes' : 'Completar según plan'}
             </button>
@@ -171,9 +174,11 @@ export function PantallaClienteMes() {
           {plan ? (
             <>
               <div className="fila-botones">
-                <button className="boton boton-primario" onClick={() => generar(cliente, mes)}>
-                  <Icono nombre="mas" /> Generar {previsto} piezas
-                </button>
+                {faltan > 0 && (
+                  <button className="boton boton-primario" onClick={() => generar(cliente, mes)}>
+                    <Icono nombre="mas" /> Generar {faltan} piezas{desde ? ' desde hoy' : ''}
+                  </button>
+                )}
                 <button className="boton" onClick={() => setCopiando(true)}>
                   <Icono nombre="copiar" /> Copiar de otro mes
                 </button>

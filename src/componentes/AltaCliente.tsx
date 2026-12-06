@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { useIr } from '../estado/Navegacion';
 import type { Cliente, FechaISO, Mes, Pieza } from '../modelo/tipos';
 import { useDatos } from '../estado/DatosProvider';
-import { generarMes } from '../logica/piezas';
+import { generarMes, inicioGenerar } from '../logica/piezas';
 import { fechaLarga, hoyISO, mesActual, nombreMesCapital, sumarMeses } from '../logica/fechas';
 import { nuevoId } from '../logica/util';
 import { resumenPlan } from './comunes';
@@ -28,9 +28,7 @@ export function AltaCliente({ cliente, onTerminar }: { cliente: Cliente; onTermi
   const actual = mesActual();
   // En el mes en curso solo se crea lo que queda desde hoy.
   const piezasDe = (mes: Mes): Pieza[] =>
-    plan
-      ? generarMes(cliente.id, plan, mes, [], 'completar', cliente.responsable).crear.filter((p) => !p.fecha || p.fecha >= hoy)
-      : [];
+    plan ? generarMes(cliente.id, plan, mes, [], 'completar', cliente.responsable, inicioGenerar(mes, hoy)).crear : [];
   const opciones = [actual, sumarMeses(actual, 1)].map((mes) => ({ mes, piezas: piezasDe(mes) }));
 
   function terminar(grabacion: FechaISO | null) {

@@ -1,6 +1,6 @@
 import type { Cliente, Mes } from '../modelo/tipos';
 import { nombreMes } from '../logica/fechas';
-import { copiarMes, generarMes } from '../logica/piezas';
+import { copiarMes, generarMes, inicioGenerar } from '../logica/piezas';
 import { useAviso } from '../componentes/Avisos';
 import { useConfirmar } from '../componentes/Modal';
 import { useDatos } from './DatosProvider';
@@ -17,16 +17,17 @@ export function useAccionesMes() {
   const piezasDe = (clienteId: string, mes: Mes) =>
     datos.piezas.filter((p) => p.clienteId === clienteId && p.mes === mes);
 
-  /** Crea lo que falta según el plan. No borra nada. */
+  /** Crea lo que falta según el plan (en el mes en curso, desde hoy). No borra nada. */
   function generar(cliente: Cliente, mes: Mes) {
     const plan = datos.planes.find((p) => p.id === cliente.planId);
     if (!plan) {
       aviso(`${cliente.nombreComercial} no tiene plan asignado. Edita el cliente para elegir uno.`, 'error');
       return;
     }
-    const { crear } = generarMes(cliente.id, plan, mes, datos.piezas, 'completar', cliente.responsable);
+    const desde = inicioGenerar(mes);
+    const { crear } = generarMes(cliente.id, plan, mes, datos.piezas, 'completar', cliente.responsable, desde);
     if (crear.length === 0) {
-      aviso(`El mes ya tiene todas las piezas del plan ${plan.nombre}.`);
+      aviso(desde ? `No falta nada del plan ${plan.nombre} de aquí a fin de mes.` : `El mes ya tiene todas las piezas del plan ${plan.nombre}.`);
       return;
     }
     acciones.guardarPiezas(crear);
@@ -35,24 +36,27 @@ export function useAccionesMes() {
     );
   }
 
-  /** Borra el mes y lo vuelve a crear desde el plan. */
+  /** Borra el mes y lo vuelve a crear desde el plan (en el mes en curso, solo de hoy en adelante). */
   async function rehacer(cliente: Cliente, mes: Mes) {
     const plan = datos.planes.find((p) => p.id === cliente.planId);
     if (!plan) return generar(cliente, mes);
-    const actuales = piezasDe(cliente.id, mes);
+    const desde = inicioGenerar(mes);
+    const { crear, eliminar } = generarMes(cliente.id, plan, mes, datos.piezas, 'reemplazar', cliente.responsable, desde);
+    const borradas = piezasDe(cliente.id, mes).filter((p) => eliminar.includes(p.id));
     const ok = await confirmar({
       titulo: 'Rehacer el mes desde el plan',
-      mensaje: `Se borrarán las ${actuales.length} piezas de ${nombreMes(mes)} (con sus textos y guiones) y se crearán de nuevo vacías según el plan ${plan.nombre}.`,
+      mensaje: desde
+        ? `Se borrarán las ${borradas.length} piezas de hoy a fin de mes (con sus textos y guiones) y se crearán de nuevo vacías según el plan ${plan.nombre}. Lo de días anteriores se queda como está.`
+        : `Se borrarán las ${borradas.length} piezas de ${nombreMes(mes)} (con sus textos y guiones) y se crearán de nuevo vacías según el plan ${plan.nombre}.`,
       aceptar: 'Borrar y rehacer',
       peligro: true,
     });
     if (!ok) return;
-    const { crear, eliminar } = generarMes(cliente.id, plan, mes, datos.piezas, 'reemplazar', cliente.responsable);
     acciones.eliminarPiezas(eliminar);
     acciones.guardarPiezas(crear);
     aviso('Mes rehecho', 'ok', () => {
       acciones.eliminarPiezas(crear.map((p) => p.id));
-      acciones.guardarPiezas(actuales);
+      acciones.guardarPiezas(borradas);
     });
   }
 

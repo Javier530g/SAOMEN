@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { PLANES_INICIALES } from '../datos/semilla';
 import type { Pieza, Plan } from '../modelo/tipos';
 import {
+  avance,
   calcularProgreso,
   cantidadesDelMes,
   conEstado,
@@ -11,6 +12,8 @@ import {
   filtrarPiezas,
   FILTROS_VACIOS,
   generarMes,
+  inicioGenerar,
+  mismoDiaSemana,
   nuevaPieza,
   repartir,
 } from './piezas';
@@ -99,15 +102,47 @@ describe('generar mes', () => {
     expect(r.eliminar).toHaveLength(primera.length);
     expect(r.crear).toHaveLength(primera.length);
   });
+
+  it('en el mes en curso solo genera de hoy en adelante', () => {
+    expect(inicioGenerar('2026-12', '2026-12-06')).toBe('2026-12-06');
+    expect(inicioGenerar('2027-01', '2026-12-06')).toBeNull();
+    const todo = generarMes('c1', presencia, '2026-12', [], 'completar').crear;
+    const desdeHoy = generarMes('c1', presencia, '2026-12', [], 'completar', null, '2026-12-06').crear;
+    expect(desdeHoy.length).toBeGreaterThan(0);
+    expect(desdeHoy.length).toBe(todo.filter((p) => p.fecha! >= '2026-12-06').length);
+    expect(desdeHoy.every((p) => p.fecha! >= '2026-12-06')).toBe(true);
+    // Lo que ya hay no hace que se creen huecos pasados.
+    expect(generarMes('c1', presencia, '2026-12', desdeHoy, 'completar', null, '2026-12-06').crear).toHaveLength(0);
+  });
+
+  it('rehacer el mes en curso mantiene lo de días pasados', () => {
+    const primera = generarMes('c1', presencia, '2026-12', [], 'completar').crear;
+    const pasadas = primera.filter((p) => p.fecha! < '2026-12-06');
+    const r = generarMes('c1', presencia, '2026-12', primera, 'reemplazar', null, '2026-12-06');
+    expect(r.eliminar).toHaveLength(primera.length - pasadas.length);
+    expect(r.eliminar.some((id) => pasadas.some((p) => p.id === id))).toBe(false);
+    expect(r.crear).toHaveLength(r.eliminar.length);
+    expect(r.crear.every((p) => p.fecha! >= '2026-12-06')).toBe(true);
+  });
 });
 
 describe('copiar mes', () => {
-  it('mantiene el día, ajusta meses cortos y reinicia estados', () => {
+  it('mantiene el día de la semana y la semana', () => {
+    // Diciembre 2026 → enero 2027: el 2.º martes (8) pasa al 2.º martes (12).
+    expect(mismoDiaSemana('2026-12-08', '2027-01')).toBe('2027-01-12');
+    expect(mismoDiaSemana('2026-12-05', '2027-01')).toBe('2027-01-02'); // 1.er sábado
+    expect(mismoDiaSemana('2026-12-01', '2027-01')).toBe('2027-01-05'); // 1.er martes
+    // Enero no tiene 5.º martes: el del 29 de diciembre va al 4.º (26).
+    expect(mismoDiaSemana('2026-12-29', '2027-01')).toBe('2027-01-26');
+  });
+
+  it('copia cada pieza a su día de la semana y reinicia estados', () => {
     const p = conEstado(
       nuevaPieza({ clienteId: 'c1', mes: '2027-01', tipo: 'reel', fecha: '2027-01-31', titulo: 'Rebajas' }),
       'subido',
     );
     const [c] = copiarMes([{ ...p, enlaceMaterial: 'https://x' }], '2027-02');
+    // Domingo 31 (5.º domingo) → febrero no tiene 5.º: 4.º domingo, el 28.
     expect(c.fecha).toBe('2027-02-28');
     expect(c.titulo).toBe('Rebajas');
     expect(c.estado).toBe('pendiente');
@@ -129,8 +164,22 @@ describe('progreso y filtros', () => {
     const p = calcularProgreso(ps);
     expect(p.grabadas).toBe(3);
     expect(p.subidas).toBe(1);
-    expect(p.pctGrabadas).toBe(75);
+    // Hecho: reel grabado 1/4, historia subida 1, historia pendiente 0, publicación diseñada 1/3.
+    expect(p.pctHecho).toBe(40);
     expect(p.pctSubidas).toBe(25);
+  });
+
+  it('el % hecho cuenta los pasos de cada tipo', () => {
+    const p = (tipo: Pieza['tipo'], estado: Pieza['estado'], extra: Partial<Pieza> = {}) =>
+      nuevaPieza({ clienteId: 'a', mes: '2026-12', tipo, estado, ...extra });
+    expect(avance(p('reel', 'editado'))).toBe(0.5);
+    expect(avance(p('historia', 'editado'))).toBe(0.5);
+    expect(avance(p('historia', 'grabado', { grabar: true }))).toBeCloseTo(1 / 3);
+    expect(avance(p('carrusel', 'programado'))).toBeCloseTo(2 / 3);
+    expect(avance(p('post', 'subido'))).toBe(1);
+    // Todo grabado y las historias por hacer: no es un 50 %, sino lo que falta de verdad.
+    const mes = [p('reel', 'grabado'), p('reel', 'grabado'), p('historia', 'pendiente'), p('historia', 'pendiente')];
+    expect(calcularProgreso(mes).pctHecho).toBe(13);
   });
 
   it('filtra por cliente, tipo, estado y texto sin tildes', () => {
