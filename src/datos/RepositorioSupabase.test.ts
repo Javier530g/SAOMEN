@@ -282,6 +282,36 @@ describe('RepositorioSupabase', () => {
     expect(sb.estado.leidas.documentos).toBeLessThan(sb.tabla.size);
   });
 
+  it('apunta hasta dónde está al día solo después de guardar lo descargado en el dispositivo', async () => {
+    const sb = falsoSupabase();
+    const base = copiaEnMemoria();
+    await new RepositorioSupabase(sb.db, 'sao', base).cargarTodo(); // siembra
+    await espera(200);
+    await new RepositorioSupabase(sb.db, 'sao', base).cargarTodo(); // ya sabe hasta cuándo está al día
+    await espera(200);
+    const [a] = [...sb.tabla.values()].filter((f) => f.coleccion === 'planes');
+    sb.fuera.guardar('planes', { ...(a.datos as { id: string }), nombre: 'Cambiado fuera' } as { id: string });
+
+    // Un dispositivo lento: si la app se cerrara a medias, no debe quedar la marca sin los datos.
+    const orden: string[] = [];
+    const lenta: CopiaLocal = {
+      ...base,
+      escribir: async (d, sal) => {
+        await espera(40);
+        await base.escribir(d, sal);
+        orden.push(d.some(([k]) => k.endsWith(a.id)) ? 'datos' : 'otros');
+      },
+      escribirMeta: async (m) => {
+        orden.push('meta');
+        await base.escribirMeta(m);
+      },
+    };
+    await new RepositorioSupabase(sb.db, 'sao', lenta).cargarTodo();
+    await espera(400);
+    expect(orden).toContain('datos');
+    expect(orden.lastIndexOf('meta')).toBeGreaterThan(orden.indexOf('datos'));
+  });
+
   it('si la base de datos no tiene la tabla de borrados, lo descarga todo', async () => {
     const sb = falsoSupabase();
     sb.estado.sinBorrados = true;

@@ -125,6 +125,8 @@ export class RepositorioSupabase implements Repositorio {
   private docsSucios = new Map<string, unknown>();
   private salidaSucia = new Set<string>();
   private relojLocal: ReturnType<typeof setTimeout> | undefined;
+  /** Última escritura en el dispositivo (en fila, una tras otra). */
+  private escrituraLocal: Promise<boolean> = Promise.resolve(true);
   private relojEnvio: ReturnType<typeof setTimeout> | undefined;
   private relojReintento: ReturnType<typeof setTimeout> | undefined;
   private reintento = 0;
@@ -251,7 +253,12 @@ export class RepositorioSupabase implements Repositorio {
         this.marcarEnLinea(true);
         this.servidorVisto = true;
         this.reintento = 0;
-        this.copia.escribirMeta(this.meta).catch((e) => console.error(e));
+        // La marca de «descargado hasta aquí» va después de los datos: si la
+        // app se cierra entre medias, la próxima vez se vuelve a pedir lo mismo.
+        const meta = { ...this.meta };
+        void this.guardarLocal()
+          .then((ok) => (ok ? this.copia.escribirMeta(meta) : undefined))
+          .catch((e) => console.error(e));
         this.avisar();
       } catch (e) {
         this.marcarEnLinea(false);
@@ -309,9 +316,8 @@ export class RepositorioSupabase implements Repositorio {
     for (const [k, v] of this.tocadosAlDescargar ?? []) servidor.set(k, v);
     for (const [k, s] of this.salida) servidor.set(k, s.op === 'guardar' ? s.datos : undefined);
     for (const k of this.docsSucios.keys()) this.docsSucios.delete(k);
-    this.copia
-      .reemplazarDocs([...servidor].filter(([, v]) => v !== undefined))
-      .catch((e) => console.error('No se ha podido guardar en el dispositivo', e));
+    const docs = [...servidor].filter(([, v]) => v !== undefined);
+    void this.enFila(() => this.copia.reemplazarDocs(docs));
     this.meta = { ultimo: masReciente(this.meta.ultimo, ultimo), completo: new Date().toISOString() };
   }
 
@@ -527,14 +533,32 @@ export class RepositorioSupabase implements Repositorio {
     this.relojLocal = setTimeout(() => this.guardarLocal(), ESPERA_LOCAL_MS);
   }
 
-  private guardarLocal(): Promise<void> {
+  /**
+   * Escribe en el dispositivo lo que falta. Las escrituras van en fila, así
+   * que al terminar está guardado todo lo anterior. Devuelve si todo se ha
+   * podido guardar.
+   */
+  private guardarLocal(): Promise<boolean> {
     clearTimeout(this.relojLocal);
     const docs = [...this.docsSucios];
     const salida = [...this.salidaSucia].map((k): [string, Salida | undefined] => [k, this.salida.get(k)]);
     this.docsSucios.clear();
     this.salidaSucia.clear();
-    if (!docs.length && !salida.length) return Promise.resolve();
-    return this.copia.escribir(docs, salida).catch((e) => console.error('No se ha podido guardar en el dispositivo', e));
+    return docs.length || salida.length ? this.enFila(() => this.copia.escribir(docs, salida)) : this.escrituraLocal;
+  }
+
+  /** Pone una escritura en el dispositivo a la cola de las anteriores. */
+  private enFila(tarea: () => Promise<unknown>): Promise<boolean> {
+    this.escrituraLocal = this.escrituraLocal.then((bien) =>
+      tarea().then(
+        () => bien,
+        (e) => {
+          console.error('No se ha podido guardar en el dispositivo', e);
+          return false;
+        },
+      ),
+    );
+    return this.escrituraLocal;
   }
 
   /** Guarda y envía lo pendiente ya (al ocultar o cerrar la app). */
