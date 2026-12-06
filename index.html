@@ -4,7 +4,13 @@
     <meta charset="UTF-8" />
     <link rel="icon" type="image/svg+xml" href="./favicon.svg" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-    <meta name="theme-color" content="#5c0601" />
+    <!-- Color de la barra del navegador y de la ventana de la app instalada: el
+         de la barra de arriba de la app (escritorio) o el del fondo (móvil, con
+         la barra abajo), en claro y en oscuro. -->
+    <meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light) and (min-width: 720px)" />
+    <meta name="theme-color" content="#f6f4f1" media="(prefers-color-scheme: light) and (max-width: 719.98px)" />
+    <meta name="theme-color" content="#1c1a19" media="(prefers-color-scheme: dark) and (min-width: 720px)" />
+    <meta name="theme-color" content="#121110" media="(prefers-color-scheme: dark) and (max-width: 719.98px)" />
     <link rel="manifest" href="./manifest.webmanifest" />
     <link rel="apple-touch-icon" href="./apple-touch-icon.png" />
     <meta name="apple-mobile-web-app-title" content="Saó" />

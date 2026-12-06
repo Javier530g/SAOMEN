@@ -6,7 +6,7 @@
   "scope": "./",
   "display": "standalone",
   "background_color": "#5c0601",
-  "theme_color": "#5c0601",
+  "theme_color": "#1c1a19",
   "icons": [
     { "src": "apple-touch-icon.png", "sizes": "180x180", "type": "image/png" },
     { "src": "icono-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable" }
