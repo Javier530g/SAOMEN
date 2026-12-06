@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { SupabaseClient } from '@supabase/supabase-js';
-import { RepositorioSupabase as RepositorioReal } from './RepositorioSupabase';
+import { RepositorioSupabase as RepositorioReal, tipoDeError } from './RepositorioSupabase';
 import { copiaEnMemoria, type CopiaLocal } from './copiaLocal';
 import { datosIniciales } from './semilla';
 import { inicioVentana } from './ventana';
@@ -24,13 +24,22 @@ const SIN_TABLA = { code: 'PGRST205', message: "Could not find the table 'public
  * Supabase de mentira: la tabla `documentos` y la de `borrados` en memoria,
  * con lo que hacen los disparadores de la base de datos (hora del servidor en
  * cada cambio y registro de lo borrado), y un canal de tiempo real. Se le
- * puede cortar la red y la sesión, o quitar la tabla de borrados (base de
- * datos sin actualizar).
+ * puede cortar la red y la sesión, hacer que rechace lo que se guarda (sin
+ * permiso, sesión caducada) o quitar la tabla de borrados (base de datos sin
+ * actualizar).
  */
 function falsoSupabase() {
   const tabla = new Map<string, Fila>();
   const borrados = new Map<string, Borrado>();
-  const estado = { sinRed: false, sinSesion: false, sinBorrados: false, leidas: { documentos: 0, borrados: 0 } };
+  const estado = {
+    sinRed: false,
+    sinSesion: false,
+    sinBorrados: false,
+    /** Error con el que Supabase responde al guardar (con red). */
+    rechazo: null as { code: string; message: string } | null,
+    renovaciones: 0,
+    leidas: { documentos: 0, borrados: 0 },
+  };
   const clave = (f: Pick<Fila, 'espacio' | 'coleccion' | 'id'>) => `${f.espacio}|${f.coleccion}|${f.id}`;
   // Reloj del servidor: empieza ayer y avanza 10 minutos por cambio.
   let reloj = Date.now() - 24 * 3600 * 1000;
@@ -60,7 +69,10 @@ function falsoSupabase() {
   };
 
   const db = {
-    auth: { getSession: async () => ({ data: { session: estado.sinSesion ? null : {} } }) },
+    auth: {
+      getSession: async () => ({ data: { session: estado.sinSesion ? null : {} }, error: null }),
+      refreshSession: async () => (estado.renovaciones++, { data: {}, error: null }),
+    },
     channel: () => {
       const canal = {
         on: (_t: string, _f: unknown, cb: (c: Cambio) => void) => ((alCambiar = cb), canal),
@@ -89,6 +101,7 @@ function falsoSupabase() {
         },
         upsert: async (filas: Fila[]) => {
           if (estado.sinRed) return { error: SIN_RED };
+          if (estado.rechazo) return { error: estado.rechazo };
           for (const f of filas) guardar(f, true);
           return { error: null };
         },
@@ -114,18 +127,27 @@ function falsoSupabase() {
 const espera = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 describe('RepositorioSupabase', () => {
-  /** Eventos de la ventana (online, pagehide…) para poder lanzarlos a mano. */
+  /** Eventos de la ventana (online, pagehide…) y del documento, para poder lanzarlos a mano. */
   let ventana: Record<string, (() => void)[]>;
+  let documento: Record<string, (() => void)[]>;
   beforeEach(() => {
     ventana = {};
-    vi.stubGlobal('document', { visibilityState: 'visible', addEventListener() {}, removeEventListener() {} });
+    documento = {};
+    vi.stubGlobal('document', {
+      visibilityState: 'visible',
+      addEventListener: (tipo: string, f: () => void) => (documento[tipo] ??= []).push(f),
+      removeEventListener() {},
+    });
     vi.stubGlobal('window', {
       addEventListener: (tipo: string, f: () => void) => (ventana[tipo] ??= []).push(f),
       removeEventListener() {},
     });
     vi.spyOn(console, 'warn').mockImplementation(() => {});
   });
-  afterEach(() => vi.unstubAllGlobals());
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    vi.restoreAllMocks();
+  });
 
   it('la primera vez siembra planes y ajustes; la segunda los lee', async () => {
     const sb = falsoSupabase();
@@ -219,7 +241,7 @@ describe('RepositorioSupabase', () => {
     await repo.planes.guardar({ ...plan, nombre: 'Sin red' });
     await espera(700);
     expect((sb.tabla.get(`sao|planes|${plan.id}`)?.datos as { nombre: string }).nombre).toBe(plan.nombre);
-    expect(repo.estadoConexion()).toEqual({ enLinea: false, pendientes: 1 });
+    expect(repo.estadoConexion()).toMatchObject({ enLinea: false, pendientes: 1, fallo: null });
     expect(copia.salida.has(`planes/${plan.id}`)).toBe(true);
     expect((copia.docs.get(`planes/${plan.id}`) as { nombre: string }).nombre).toBe('Sin red');
     expect(conexion).toHaveBeenCalled();
@@ -228,7 +250,7 @@ describe('RepositorioSupabase', () => {
     ventana.online.forEach((f) => f());
     await espera(50);
     expect((sb.tabla.get(`sao|planes|${plan.id}`)?.datos as { nombre: string }).nombre).toBe('Sin red');
-    expect(repo.estadoConexion()).toEqual({ enLinea: true, pendientes: 0 });
+    expect(repo.estadoConexion()).toMatchObject({ enLinea: true, pendientes: 0, fallo: null });
     await espera(200);
     expect(copia.salida.size).toBe(0);
   });
@@ -310,6 +332,81 @@ describe('RepositorioSupabase', () => {
     await espera(400);
     expect(orden).toContain('datos');
     expect(orden.lastIndexOf('meta')).toBeGreaterThan(orden.indexOf('datos'));
+  });
+
+  it('si Supabase rechaza los cambios lo avisa, aunque las descargas funcionen', async () => {
+    const sb = falsoSupabase();
+    const repo = new RepositorioSupabase(sb.db, 'sao');
+    await repo.cargarTodo();
+    await espera(50);
+    const plan = (await repo.planes.listar())[0];
+
+    sb.estado.rechazo = { code: '42501', message: 'new row violates row-level security policy for table "documentos"' };
+    await repo.planes.guardar({ ...plan, nombre: 'Rechazado' });
+    await espera(700);
+    expect(repo.estadoConexion()).toMatchObject({ enLinea: true, pendientes: 1, fallo: { tipo: 'permiso' } });
+    // Una descarga que sale bien no lo tapa, ni pisa lo que falta por enviar.
+    await expect(repo.sincronizarAhora()).rejects.toThrow(/permiso/);
+    expect(repo.estadoConexion().fallo?.tipo).toBe('permiso');
+    expect((await repo.planes.listar()).find((p) => p.id === plan.id)?.nombre).toBe('Rechazado');
+
+    sb.estado.rechazo = null;
+    await repo.sincronizarAhora();
+    expect(repo.estadoConexion()).toMatchObject({ pendientes: 0, fallo: null });
+    expect((sb.tabla.get(`sao|planes|${plan.id}`)?.datos as { nombre: string }).nombre).toBe('Rechazado');
+    repo.cerrar();
+  });
+
+  it('con la sesión caducada lo avisa e intenta renovarla', async () => {
+    const sb = falsoSupabase();
+    const repo = new RepositorioSupabase(sb.db, 'sao');
+    await repo.cargarTodo();
+    await espera(50);
+    const plan = (await repo.planes.listar())[0];
+    sb.estado.rechazo = { code: 'PGRST303', message: 'JWT expired' };
+    await repo.planes.guardar({ ...plan, nombre: 'Tarde' });
+    await espera(700);
+    expect(repo.estadoConexion()).toMatchObject({ enLinea: true, pendientes: 1, fallo: { tipo: 'sesion' } });
+    expect(sb.estado.renovaciones).toBeGreaterThan(0);
+    repo.cerrar();
+  });
+
+  it('al volver a la app se pone al día aunque el tiempo real no haya avisado', async () => {
+    const sb = falsoSupabase();
+    const repo = new RepositorioSupabase(sb.db, 'sao');
+    await repo.cargarTodo();
+    await espera(50);
+    expect(repo.estadoConexion().alDia).not.toBeNull();
+    const [a] = [...sb.tabla.values()].filter((f) => f.coleccion === 'planes');
+    // Cambio de otra persona que no llega por tiempo real (móvil en reposo, cambio de wifi…).
+    sb.fuera.guardar('planes', { ...(a.datos as { id: string }), nombre: 'Cambiado fuera' } as { id: string });
+    const nombre = async () => (await repo.planes.listar()).find((p) => p.id === a.id)?.nombre;
+
+    // Recién puesta al día no se repite la consulta…
+    documento.visibilitychange.forEach((f) => f());
+    await espera(50);
+    expect(await nombre()).not.toBe('Cambiado fuera');
+    // …pero pasado un rato, sí.
+    const ahora = Date.now();
+    vi.spyOn(Date, 'now').mockReturnValue(ahora + 15_000);
+    documento.visibilitychange.forEach((f) => f());
+    await espera(50);
+    expect(await nombre()).toBe('Cambiado fuera');
+    repo.cerrar();
+  });
+
+  it('«Sincronizar ahora» lo vuelve a descargar todo', async () => {
+    const sb = falsoSupabase();
+    const copia = copiaEnMemoria();
+    await new RepositorioSupabase(sb.db, 'sao', copia).cargarTodo(); // siembra
+    await espera(200);
+    const repo = new RepositorioSupabase(sb.db, 'sao', copia);
+    await repo.cargarTodo();
+    await espera(50);
+    sb.estado.leidas.documentos = 0;
+    await repo.sincronizarAhora();
+    expect(sb.estado.leidas.documentos).toBe(sb.tabla.size);
+    repo.cerrar();
   });
 
   it('si la base de datos no tiene la tabla de borrados, lo descarga todo', async () => {
@@ -414,5 +511,17 @@ describe('RepositorioSupabase', () => {
 
     // Primera vez en un dispositivo sin sesión válida: error, nada de datos de ejemplo.
     await expect(new RepositorioSupabase(sb.db, 'sao').cargarTodo()).rejects.toThrow();
+  });
+});
+
+describe('tipoDeError', () => {
+  it('distingue sin red, sesión caducada, sin permiso y otros', () => {
+    expect(tipoDeError({ message: 'TypeError: Failed to fetch' })).toBe('red');
+    expect(tipoDeError({ message: 'AbortError: signal is aborted without reason' })).toBe('red');
+    expect(tipoDeError(new Error('Tiempo de espera agotado: Supabase no responde'))).toBe('red');
+    expect(tipoDeError({ code: 'PGRST303', message: 'JWT expired' })).toBe('sesion');
+    expect(tipoDeError(new Error('Sin sesión: no se puede descargar'))).toBe('sesion');
+    expect(tipoDeError({ code: '42501', message: 'new row violates row-level security policy' })).toBe('permiso');
+    expect(tipoDeError({ code: '22P02', message: 'invalid input syntax for type json' })).toBe('otro');
   });
 });

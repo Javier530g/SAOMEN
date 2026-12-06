@@ -29,6 +29,16 @@ const ESPERA_MS = 500;
 const ESPERA_LOCAL_MS = 150;
 /** Reintentos cuando no hay conexión: cada vez más espaciados. */
 const REINTENTOS_MS = [2000, 5000, 15000, 30000, 60000];
+/** Mientras la app está a la vista, se pone al día cada minuto aunque el tiempo real falle. */
+const CADA_MS = 60 * 1000;
+/** Al volver a la app no se repite la consulta si se hizo hace menos de esto. */
+const MIN_ENTRE_MS = 10 * 1000;
+/**
+ * Tiempo máximo por petición. Tras un cambio de wifi o con el móvil en reposo
+ * una petición puede quedarse colgada; sin límite, la sincronización se
+ * quedaría esperándola para siempre y no se descargaría nada más.
+ */
+const TIEMPO_MAX_MS = 30 * 1000;
 /** Filas por petición (la API de Supabase devuelve como mucho 1000). */
 const PAGINA = 1000;
 const MAX_LOTE = 500;
@@ -53,13 +63,65 @@ interface Borrado {
 const faltaTabla = (e: { code?: string; message?: string }) =>
   e.code === 'PGRST205' || e.code === '42P01' || /could not find the table|does not exist/i.test(e.message ?? '');
 
+/** La promesa, o un error «sin red» si tarda más de la cuenta. */
+function conLimite<T>(p: PromiseLike<T>, ms = TIEMPO_MAX_MS): Promise<T> {
+  let reloj: ReturnType<typeof setTimeout> | undefined;
+  const limite = new Promise<never>((_, mal) => {
+    reloj = setTimeout(() => mal(new Error('Tiempo de espera agotado: Supabase no responde')), ms);
+  });
+  return Promise.race([Promise.resolve(p), limite]).finally(() => clearTimeout(reloj));
+}
+
 const masReciente = (a: string | null, b: string | null | undefined) => (!a ? (b ?? null) : !b || a >= b ? a : b);
+/**
+ * Nunca después de ahora: un registro con la hora mal puesta (de antes de que
+ * la pusiera el servidor) haría que no se pidiera nada nuevo hasta esa hora.
+ */
+const conTope = (ultimo: string | null) => {
+  const ahora = Date.now();
+  return ultimo && Date.parse(ultimo) > ahora ? new Date(ahora).toISOString() : ultimo;
+};
+
+/** Por qué no se puede sincronizar (aparte de no tener red). */
+export interface Fallo {
+  tipo: 'sesion' | 'permiso' | 'otro';
+  mensaje: string;
+}
 
 export interface EstadoConexion {
   enLinea: boolean;
   /** Cambios hechos en este dispositivo que aún no han llegado a Supabase. */
   pendientes: number;
+  /** Última vez que se puso al día con Supabase (hora de este dispositivo). */
+  alDia: string | null;
+  /** Si enviar o descargar falla por algo que no es la red. */
+  fallo: Fallo | null;
+  /** Si llegan al momento los cambios de los demás. */
+  tiempoReal: boolean;
 }
+
+/** Clasifica un error de Supabase: sin red, sesión caducada, sin permiso u otro. */
+export function tipoDeError(e: unknown): 'red' | Fallo['tipo'] {
+  const x = (e ?? {}) as { code?: string; message?: string; status?: number; name?: string };
+  const texto = `${x.name ?? ''} ${x.message ?? String(e)}`;
+  if (/failed to fetch|load failed|networkerror|network request failed|fetch failed|AuthRetryableFetchError|AbortError|tiempo de espera/i.test(texto))
+    return 'red';
+  if (x.status === 401 || x.code === 'PGRST301' || x.code === 'PGRST303' || /jwt|refresh token|sin sesión|auth session missing/i.test(texto))
+    return 'sesion';
+  if (x.status === 403 || x.code === '42501' || /row-level security|permission denied/i.test(texto)) return 'permiso';
+  if (typeof navigator !== 'undefined' && navigator.onLine === false) return 'red';
+  return 'otro';
+}
+
+const MENSAJE_FALLO: Record<Fallo['tipo'], string> = {
+  sesion: 'La sesión ha caducado.',
+  permiso: 'Esta cuenta no tiene permiso para guardar en el equipo.',
+  otro: 'Supabase ha rechazado los cambios.',
+};
+const fallo = (tipo: Fallo['tipo'], e: unknown): Fallo => ({
+  tipo,
+  mensaje: `${MENSAJE_FALLO[tipo]} ${((e as { message?: string })?.message ?? String(e)).slice(0, 160)}`.trim(),
+});
 
 const clave = (coleccion: string, id: string) => `${coleccion}/${id}`;
 const partes = (k: string) => {
@@ -135,6 +197,11 @@ export class RepositorioSupabase implements Repositorio {
   /** Registros que han cambiado por tiempo real durante una descarga, con su valor. */
   private tocadosAlDescargar: Map<string, unknown> | null = null;
   private cerrado = false;
+  private alDia: string | null = null;
+  private ultimoIntento = 0;
+  private falloEnvio: Fallo | null = null;
+  private falloDescarga: Fallo | null = null;
+  private tiempoReal = false;
 
   constructor(
     private db: SupabaseClient,
@@ -168,6 +235,10 @@ export class RepositorioSupabase implements Repositorio {
       })
       .subscribe((estado, error) => {
         if (estado === 'CHANNEL_ERROR' || estado === 'TIMED_OUT') console.warn('Tiempo real sin conexión', error);
+        if (this.tiempoReal !== (estado === 'SUBSCRIBED')) {
+          this.tiempoReal = estado === 'SUBSCRIBED';
+          this.avisarConexion();
+        }
         // Al recuperar la conexión se envía lo pendiente y se vuelve a descargar por si se perdió algo.
         if (estado === 'SUBSCRIBED') {
           if (suscritoAntes) void this.sincronizar();
@@ -179,11 +250,17 @@ export class RepositorioSupabase implements Repositorio {
     this.listo = this.arrancar();
 
     // Al ocultar o cerrar la app se guarda y se envía lo pendiente al momento;
-    // al volver la red, también.
+    // al volver a ella (o la red) se pone al día: el tiempo real puede haberse
+    // cortado mientras estaba en segundo plano (móvil bloqueado, ordenador en
+    // reposo, cambio de wifi) sin que nadie se entere.
     const alOcultar = () => {
       if (document.visibilityState === 'hidden') this.vaciar();
-      else if (this.salida.size) void this.enviarSalida();
+      else this.ponerseAlDia();
     };
+    const alEnfocar = () => this.ponerseAlDia();
+    const reloj = setInterval(() => {
+      if (document.visibilityState !== 'hidden') this.ponerseAlDia();
+    }, CADA_MS);
     const alSalir = () => this.vaciar();
     const conRed = () => {
       this.marcarEnLinea(true);
@@ -191,6 +268,7 @@ export class RepositorioSupabase implements Repositorio {
     };
     const sinRed = () => this.marcarEnLinea(false);
     document.addEventListener('visibilitychange', alOcultar);
+    window.addEventListener('focus', alEnfocar);
     window.addEventListener('pagehide', alSalir);
     window.addEventListener('online', conRed);
     window.addEventListener('offline', sinRed);
@@ -199,6 +277,8 @@ export class RepositorioSupabase implements Repositorio {
       window.removeEventListener('pagehide', alSalir);
       window.removeEventListener('online', conRed);
       window.removeEventListener('offline', sinRed);
+      window.removeEventListener('focus', alEnfocar);
+      clearInterval(reloj);
     });
   }
 
@@ -211,7 +291,32 @@ export class RepositorioSupabase implements Repositorio {
   }
 
   estadoConexion(): EstadoConexion {
-    return { enLinea: this.enLinea, pendientes: this.salida.size };
+    return {
+      enLinea: this.enLinea,
+      pendientes: this.salida.size,
+      alDia: this.alDia,
+      fallo: this.falloEnvio ?? this.falloDescarga,
+      tiempoReal: this.tiempoReal,
+    };
+  }
+
+  /** Envía lo pendiente y descarga lo nuevo, salvo si se acaba de hacer. */
+  private ponerseAlDia() {
+    if (this.cerrado || Date.now() - this.ultimoIntento < MIN_ENTRE_MS) return;
+    void this.sincronizar();
+  }
+
+  /**
+   * «Sincronizar ahora» (Ajustes): envía lo pendiente y vuelve a descargarlo
+   * todo de Supabase. Lanza el error si no se puede.
+   */
+  async sincronizarAhora(): Promise<void> {
+    await this.listo;
+    await this.sincronizando?.catch(() => undefined);
+    this.meta = { ...this.meta, completo: null };
+    await this.sincronizar(true);
+    if (this.falloEnvio) throw new Error(this.falloEnvio.mensaje);
+    if (this.salida.size) throw new Error('No se han podido enviar todos los cambios. Revisa la conexión.');
   }
 
   suscribirConexion(alCambiar: () => void) {
@@ -243,6 +348,7 @@ export class RepositorioSupabase implements Repositorio {
   /** Envía lo pendiente y se pone al día con Supabase. */
   private sincronizar(obligatorio = false): Promise<void> {
     if (this.sincronizando && !obligatorio) return this.sincronizando;
+    this.ultimoIntento = Date.now();
     const tarea = (async () => {
       await this.enviarSalida();
       this.tocadosAlDescargar = new Map();
@@ -252,7 +358,11 @@ export class RepositorioSupabase implements Repositorio {
         else this.aplicarTodo(await this.descargarTodo());
         this.marcarEnLinea(true);
         this.servidorVisto = true;
-        this.reintento = 0;
+        this.alDia = new Date().toISOString();
+        this.falloDescarga = null;
+        // Si los envíos fallan por algo que no es la red, se sigue reintentando.
+        if (!this.falloEnvio) this.reintento = 0;
+        this.avisarConexion();
         // La marca de «descargado hasta aquí» va después de los datos: si la
         // app se cierra entre medias, la próxima vez se vuelve a pedir lo mismo.
         const meta = { ...this.meta };
@@ -261,7 +371,13 @@ export class RepositorioSupabase implements Repositorio {
           .catch((e) => console.error(e));
         this.avisar();
       } catch (e) {
-        this.marcarEnLinea(false);
+        const tipo = tipoDeError(e);
+        if (tipo === 'red') this.marcarEnLinea(false);
+        else {
+          this.falloDescarga = fallo(tipo, e);
+          this.avisarConexion();
+          if (tipo === 'sesion') await this.renovarSesion();
+        }
         if (obligatorio) throw e;
         this.programarReintento();
       } finally {
@@ -318,7 +434,7 @@ export class RepositorioSupabase implements Repositorio {
     for (const k of this.docsSucios.keys()) this.docsSucios.delete(k);
     const docs = [...servidor].filter(([, v]) => v !== undefined);
     void this.enFila(() => this.copia.reemplazarDocs(docs));
-    this.meta = { ultimo: masReciente(this.meta.ultimo, ultimo), completo: new Date().toISOString() };
+    this.meta = { ultimo: conTope(masReciente(this.meta.ultimo, ultimo)), completo: new Date().toISOString() };
   }
 
   /** Solo lo que ha cambiado: se aplica en memoria y en el dispositivo. */
@@ -338,20 +454,30 @@ export class RepositorioSupabase implements Repositorio {
       this.aplicar(k, f.datos);
       this.guardarEnDispositivo(k, f.datos);
     }
-    this.meta = { ...this.meta, ultimo };
+    this.meta = { ...this.meta, ultimo: conTope(ultimo) };
   }
 
   private async comprobarSesion() {
     // Sin sesión válida Supabase respondería vacío (como si no hubiera nada).
-    const { data: sesion } = await this.db.auth.getSession();
+    const { data: sesion, error } = await conLimite(this.db.auth.getSession());
+    if (error) throw error;
     if (!sesion.session) throw new Error('Sin sesión: no se puede descargar');
+  }
+
+  /** Con la sesión caducada, intenta renovarla (el siguiente reintento ya irá con ella). */
+  private async renovarSesion() {
+    try {
+      await conLimite(this.db.auth.refreshSession());
+    } catch (e) {
+      console.warn('No se ha podido renovar la sesión', e);
+    }
   }
 
   /** Todas las filas de una consulta, en páginas. */
   private async paginas<T>(consulta: (desde: number, hasta: number) => PromiseLike<{ data: unknown; error: unknown }>): Promise<T[]> {
     const res: T[] = [];
     for (let desde = 0; ; desde += PAGINA) {
-      const { data, error } = await consulta(desde, desde + PAGINA - 1);
+      const { data, error } = await conLimite(consulta(desde, desde + PAGINA - 1));
       if (error) throw error;
       res.push(...(data as T[]));
       if ((data as T[]).length < PAGINA) return res;
@@ -418,7 +544,7 @@ export class RepositorioSupabase implements Repositorio {
       try {
         const filas = lote.flatMap(([k, s]) => (s.op === 'guardar' ? [this.fila(k, s.datos)] : []));
         for (let i = 0; i < filas.length; i += MAX_LOTE) {
-          const { error } = await this.db.from(TABLA).upsert(filas.slice(i, i + MAX_LOTE));
+          const { error } = await conLimite(this.db.from(TABLA).upsert(filas.slice(i, i + MAX_LOTE)));
           if (error) throw error;
         }
         const borrados = new Map<string, string[]>();
@@ -429,12 +555,14 @@ export class RepositorioSupabase implements Repositorio {
         }
         for (const [c, ids] of borrados) {
           for (let i = 0; i < ids.length; i += MAX_BORRAR) {
-            const { error } = await this.db
-              .from(TABLA)
-              .delete()
-              .eq('espacio', this.espacio)
-              .eq('coleccion', c)
-              .in('id', ids.slice(i, i + MAX_BORRAR));
+            const { error } = await conLimite(
+              this.db
+                .from(TABLA)
+                .delete()
+                .eq('espacio', this.espacio)
+                .eq('coleccion', c)
+                .in('id', ids.slice(i, i + MAX_BORRAR)),
+            );
             if (error) throw error;
           }
         }
@@ -448,10 +576,17 @@ export class RepositorioSupabase implements Repositorio {
         }
         this.reintento = 0;
         clearTimeout(this.relojReintento);
+        this.falloEnvio = null;
         this.marcarEnLinea(true);
       } catch (e) {
-        console.warn('Sin conexión con Supabase; se reintentará', e);
-        this.marcarEnLinea(false);
+        const tipo = tipoDeError(e);
+        console.warn(tipo === 'red' ? 'Sin conexión con Supabase; se reintentará' : 'Supabase no acepta los cambios; se reintentará', e);
+        if (tipo === 'red') this.marcarEnLinea(false);
+        else {
+          // Hay red, pero no se guarda: que se vea (no basta con que las descargas funcionen).
+          this.falloEnvio = fallo(tipo, e);
+          if (tipo === 'sesion') await this.renovarSesion();
+        }
         this.programarReintento();
       } finally {
         this.avisarConexion();
