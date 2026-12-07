@@ -933,11 +933,13 @@ textarea.celda-input { resize: none; overflow: hidden; }
 .fila-grupo { flex-wrap: wrap; }
 .fila-grupo-flecha { flex: none; display: grid; color: var(--texto-3); transition: transform 0.15s; }
 .fila-grupo.desplegado .fila-grupo-flecha { transform: rotate(90deg); }
-.fila-grupo-detalle { flex-basis: 100%; display: flex; flex-direction: column; border-top: 1px solid var(--borde); }
+/* min-width: 0 para que un título largo se corte con «…» en vez de ensanchar la lista y sacar de la tarjeta el estado y el día. */
+.fila-grupo-detalle { flex-basis: 100%; min-width: 0; display: flex; flex-direction: column; border-top: 1px solid var(--borde); }
 .fila-grupo-pieza, .fila-grupo-todos {
   display: flex;
   align-items: center;
   gap: 10px;
+  min-width: 0;
   min-height: var(--toque);
   padding: 6px 12px;
   border: none;
@@ -974,6 +976,11 @@ textarea.celda-input { resize: none; overflow: hidden; }
 .fila-grupo-estado.estado-grabado { background: color-mix(in srgb, var(--e-grabado) 22%, transparent); color: var(--texto); }
 .fila-grupo-pieza-dia { flex: none; color: var(--texto-2); font-size: 0.82rem; font-weight: 600; }
 .fila-grupo-pieza-dia.retrasada { color: var(--peligro); }
+/* Móviles estrechos: más sitio para el título (toda la fila se puede tocar, la flecha sobra). */
+@media (max-width: 379px) {
+  .fila-grupo-pieza { gap: 7px; padding-inline: 10px; }
+  .fila-grupo-pieza > svg:last-child { display: none; }
+}
 .fila-grupo-todos { border-bottom: none; color: var(--marca); font-weight: 600; font-size: 0.88rem; }
 .fila-grupo-grabacion > span { display: flex; flex-direction: column; line-height: 1.2; }
 .fila-grupo-grabacion small { font-size: 0.75rem; font-weight: 600; }
