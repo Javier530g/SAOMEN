@@ -1,7 +1,9 @@
-import { NavLink, Navigate, Route, Routes } from 'react-router-dom';
+import type { CSSProperties, MouseEvent } from 'react';
+import { NavLink, Navigate, Route, Routes, useLocation, useNavigate } from 'react-router-dom';
 import { Icono, type NombreIcono } from './componentes/Icono';
 import { TrabajoProvider } from './estado/Trabajo';
 import { MemoriaNavegacion } from './estado/Navegacion';
+import { AvisoDePantallaNueva, conTransicion } from './estado/transiciones';
 import { useSesion } from './estado/Acceso';
 import { FichaPieza } from './pantallas/FichaPieza';
 import { FichaEvento } from './pantallas/FichaEvento';
@@ -27,12 +29,32 @@ const NAV: { a: string; texto: string; icono: NombreIcono }[] = [
   { a: '/ajustes', texto: 'Ajustes', icono: 'ajustes' },
 ];
 
+/** La pestaña en la que se está (-1 si ninguna). */
+function pestanaDe(ruta: string) {
+  return NAV.findIndex((n) => (n.a === '/' ? ruta === '/' : ruta === n.a || ruta.startsWith(`${n.a}/`)));
+}
+
 export default function App() {
+  const { pathname } = useLocation();
+  const navigate = useNavigate();
+  const actual = pestanaDe(pathname);
+
+  // Al cambiar de pestaña, la pantalla nueva entra deslizándose desde el lado
+  // de la pestaña tocada. En la misma pestaña se deja como siempre (vuelve arriba).
+  const alPulsarPestana = (e: MouseEvent, i: number) => {
+    if (e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || pathname === NAV[i].a) return;
+    e.preventDefault();
+    conTransicion(() => navigate(NAV[i].a), i > actual ? 'adelante' : 'atras');
+  };
+
   return (
     <TrabajoProvider>
       <MemoriaNavegacion />
+      <AvisoDePantallaNueva />
       <div className="app">
         <nav className="nav" aria-label="Principal">
+          {/* Móvil: la píldora detrás del icono de la pestaña activa, que se desliza al cambiar. */}
+          {actual >= 0 && <span className="nav-indicador" aria-hidden="true" style={{ '--i': actual } as CSSProperties} />}
           <div className="nav-marca">
             <span className="marca">
               <Isotipo />
@@ -40,7 +62,7 @@ export default function App() {
             <span className="marca-sub">Planificador</span>
           </div>
           {NAV.map((n) => (
-            <NavLink key={n.a} to={n.a} end={n.a === '/'} className="nav-enlace">
+            <NavLink key={n.a} to={n.a} end={n.a === '/'} className="nav-enlace" onClick={(e) => alPulsarPestana(e, NAV.indexOf(n))}>
               <span className="nav-icono">
                 <Icono nombre={n.icono} tam={22} />
                 {n.a === '/notas' && <NotasNuevas />}

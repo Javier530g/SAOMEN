@@ -1,6 +1,7 @@
 import { Fragment, useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { Atras, CON_ATRAS, usePorSesion } from '../estado/Navegacion';
+import { conTransicion } from '../estado/transiciones';
 import { RELEVANCIAS, type Nota, type Relevancia } from '../modelo/tipos';
 import { ETIQUETA_RELEVANCIA } from '../modelo/catalogo';
 import { useDatos } from '../estado/DatosProvider';
@@ -105,7 +106,13 @@ function ListaNotas({ seleccionada }: { seleccionada?: string }) {
   const enOlvido = visibles.filter(olvidada);
   const vivas = visibles.filter((h) => !olvidada(h));
 
-  const abrir = (h: HiloConNuevos) => navigate(`/notas/${h.nota.id}`, { state: CON_ATRAS, replace: !!seleccionada });
+  const abrir = (h: HiloConNuevos) => {
+    const ir = () => navigate(`/notas/${h.nota.id}`, { state: CON_ATRAS, replace: !!seleccionada });
+    // En el móvil la conversación entra deslizándose, como en WhatsApp. En
+    // pantallas anchas se abre al lado de la lista: ahí no se anima la página.
+    if (!seleccionada && window.matchMedia('(max-width: 719px)').matches) conTransicion(ir, 'adelante');
+    else ir();
+  };
 
   function apuntar() {
     if (!borrador.texto.trim()) return;

@@ -4,6 +4,7 @@ import { useLocation, useNavigate, useNavigationType } from 'react-router-dom';
 import type { Mes } from '../modelo/tipos';
 import { Icono } from '../componentes/Icono';
 import { useTrabajo } from './Trabajo';
+import { conTransicion } from './transiciones';
 
 /**
  * Navegación entre páginas, siempre igual:
@@ -114,7 +115,8 @@ export function MemoriaNavegacion() {
 export function useIr() {
   const navigate = useNavigate();
   return useCallback(
-    (ruta: string, mes?: Mes) => navigate(ruta, { state: { atras: true, mes } satisfies EstadoNavegacion }),
+    (ruta: string, mes?: Mes) =>
+      conTransicion(() => navigate(ruta, { state: { atras: true, mes } satisfies EstadoNavegacion }), 'adelante'),
     [navigate],
   );
 }
@@ -147,7 +149,7 @@ export function Atras({ alternativa }: { alternativa?: string }) {
   }, [visible]);
 
   if (!visible) return null;
-  const volver = () => (puedeVolver ? navigate(-1) : navigate(alternativa!, { replace: true }));
+  const volver = () => conTransicion(() => (puedeVolver ? navigate(-1) : navigate(alternativa!, { replace: true })), 'atras');
   return (
     <>
       <button ref={ref} type="button" className="boton-icono boton-atras" aria-label="Volver" title="Volver" onClick={volver}>

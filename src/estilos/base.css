@@ -317,3 +317,65 @@ textarea {
     background: var(--fondo);
   }
 }
+
+/* ---------- Barra de abajo: la píldora de la pestaña activa ----------
+   Detrás del icono; al cambiar de pestaña se desliza hasta la nueva y el
+   icono da un pequeño salto. En pantallas anchas basta el fondo del enlace. */
+.nav-indicador { display: none; }
+@media (max-width: 719px) {
+  .nav-indicador {
+    display: block;
+    position: absolute;
+    top: 7px;
+    left: calc(100% / 6 * var(--i) + (100% / 6 - 56px) / 2);
+    width: 56px;
+    height: 30px;
+    border-radius: 99px;
+    background: var(--marca-suave);
+    transition: left 0.38s cubic-bezier(0.34, 1.3, 0.64, 1);
+  }
+  .nav-enlace { position: relative; z-index: 1; }
+  .nav-enlace.active .nav-icono { animation: nav-salto 0.4s cubic-bezier(0.34, 1.56, 0.64, 1); }
+  .nav-enlace:active .nav-icono { transform: scale(0.88); }
+  .nav-icono { transition: transform 0.12s; }
+}
+@keyframes nav-salto {
+  0% { transform: scale(0.82); }
+  60% { transform: scale(1.12); }
+}
+
+/* ---------- Cambio de pantalla (estado/transiciones.ts) ----------
+   La pantalla de antes se desvanece y la nueva entra deslizándose: desde la
+   derecha al ir hacia delante (pestaña de la derecha, entrar en un cliente,
+   abrir una nota) y desde la izquierda al volver. La barra de abajo, la zona
+   de la hora y los avisos se quedan quietos. */
+@media (prefers-reduced-motion: no-preference) {
+  html[data-transicion] .nav { view-transition-name: nav; }
+  html[data-transicion] .zona-hora { view-transition-name: zona-hora; }
+  html[data-transicion] .avisos { view-transition-name: avisos; }
+
+  ::view-transition { background: var(--fondo); }
+  ::view-transition-old(root) { animation: 130ms ease-in both pantalla-sale-izquierda; }
+  ::view-transition-new(root) { animation: 300ms cubic-bezier(0.2, 0.8, 0.2, 1) 50ms both pantalla-entra-derecha; }
+  html[data-transicion='atras']::view-transition-old(root) { animation-name: pantalla-sale-derecha; }
+  html[data-transicion='atras']::view-transition-new(root) { animation-name: pantalla-entra-izquierda; }
+
+  /* La barra: se ve la de verdad, con la píldora deslizándose. Si solo está
+     en una de las dos pantallas (la conversación de Notas la oculta), se
+     funde. */
+  ::view-transition-old(nav) { animation: none; opacity: 0; }
+  ::view-transition-new(nav) { animation: none; }
+  ::view-transition-old(nav):only-child { animation: 140ms ease-in both pantalla-se-funde; opacity: 1; }
+  ::view-transition-new(nav):only-child { animation: 220ms ease-out both pantalla-aparece; }
+}
+@keyframes pantalla-se-funde { to { opacity: 0; } }
+@keyframes pantalla-aparece { from { opacity: 0; } }
+@keyframes pantalla-sale-izquierda { to { opacity: 0; transform: translateX(-16px); } }
+@keyframes pantalla-sale-derecha { to { opacity: 0; transform: translateX(16px); } }
+@keyframes pantalla-entra-derecha { from { opacity: 0; transform: translateX(36px); } }
+@keyframes pantalla-entra-izquierda { from { opacity: 0; transform: translateX(-36px); } }
+
+@media (prefers-reduced-motion: reduce) {
+  .nav-indicador { transition: none; }
+  .nav-enlace.active .nav-icono { animation: none; }
+}

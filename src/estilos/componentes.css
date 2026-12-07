@@ -25,9 +25,11 @@ body.sin-scroll { overflow: hidden; }
   white-space: nowrap;
   text-decoration: none;
   color: var(--texto);
-  transition: background 0.15s, border-color 0.15s;
+  transition: background 0.15s, border-color 0.15s, transform 0.1s;
 }
 .boton:hover { background: var(--superficie-2); }
+/* Al pulsar, el botón se hunde un poco: se nota que ha cogido el toque. */
+.boton:active:not(:disabled) { transform: scale(0.97); }
 .boton:disabled { opacity: 0.5; cursor: not-allowed; }
 .boton-primario {
   background: var(--marca);
@@ -374,7 +376,7 @@ input[type='color'] {
   overflow: hidden;
   background: var(--superficie-2);
 }
-.progreso-barra span { height: 100%; }
+.progreso-barra span { height: 100%; transition: width 0.45s cubic-bezier(0.2, 0.8, 0.2, 1); }
 .progreso-texto { display: flex; justify-content: space-between; gap: 10px; font-size: 0.85rem; flex-wrap: wrap; }
 .progreso-compacto .progreso-barra { height: 8px; }
 .progreso-vacio { font-size: 0.85rem; color: var(--texto-3); }
