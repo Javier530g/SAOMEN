@@ -1,38 +1,68 @@
 import { useEffect, useLayoutEffect, useRef, type ReactNode, type TextareaHTMLAttributes } from 'react';
+import { createPortal } from 'react-dom';
 import type { EstadoPieza, Mes, Pieza, Plan, TipoPieza } from '../modelo/tipos';
 import { COLOR_ESTADO, ETIQUETA_TIPO, etiquetaEstado } from '../modelo/catalogo';
 import { mesActual, nombreMesCapital, sumarMeses } from '../logica/fechas';
 import { calcularProgreso } from '../logica/piezas';
 import { Icono, ICONO_ESTADO, ICONO_TIPO } from './Icono';
+import { useEsMovil } from './useMedia';
 
 // ---------- Selector de mes ----------
 
+/**
+ * Cambiar de mes, siempre a mano:
+ * - En el móvil flota abajo, encima de la barra, al alcance del pulgar y
+ *   visible aunque se baje por la página.
+ * - En pantallas anchas va en la cabecera, que se queda fija arriba al bajar.
+ * - Con teclado, ← y → cambian de mes (si no se está escribiendo).
+ * Tocar el nombre abre el selector del sistema para saltar a cualquier mes.
+ */
 export function SelectorMes({ mes, onCambiar }: { mes: Mes; onCambiar: (m: Mes) => void }) {
   const actual = mesActual();
-  return (
-    <div className="selector-mes">
-      <button className="boton-icono" onClick={() => onCambiar(sumarMeses(mes, -1))} aria-label="Mes anterior">
+  const esMovil = useEsMovil();
+
+  useEffect(() => {
+    const alPulsar = (e: KeyboardEvent) => {
+      if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
+      if (e.defaultPrevented || e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return;
+      const objetivo = e.target as HTMLElement | null;
+      if (objetivo?.closest?.('input, textarea, select, [contenteditable="true"]')) return;
+      if (document.querySelector('.modal-fondo')) return;
+      e.preventDefault();
+      onCambiar(sumarMeses(mes, e.key === 'ArrowLeft' ? -1 : 1));
+    };
+    window.addEventListener('keydown', alPulsar);
+    return () => window.removeEventListener('keydown', alPulsar);
+  }, [mes, onCambiar]);
+
+  const controles = (
+    <>
+      <button className="boton-icono" onClick={() => onCambiar(sumarMeses(mes, -1))} aria-label="Mes anterior" title="Mes anterior (←)">
         <Icono nombre="izq" />
       </button>
       <label className="selector-mes-texto">
-        <span>{nombreMesCapital(mes)}</span>
-        <input
-          type="month"
-          value={mes}
-          onChange={(e) => e.target.value && onCambiar(e.target.value)}
-          aria-label="Elegir mes"
-        />
+        <span>{esMovil ? `${nombreMesCapital(mes, false)} ${mes.slice(0, 4)}` : nombreMesCapital(mes)}</span>
+        <input type="month" value={mes} onChange={(e) => e.target.value && onCambiar(e.target.value)} aria-label="Elegir mes" />
       </label>
-      <button className="boton-icono" onClick={() => onCambiar(sumarMeses(mes, 1))} aria-label="Mes siguiente">
+      <button className="boton-icono" onClick={() => onCambiar(sumarMeses(mes, 1))} aria-label="Mes siguiente" title="Mes siguiente (→)">
         <Icono nombre="der" />
       </button>
       {mes !== actual && (
-        <button className="boton boton-pequeno" onClick={() => onCambiar(actual)}>
+        <button className="boton boton-pequeno selector-mes-hoy" onClick={() => onCambiar(actual)}>
           Hoy
         </button>
       )}
-    </div>
+    </>
   );
+  if (esMovil) {
+    return createPortal(
+      <div className="selector-mes selector-mes-flotante" role="group" aria-label="Mes">
+        {controles}
+      </div>,
+      document.body,
+    );
+  }
+  return <div className="selector-mes">{controles}</div>;
 }
 
 // ---------- Progreso ----------

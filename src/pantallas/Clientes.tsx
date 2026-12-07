@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Atras, CON_ATRAS, useIr, usePorSesion } from '../estado/Navegacion';
 import type { Cliente } from '../modelo/tipos';
-import { COLORES_CLIENTE, ETIQUETA_ESTADO_MES } from '../modelo/catalogo';
+import { COLORES_CLIENTE } from '../modelo/catalogo';
 import { useDatos, useMesesListos } from '../estado/DatosProvider';
 import { useTrabajo } from '../estado/Trabajo';
 import { useAccionesMes } from '../estado/useAccionesMes';
@@ -138,7 +138,6 @@ export function PantallaClientes() {
           {lista.map((c) => {
             const piezas = datos.piezas.filter((p) => p.clienteId === c.id && p.mes === mes);
             const plan = datos.planes.find((p) => p.id === c.planId);
-            const estadoMes = datos.meses.find((m) => m.clienteId === c.id && m.mes === mes)?.estado ?? 'borrador';
             return (
               <article
                 key={c.id}
@@ -161,9 +160,6 @@ export function PantallaClientes() {
                       { texto: 'Eliminar', icono: 'papelera', peligro: true, alPulsar: () => eliminar(c) },
                     ]}
                   />
-                </div>
-                <div className="tarjeta-cliente-mes">
-                  <span className={`chip-estado-mes mes-${estadoMes}`}>{ETIQUETA_ESTADO_MES[estadoMes]}</span>
                 </div>
                 {piezas.length > 0 ? (
                   <BarraProgreso piezas={piezas} compacta />

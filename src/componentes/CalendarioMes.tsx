@@ -1,7 +1,7 @@
-import { useMemo, useState, type CSSProperties } from 'react';
+import { useMemo, useRef, useState, type CSSProperties } from 'react';
 import type { Cliente, Evento, FechaISO, Id, Mes, Pieza } from '../modelo/tipos';
 import { ETIQUETA_TIPO, ETIQUETA_TIPO_EVENTO, etiquetaEstado } from '../modelo/catalogo';
-import { cuadriculaMes, DIAS_SEMANA_CORTOS, fechaLarga, hoyISO, mesDeFecha, partesFecha } from '../logica/fechas';
+import { cuadriculaMes, DIAS_SEMANA_CORTOS, fechaLarga, hoyISO, mesDeFecha, partesFecha, sumarMeses } from '../logica/fechas';
 import type { DiaSenalado } from '../logica/fechasSenaladas';
 import { estaRetrasada, ordenarPiezas, tituloVisible } from '../logica/piezas';
 import { colorTextoSobre } from '../logica/util';
@@ -187,14 +187,29 @@ export function ChipEvento({
 function CalendarioMovil(p: Props & { porDia: Map<FechaISO, ItemDia[]> }) {
   const hoy = hoyISO();
   const [elegido, setElegido] = useState<FechaISO>(() => (mesDeFecha(hoy) === p.mes ? hoy : `${p.mes}-01`));
-  const diaElegido = mesDeFecha(elegido) === p.mes ? elegido : `${p.mes}-01`;
+  const diaElegido = mesDeFecha(elegido) === p.mes ? elegido : mesDeFecha(hoy) === p.mes ? hoy : `${p.mes}-01`;
+  // Deslizar a los lados sobre el calendario cambia de mes.
+  const toque = useRef<{ x: number; y: number } | null>(null);
+  const alEmpezar = (e: React.TouchEvent) => {
+    const t = e.touches[0];
+    toque.current = e.touches.length === 1 ? { x: t.clientX, y: t.clientY } : null;
+  };
+  const alTerminar = (e: React.TouchEvent) => {
+    const ini = toque.current;
+    toque.current = null;
+    if (!ini || !p.onIrAMes) return;
+    const t = e.changedTouches[0];
+    const dx = t.clientX - ini.x;
+    const dy = t.clientY - ini.y;
+    if (Math.abs(dx) > 50 && Math.abs(dx) > Math.abs(dy) * 1.5) p.onIrAMes(sumarMeses(p.mes, dx < 0 ? 1 : -1));
+  };
   const dias = cuadriculaMes(p.mes);
   const items = p.porDia.get(diaElegido) ?? [];
   const senal = p.senaladas.get(diaElegido);
 
   return (
     <div className="cal-movil">
-      <div className="cal-mini" role="grid">
+      <div className="cal-mini" role="grid" onTouchStart={alEmpezar} onTouchEnd={alTerminar}>
         {DIAS_SEMANA_CORTOS.map((d) => (
           <div key={d} className="cal-cabecera">
             {d.charAt(0)}

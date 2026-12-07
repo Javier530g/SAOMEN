@@ -65,7 +65,6 @@
 .tarjeta-cliente-cabecera .punto-cliente { margin-top: 5px; }
 .tarjeta-cliente-nombre { flex: 1; min-width: 0; }
 .tarjeta-cliente-nombre .tenue { font-size: 0.88rem; }
-.tarjeta-cliente-mes { display: flex; align-items: center; gap: 10px; }
 
 /* ---------- Planes ---------- */
 

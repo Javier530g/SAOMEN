@@ -463,3 +463,39 @@ input[type='color'] {
 /* Mes antiguo abriéndose: el texto solo aparece si tarda */
 .cargando-mes { text-align: center; padding: 48px 0; opacity: 0; animation: aparecer-tarde 0.2s ease-out 0.3s forwards; }
 @keyframes aparecer-tarde { to { opacity: 1; } }
+
+/* Mes flotante (móvil): abajo, encima de la barra, al alcance del pulgar. */
+.selector-mes-flotante {
+  position: fixed;
+  z-index: 38;
+  left: 50%;
+  bottom: calc(var(--nav-alto) + env(safe-area-inset-bottom) + 10px);
+  transform: translateX(-50%);
+  padding: 4px;
+  gap: 0;
+  border: 1px solid var(--borde);
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--superficie) 94%, transparent);
+  box-shadow: 0 4px 18px rgb(0 0 0 / 0.16);
+  backdrop-filter: blur(8px);
+  white-space: nowrap;
+}
+.selector-mes-flotante .selector-mes-texto { min-width: 128px; font-size: 0.98rem; }
+.selector-mes-flotante .boton-icono { border-radius: 50%; }
+.selector-mes-flotante .selector-mes-hoy { margin: 0 4px 0 2px; border-radius: 999px; }
+/* Que no tape lo último de la página ni los avisos. */
+body:has(.selector-mes-flotante) .contenido { padding-bottom: calc(var(--nav-alto) + 88px + env(safe-area-inset-bottom)); }
+body:has(.selector-mes-flotante) .avisos { bottom: calc(var(--nav-alto) + 72px + env(safe-area-inset-bottom)); }
+
+/* Pantallas anchas: la cabecera con el mes se queda fija arriba al bajar. */
+@media (min-width: 720px) {
+  .cabecera:has(> .selector-mes) {
+    position: sticky;
+    top: 56px;
+    z-index: 30;
+    margin: -8px 0 0;
+    padding: 8px 0;
+    background: var(--fondo);
+    box-shadow: 0 10px 10px -10px rgb(0 0 0 / 0.12);
+  }
+}
