@@ -2,7 +2,7 @@ import { useMemo, useSyncExternalStore } from 'react';
 import type { Id } from '../modelo/tipos';
 import { useDatos } from './DatosProvider';
 import { useSesion } from './Acceso';
-import { hilos, sinLeer, type Hilo } from '../logica/notas';
+import { hilos, nuevosPrimero, sinLeer, type Hilo } from '../logica/notas';
 
 /**
  * Qué notas se han leído en este dispositivo, para marcar lo nuevo (como en
@@ -60,13 +60,31 @@ const vistaEn = (l: Leidas, id: Id) => {
   return v > l.desde ? v : l.desde;
 };
 
-/** Las notas en conversaciones, con lo que tengo sin leer en cada una. */
-export function useHilos(): { hilos: (Hilo & { nuevos: number })[]; nuevos: number } {
+/** Hasta cuándo he leído esa nota (para poner «N mensajes sin leer» al abrirla). */
+export const leidaHasta = (id: Id) => vistaEn(leer(), id);
+
+export type HiloConNuevos = Hilo & {
+  /** Mensajes de los demás que aún no he visto. */
+  nuevos: number;
+  /** Hasta cuándo la he leído: lo posterior (de los demás) es nuevo. */
+  vista: string;
+};
+
+/**
+ * Las notas en conversaciones, con lo que tengo sin leer en cada una; dentro
+ * de cada nivel de importancia, primero las que traen algo nuevo.
+ */
+export function useHilos(): { hilos: HiloConNuevos[]; nuevos: number } {
   const { datos } = useDatos();
   const { uid } = useSesion();
   const leidas = useSyncExternalStore(suscribir, leer);
   return useMemo(() => {
-    const lista = hilos(datos.notas).map((h) => ({ ...h, nuevos: sinLeer(h, uid, vistaEn(leidas, h.nota.id)) }));
+    const lista = nuevosPrimero(
+      hilos(datos.notas).map((h) => {
+        const vista = vistaEn(leidas, h.nota.id);
+        return { ...h, nuevos: sinLeer(h, uid, vista), vista };
+      }),
+    );
     return { hilos: lista, nuevos: lista.filter((h) => h.nuevos > 0).length };
   }, [datos.notas, uid, leidas]);
 }

@@ -41,6 +41,8 @@ const TRAZOS = {
   archivo: 'M3 5h18v4H3zM5 9v11h14V9M10 13h4',
   pantalla: 'M4 4h6M4 4v6M20 4h-6M20 4v6M4 20h6M4 20v-6M20 20h-6M20 20v-6',
   notas: 'M4 5h16v11H10l-6 4zM8 9h8M8 12.5h5',
+  chincheta: 'M9 3.5h6M10 3.5l-.6 6.2L6.5 13h11l-2.9-3.3L14 3.5M12 13v7.5',
+  lapiz: 'M4 20h4L19 9l-4-4L4 16zM13.5 6.5l4 4',
   enviar: 'M4 12l16-8-6 16-3-6.5zM11 13.5L20 4',
   sincronizar: 'M20 11a8 8 0 0 0-14.3-4.9L4 8M4 3v5h5M4 13a8 8 0 0 0 14.3 4.9L20 16M20 21v-5h-5',
 } as const;

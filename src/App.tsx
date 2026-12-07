@@ -15,7 +15,7 @@ import { PantallaClientes } from './pantallas/Clientes';
 import { PantallaClienteMes } from './pantallas/ClienteMes';
 import { PantallaPlanes } from './pantallas/Planes';
 import { PantallaAjustes } from './pantallas/Ajustes';
-import { PantallaNota, PantallaNotas } from './pantallas/Notas';
+import { PantallaNotas } from './pantallas/Notas';
 import { useHilos } from './estado/notasLeidas';
 
 const NAV: { a: string; texto: string; icono: NombreIcono }[] = [
@@ -58,7 +58,7 @@ export default function App() {
             <Route path="/clientes/:id" element={<PantallaClienteMes />} />
             <Route path="/planes" element={<PantallaPlanes />} />
             <Route path="/notas" element={<PantallaNotas />} />
-            <Route path="/notas/:id" element={<PantallaNota />} />
+            <Route path="/notas/:id" element={<PantallaNotas />} />
             <Route path="/ajustes" element={<PantallaAjustes />} />
             <Route path="*" element={<Navigate to="/" replace />} />
           </Routes>
