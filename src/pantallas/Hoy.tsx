@@ -1,4 +1,4 @@
-import { useMemo, useState, type CSSProperties, type ReactNode } from 'react';
+import { useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { Atras, useIr, usePorSesion } from '../estado/Navegacion';
 import type { Cliente, Id, Mes, MiembroEquipo, Pieza, TipoPieza } from '../modelo/tipos';
 import { TIPOS_PIEZA } from '../modelo/tipos';
@@ -358,9 +358,9 @@ export function PantallaHoy() {
           </Seccion>
         )}
 
-        <Seccion titulo={TITULO.hoy} cuenta={agenda.hoy.length ? `${hechasHoy}/${agenda.hoy.length}` : 0} clase="hoy-hoy">
+        <SeccionHoy items={agenda.hoy} hechas={hechasHoy}>
           {agenda.hoy.map((it) => fila(it, 'no'))}
-        </Seccion>
+        </SeccionHoy>
         <Seccion titulo={TITULO.manana} cuenta={agenda.manana.length}>
           {agenda.manana.map((it) => fila(it, 'no'))}
         </Seccion>
@@ -417,6 +417,67 @@ function Seccion({
       </h2>
       {nota && !vacia && <p className="hoy-nota">{nota}</p>}
       {!vacia && <div className="hoy-lista">{children}</div>}
+    </section>
+  );
+}
+
+/** Lo que se espera a plegar «Hoy» tras marcar lo último, para ver el check. */
+const ESPERA_PLEGAR_MS = 1200;
+
+/**
+ * «Hoy». Cuando todo está subido (y las tareas hechas) se pliega en una barra
+ * pequeña en verde; tocándola se despliega para ver lo hecho, y se vuelve a
+ * plegar. Si se desmarca algo, vuelve a ser la sección normal.
+ */
+function SeccionHoy({ items, hechas, children }: { items: ItemAgenda[]; hechas: number; children: ReactNode }) {
+  const total = items.length;
+  const todo = total > 0 && hechas === total;
+  // Al abrir la pantalla con todo hecho, ya plegada; al terminar ahora, tras un momento.
+  const [plegada, setPlegada] = useState(todo);
+  const antes = useRef(todo);
+  useEffect(() => {
+    if (todo === antes.current) return;
+    antes.current = todo;
+    if (!todo) {
+      setPlegada(false);
+      return;
+    }
+    const t = setTimeout(() => setPlegada(true), ESPERA_PLEGAR_MS);
+    return () => clearTimeout(t);
+  }, [todo]);
+
+  if (!todo) {
+    return (
+      <Seccion titulo={TITULO.hoy} cuenta={total ? `${hechas}/${total}` : 0} clase="hoy-hoy">
+        {children}
+      </Seccion>
+    );
+  }
+  const subidas = items.filter((i) => i.clase === 'pieza').length;
+  const tareas = total - subidas;
+  const resumen = [
+    subidas > 0 && `${subidas} ${subidas === 1 ? 'subida' : 'subidas'}`,
+    tareas > 0 && `${tareas} ${tareas === 1 ? 'tarea hecha' : 'tareas hechas'}`,
+  ]
+    .filter(Boolean)
+    .join(' · ');
+  return (
+    <section className={`hoy-seccion hoy-hoy hoy-hecho ${plegada ? 'plegada' : 'abierta'}`}>
+      <button className="hoy-hecho-barra" onClick={() => setPlegada((p) => !p)} aria-expanded={!plegada}>
+        <span className="hoy-hecho-check">
+          <Icono nombre="check" tam={18} />
+        </span>
+        <span className="hoy-hecho-texto">
+          <b>Hoy, todo {tareas ? 'hecho' : 'subido'}</b>
+          <span>
+            {resumen} · {plegada ? 'Ver lo hecho' : 'Plegar'}
+          </span>
+        </span>
+        <span className="hoy-hecho-flecha">
+          <Icono nombre="der" tam={18} />
+        </span>
+      </button>
+      {!plegada && <div className="hoy-lista">{children}</div>}
     </section>
   );
 }

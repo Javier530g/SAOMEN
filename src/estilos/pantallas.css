@@ -910,6 +910,45 @@ textarea.celda-input { resize: none; overflow: hidden; }
 .hoy-seccion-vacia h2 { margin-bottom: 0; color: var(--texto-3); }
 .hoy-seccion-vacia .hoy-cuenta { padding: 0; background: none; color: var(--texto-3); font-weight: 500; }
 .hoy-hoy h2 { color: var(--marca); font-size: 1.1rem; }
+/* «Hoy» con todo hecho: una barra pequeña en verde que se despliega al tocarla */
+.hoy-hecho { display: flex; flex-direction: column; gap: 8px; }
+.hoy-hecho-barra {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  min-height: 56px;
+  padding: 8px 14px;
+  border: 1px solid color-mix(in srgb, var(--ok) 35%, transparent);
+  border-radius: var(--radio);
+  background: color-mix(in srgb, var(--ok) 10%, var(--superficie));
+  color: var(--texto);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  animation: aparecer 0.2s ease-out;
+}
+.hoy-hecho-barra:hover { background: color-mix(in srgb, var(--ok) 16%, var(--superficie)); }
+.hoy-hecho-check {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  background: var(--ok);
+  color: #fff;
+  animation: hoy-hecho-pop 0.45s cubic-bezier(0.3, 1.6, 0.5, 1);
+}
+@keyframes hoy-hecho-pop { from { transform: scale(0.3); opacity: 0; } }
+.hoy-hecho-texto { flex: 1; min-width: 0; display: flex; flex-direction: column; line-height: 1.25; }
+.hoy-hecho-texto b { color: var(--ok); font-size: 1rem; }
+@media (prefers-color-scheme: dark) { .hoy-hecho-texto b { color: color-mix(in srgb, var(--ok) 55%, #fff); } }
+.hoy-hecho-texto span { color: var(--texto-2); font-size: 0.84rem; }
+.hoy-hecho-flecha { flex: none; display: grid; color: var(--texto-3); transition: transform 0.15s; }
+.hoy-hecho.abierta .hoy-hecho-flecha { transform: rotate(90deg); }
+.hoy-hecho.abierta .hoy-lista { animation: aparecer 0.15s ease-out; }
+@media (prefers-reduced-motion: reduce) { .hoy-hecho-check { animation: none; } }
 .hoy-retrasado h2 { color: var(--peligro); }
 .hoy-por-grabar h2 { color: var(--aviso); }
 .hoy-por-grabar .hoy-cuenta { background: color-mix(in srgb, var(--aviso) 16%, transparent); color: var(--aviso); }
