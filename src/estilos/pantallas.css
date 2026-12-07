@@ -669,27 +669,66 @@ textarea.celda-input { resize: none; overflow: hidden; }
 
 /* ---------- Alta rápida ---------- */
 
-.selector-que {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(92px, 1fr));
-  gap: 6px;
-}
+/* «¿Qué es?»: botones grandes con icono, en dos filas (contenido y agenda) */
+.selector-que-grupos { display: flex; flex-direction: column; gap: 10px; }
+.selector-que-grupo { display: flex; flex-direction: column; gap: 6px; }
+.selector-que-titulo { font-size: 0.72rem; font-weight: 800; letter-spacing: 0.08em; text-transform: uppercase; color: var(--texto-3); }
+.selector-que { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
 .selector-que button {
+  --que: var(--texto-2);
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 4px;
-  min-height: 68px;
-  padding: 8px 4px;
+  justify-content: center;
+  gap: 6px;
+  min-width: 0;
+  min-height: 84px;
+  padding: 10px 4px 8px;
   border: 1.5px solid var(--borde);
-  border-radius: var(--radio);
+  border-radius: 16px;
   background: var(--superficie);
-  font-size: 0.82rem;
-  font-weight: 600;
+  color: var(--texto);
+  font: inherit;
+  font-size: clamp(0.72rem, 2.9vw, 0.82rem);
+  font-weight: 650;
+  line-height: 1.15;
+  text-align: center;
+  white-space: nowrap;
   cursor: pointer;
-  color: var(--texto-2);
+  transition: border-color 0.15s, background 0.15s, transform 0.1s;
 }
-.selector-que button.activo { border-color: var(--marca); background: var(--marca-suave); color: var(--marca); }
+.selector-que button:active { transform: scale(0.96); }
+.selector-que-icono {
+  display: grid;
+  place-items: center;
+  width: 42px;
+  height: 42px;
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--que) 14%, transparent);
+  color: var(--que);
+  transition: background 0.15s, color 0.15s;
+}
+.selector-que button.activo { border-color: var(--que); background: color-mix(in srgb, var(--que) 9%, var(--superficie)); color: var(--que); }
+.selector-que button.activo .selector-que-icono { background: var(--que); color: #fff; }
+.selector-que .que-reel { --que: #c2185b; }
+.selector-que .que-historia { --que: #1f7fb8; }
+.selector-que .que-carrusel { --que: #b26a00; }
+.selector-que .que-post { --que: #2e7d32; }
+.selector-que .que-grabacion { --que: #d84315; }
+.selector-que .que-reunion { --que: #7b3fa0; }
+.selector-que .que-entrega { --que: #00838f; }
+.selector-que .que-otro { --que: #6b7280; }
+@media (prefers-color-scheme: dark) {
+  .selector-que .que-reel { --que: #ff7aa8; }
+  .selector-que .que-historia { --que: #99daff; }
+  .selector-que .que-carrusel { --que: #f5b700; }
+  .selector-que .que-post { --que: #7fdc93; }
+  .selector-que .que-grabacion { --que: #ff9a6b; }
+  .selector-que .que-reunion { --que: #d4a6f2; }
+  .selector-que .que-entrega { --que: #5ed6e0; }
+  .selector-que .que-otro { --que: #b5bac4; }
+  .selector-que button.activo .selector-que-icono { color: #1a1414; }
+}
 
 /* ---------- Ficha de pieza ---------- */
 

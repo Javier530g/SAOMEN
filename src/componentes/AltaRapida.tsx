@@ -1,6 +1,5 @@
 import { useMemo, useState, type ReactNode } from 'react';
-import type { FechaISO, Hora, Id, Mes, TipoEvento, TipoPieza } from '../modelo/tipos';
-import { TIPOS_EVENTO, TIPOS_PIEZA } from '../modelo/tipos';
+import type { FechaISO, Hora, Id, Mes } from '../modelo/tipos';
 import { ETIQUETA_TIPO, ETIQUETA_TIPO_EVENTO } from '../modelo/catalogo';
 import { useDatos, useMesesListos } from '../estado/DatosProvider';
 import { useTrabajo } from '../estado/Trabajo';
@@ -9,12 +8,11 @@ import { nuevaPieza } from '../logica/piezas';
 import { nuevoId } from '../logica/util';
 import { Modal } from './Modal';
 import { Campo, CampoGrabar } from './comunes';
-import { Icono, ICONO_TIPO } from './Icono';
+import { Icono } from './Icono';
+import { esDeAgenda, SelectorQue, TITULO_AGENDA, type Que } from './SelectorQue';
 import { useAviso } from './Avisos';
 import { useAvisoChoque } from './MoverPieza';
 import { conTecladoFisico } from './useMedia';
-
-type Que = TipoPieza | 'evento';
 
 /**
  * Añadir algo: primero el cliente y luego el día, cada uno a pantalla
@@ -190,7 +188,7 @@ export function ElegirDia({
 }
 
 /**
- * Ficha rápida: qué es (reel, historia…, o una grabación) y un título. Lo
+ * Ficha rápida: qué es (reel, historia…, o algo de la agenda) y un título. Lo
  * demás se completa después.
  */
 function AltaRapida({
@@ -213,27 +211,29 @@ function AltaRapida({
   const aviso = useAviso();
   const avisarChoque = useAvisoChoque();
   const activos = datos.clientes.filter((c) => c.activo).sort((a, b) => a.nombreComercial.localeCompare(b.nombreComercial, 'es'));
-  // Sin cliente solo puede ser una tarea (grabación, reunión…).
-  const [que, setQue] = useState<Que>(clienteInicial && !tarea ? 'reel' : 'evento');
-  const [tipoEvento, setTipoEvento] = useState<TipoEvento>('grabacion');
+  // Sin cliente solo puede ser algo de la agenda (grabación, reunión…).
+  const [que, setQue] = useState<Que>(clienteInicial && !tarea ? 'reel' : 'grabacion');
   const [clienteId, setClienteId] = useState<Id>(clienteInicial);
   const [titulo, setTitulo] = useState(tarea ? 'Grabación' : '');
   const [dia, setDia] = useState<FechaISO>(fecha);
   const [hora, setHora] = useState<Hora | ''>('');
   const [grabar, setGrabar] = useState(false);
 
-  const puedeGuardar = !!dia && (que === 'evento' ? titulo.trim() !== '' : !!clienteId);
+  const esTarea = esDeAgenda(que);
+  // Las de la agenda, sin título, se llaman como su tipo; «Otro» necesita decir qué es.
+  const puedeGuardar = !!dia && (que === 'otro' ? titulo.trim() !== '' : esTarea || !!clienteId);
 
   const responsableCliente = datos.clientes.find((c) => c.id === clienteId)?.responsable ?? null;
 
   function guardar(abrir: boolean) {
     if (!puedeGuardar) return;
-    if (que === 'evento') {
+    if (esDeAgenda(que)) {
+      const tipo = que;
       acciones.guardarEvento({
         id: nuevoId(),
         clienteId: clienteId || null,
-        tipo: tipoEvento,
-        titulo: titulo.trim(),
+        tipo,
+        titulo: titulo.trim() || ETIQUETA_TIPO_EVENTO[tipo],
         fecha: dia,
         hora: hora || null,
         hecho: false,
@@ -241,7 +241,7 @@ function AltaRapida({
         responsable: responsableCliente,
         notas: '',
       });
-      aviso(`${ETIQUETA_TIPO_EVENTO[tipoEvento]} añadida`);
+      aviso(`${ETIQUETA_TIPO_EVENTO[tipo]} añadida`);
     } else {
       const p = nuevaPieza({
         clienteId,
@@ -270,7 +270,7 @@ function AltaRapida({
       ancho={520}
       pie={
         <>
-          {que !== 'evento' && (
+          {!esTarea && (
             <button className="boton" disabled={!puedeGuardar} onClick={() => guardar(true)}>
               Añadir y completar
             </button>
@@ -290,23 +290,12 @@ function AltaRapida({
       >
         <div className="campo campo-completo">
           <span className="campo-etiqueta">¿Qué es?</span>
-          <div className="selector-que">
-            {TIPOS_PIEZA.map((t) => (
-              <button type="button" key={t} className={que === t ? 'activo' : ''} onClick={() => setQue(t)}>
-                <Icono nombre={ICONO_TIPO[t]} tam={22} />
-                {ETIQUETA_TIPO[t]}
-              </button>
-            ))}
-            <button type="button" className={que === 'evento' ? 'activo' : ''} onClick={() => setQue('evento')}>
-              <Icono nombre="camara" tam={22} />
-              Grabación / tarea
-            </button>
-          </div>
+          <SelectorQue valor={que} onCambiar={setQue} />
         </div>
         {!clienteFijo && (
-          <Campo etiqueta={que === 'evento' ? 'Cliente (opcional)' : 'Cliente'} ancho="completo">
+          <Campo etiqueta={esTarea ? 'Cliente (opcional)' : 'Cliente'} ancho="completo">
             <select value={clienteId} onChange={(e) => setClienteId(e.target.value)}>
-              {que === 'evento' && <option value="">Sin cliente</option>}
+              {esTarea && <option value="">{que === 'reunion' ? 'Sin cliente (interna)' : 'Sin cliente'}</option>}
               {activos.map((c) => (
                 <option key={c.id} value={c.id}>
                   {c.nombreComercial}
@@ -315,26 +304,15 @@ function AltaRapida({
             </select>
           </Campo>
         )}
-        <Campo etiqueta={que === 'evento' ? 'Qué hay que hacer *' : 'Título'} ancho="completo">
+        <Campo etiqueta={esTarea ? TITULO_AGENDA[que].etiqueta : 'Título'} ancho="completo">
           <input
             autoFocus={conTecladoFisico()}
             value={titulo}
             onChange={(e) => setTitulo(e.target.value)}
-            placeholder={que === 'evento' ? 'Grabar montaje de Navidad' : 'Novedades de Navidad'}
+            placeholder={esTarea ? TITULO_AGENDA[que].ejemplo : 'Novedades de Navidad'}
           />
         </Campo>
         {que === 'historia' && <CampoGrabar valor={grabar} onCambiar={setGrabar} />}
-        {que === 'evento' && (
-          <Campo etiqueta="Tipo de tarea">
-            <select value={tipoEvento} onChange={(e) => setTipoEvento(e.target.value as TipoEvento)}>
-              {TIPOS_EVENTO.map((t) => (
-                <option key={t} value={t}>
-                  {ETIQUETA_TIPO_EVENTO[t]}
-                </option>
-              ))}
-            </select>
-          </Campo>
-        )}
         <Campo etiqueta="Fecha">
           <input type="date" value={dia} onChange={(e) => setDia(e.target.value)} required />
         </Campo>
@@ -343,7 +321,7 @@ function AltaRapida({
         </Campo>
         <button type="submit" hidden />
       </form>
-      {activos.length === 0 && que !== 'evento' && (
+      {activos.length === 0 && !esTarea && (
         <p className="tenue">Primero crea un cliente en la pantalla Clientes.</p>
       )}
     </Modal>

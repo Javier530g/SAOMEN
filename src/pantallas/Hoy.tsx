@@ -6,7 +6,7 @@ import { ETIQUETA_TIPO, ETIQUETA_TIPO_EVENTO, ETIQUETA_TIPO_PLURAL, etiquetaEsta
 import { useClientesPorId, useDatos } from '../estado/DatosProvider';
 import { useTrabajo } from '../estado/Trabajo';
 import { useAviso } from '../componentes/Avisos';
-import { Icono, ICONO_ESTADO, ICONO_TIPO, type NombreIcono } from '../componentes/Icono';
+import { Icono, ICONO_ESTADO, ICONO_EVENTO, ICONO_TIPO, type NombreIcono } from '../componentes/Icono';
 import { Anadir } from '../componentes/AltaRapida';
 import { PrimerosPasos } from '../componentes/PrimerosPasos';
 import { Inicial, useFiltroPersona } from '../componentes/Equipo';
@@ -524,7 +524,7 @@ function FilaPendiente({
         {dia && <span className="pendiente-dia">{dia}</span>}
         <span className="pendiente-icono">
           <Icono
-            nombre={item.clase === 'pieza' ? ICONO_TIPO[item.pieza.tipo] : item.evento.tipo === 'grabacion' ? 'camara' : 'calendario'}
+            nombre={item.clase === 'pieza' ? ICONO_TIPO[item.pieza.tipo] : ICONO_EVENTO[item.evento.tipo]}
             tam={18}
           />
         </span>

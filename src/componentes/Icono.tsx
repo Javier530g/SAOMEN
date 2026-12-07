@@ -1,4 +1,4 @@
-import type { EstadoPieza, TipoPieza } from '../modelo/tipos';
+import type { EstadoPieza, TipoEvento, TipoPieza } from '../modelo/tipos';
 
 /** Iconos SVG propios (trazo de 24 px) para no depender de librerías. */
 const TRAZOS = {
@@ -7,6 +7,9 @@ const TRAZOS = {
   carrusel: 'M7 6h10v12H7zM3 8v8M21 8v8',
   post: 'M4 4h16v16H4zM4 15l4.5-4.5 4 4 2.5-2.5L20 17M15 8.5h.01',
   calendario: 'M4 6h16v14H4zM4 10h16M8 3v4M16 3v4',
+  entrega: 'M4 7.5l8-4 8 4v9l-8 4-8-4zM4 7.5l8 4 8-4M12 11.5v9M8 5.5l8 4',
+  otro: 'M6 12h.01M12 12h.01M18 12h.01',
+  reunion: 'M7 9.5a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5zM17 9.5a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5zM3 15.5c.5-2.4 2-3.5 4-3.5s3.5 1.1 4 3.5M13 15.5c.5-2.4 2-3.5 4-3.5s3.5 1.1 4 3.5M2 18.5h20',
   volver: 'M19 12H5M11 6l-6 6 6 6',
   programado: 'M4 6h16v14H4zM4 10h16M8 3v4M16 3v4M9 15l2 2 4-4',
   mover: 'M4 6h16v14H4zM4 10h16M8 3v4M16 3v4M9 15h6M13 13l2 2-2 2',
@@ -73,6 +76,13 @@ export const ICONO_TIPO: Record<TipoPieza, NombreIcono> = {
   historia: 'historia',
   carrusel: 'carrusel',
   post: 'post',
+};
+
+export const ICONO_EVENTO: Record<TipoEvento, NombreIcono> = {
+  grabacion: 'camara',
+  reunion: 'reunion',
+  entrega: 'entrega',
+  otro: 'otro',
 };
 
 export const ICONO_ESTADO: Record<EstadoPieza, NombreIcono> = {

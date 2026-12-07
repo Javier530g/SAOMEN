@@ -1,13 +1,13 @@
 import { useState } from 'react';
 import { useIr } from '../estado/Navegacion';
 import type { Evento } from '../modelo/tipos';
-import { TIPOS_EVENTO } from '../modelo/tipos';
 import { ETIQUETA_TIPO_EVENTO } from '../modelo/catalogo';
 import { useDatos } from '../estado/DatosProvider';
 import { useTrabajo } from '../estado/Trabajo';
 import { Modal } from '../componentes/Modal';
 import { Campo, TextoAuto } from '../componentes/comunes';
 import { Icono } from '../componentes/Icono';
+import { esDeAgenda, SelectorQue, TITULO_AGENDA } from '../componentes/SelectorQue';
 import { useAviso } from '../componentes/Avisos';
 import { CampoResponsable } from '../componentes/Equipo';
 import { nuevoId } from '../logica/util';
@@ -47,6 +47,7 @@ export function FichaEvento() {
   const e = existente ?? borrador;
   if (!eventoAbierto || !e) return null;
   const esNuevo = !existente;
+  const esReunion = e.tipo === 'reunion';
   // Lo de su mes y, si se graba a final de mes, lo del siguiente.
   const guiones = esNuevo ? [] : guionesDeGrabacion(e, datos.piezas, datos.ajustes.camposActivos);
   const mesGuiones = guiones.map((p) => p.mes).sort()[0];
@@ -79,7 +80,7 @@ export function FichaEvento() {
               onClick={() => {
                 acciones.eliminarEvento(e.id);
                 cerrar();
-                aviso('Tarea eliminada', 'ok', () => acciones.guardarEvento(e));
+                aviso(esReunion ? 'Reunión eliminada' : 'Tarea eliminada', 'ok', () => acciones.guardarEvento(e));
               }}
             >
               <Icono nombre="papelera" tam={18} /> Eliminar
@@ -103,17 +104,17 @@ export function FichaEvento() {
             <Icono nombre="guion" tam={18} /> Guiones por grabar ({guiones.length})
           </button>
         )}
-        <Campo etiqueta="Qué hay que hacer" ancho="completo">
-          <input autoFocus={esNuevo && conTecladoFisico()} value={e.titulo} onChange={(x) => set({ titulo: x.target.value })} placeholder="Grabar montaje de Navidad" />
-        </Campo>
-        <Campo etiqueta="Tipo">
-          <select value={e.tipo} onChange={(x) => set({ tipo: x.target.value as Evento['tipo'] })}>
-            {TIPOS_EVENTO.map((t) => (
-              <option key={t} value={t}>
-                {ETIQUETA_TIPO_EVENTO[t]}
-              </option>
-            ))}
-          </select>
+        <div className="campo campo-completo">
+          <span className="campo-etiqueta">¿Qué es?</span>
+          <SelectorQue soloAgenda valor={e.tipo} onCambiar={(q) => esDeAgenda(q) && set({ tipo: q })} />
+        </div>
+        <Campo etiqueta={TITULO_AGENDA[e.tipo].etiqueta.replace(' *', '')} ancho="completo">
+          <input
+            autoFocus={esNuevo && conTecladoFisico()}
+            value={e.titulo}
+            onChange={(x) => set({ titulo: x.target.value })}
+            placeholder={TITULO_AGENDA[e.tipo].ejemplo}
+          />
         </Campo>
         <Campo etiqueta="Cliente">
           <select value={e.clienteId ?? ''} onChange={(x) => set({ clienteId: x.target.value || null })}>

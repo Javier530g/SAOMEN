@@ -5,7 +5,7 @@ import { cuadriculaMes, DIAS_SEMANA_CORTOS, fechaLarga, hoyISO, mesDeFecha, part
 import type { DiaSenalado } from '../logica/fechasSenaladas';
 import { estaRetrasada, ordenarPiezas, tituloVisible } from '../logica/piezas';
 import { colorTextoSobre } from '../logica/util';
-import { Icono, ICONO_ESTADO, ICONO_TIPO } from './Icono';
+import { Icono, ICONO_ESTADO, ICONO_EVENTO, ICONO_TIPO } from './Icono';
 import { useEsMovil } from './useMedia';
 
 interface Props {
@@ -171,7 +171,7 @@ export function ChipEvento({
         onAbrirEvento(evento.id);
       }}
     >
-      <Icono nombre={evento.tipo === 'grabacion' ? 'camara' : 'calendario'} tam={14} />
+      <Icono nombre={ICONO_EVENTO[evento.tipo]} tam={14} />
       <span className="chip-texto">
         {evento.hora && <span className="chip-hora">{evento.hora}</span>}
         {mostrarCliente && c && <span className="chip-cliente">{c.nombreComercial}</span>}
