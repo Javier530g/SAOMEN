@@ -24,6 +24,7 @@ import {
   type Tramo,
 } from '../logica/agenda';
 import { useMarcarTarea } from '../componentes/GrabacionHecha';
+import { useRecienActivado, useSaltoAlCambiar } from '../componentes/animaciones';
 import { conEstado, tituloVisible } from '../logica/piezas';
 import { DIAS_SEMANA_CORTOS, diaSemana, fechaCorta, fechaLarga, hoyISO, mesDeFecha, nombreMes, nombreMesCapital, partesFecha } from '../logica/fechas';
 import { copiarTexto } from '../logica/util';
@@ -409,11 +410,15 @@ function Seccion({
   children: ReactNode;
 }) {
   const vacia = cuenta === 0;
+  const cuentaRef = useRef<HTMLSpanElement>(null);
+  useSaltoAlCambiar(cuentaRef, cuenta);
   return (
     <section className={`hoy-seccion ${vacia ? 'hoy-seccion-vacia' : ''} ${clase}`}>
       <h2>
         {titulo}
-        <span className="hoy-cuenta">{vacia ? 'Nada' : cuenta}</span>
+        <span ref={cuentaRef} className="hoy-cuenta">
+          {vacia ? 'Nada' : cuenta}
+        </span>
       </h2>
       {nota && !vacia && <p className="hoy-nota">{nota}</p>}
       {!vacia && <div className="hoy-lista">{children}</div>}
@@ -435,6 +440,7 @@ function SeccionHoy({ items, hechas, children }: { items: ItemAgenda[]; hechas: 
   // Al abrir la pantalla con todo hecho, ya plegada; al terminar ahora, tras un momento.
   const [plegada, setPlegada] = useState(todo);
   const antes = useRef(todo);
+  const celebrar = useRecienActivado(todo, 1100);
   useEffect(() => {
     if (todo === antes.current) return;
     antes.current = todo;
@@ -462,7 +468,7 @@ function SeccionHoy({ items, hechas, children }: { items: ItemAgenda[]; hechas: 
     .filter(Boolean)
     .join(' · ');
   return (
-    <section className={`hoy-seccion hoy-hoy hoy-hecho ${plegada ? 'plegada' : 'abierta'}`}>
+    <section className={`hoy-seccion hoy-hoy hoy-hecho ${plegada ? 'plegada' : 'abierta'} ${celebrar ? 'hoy-celebra' : ''}`}>
       <button className="hoy-hecho-barra" onClick={() => setPlegada((p) => !p)} aria-expanded={!plegada}>
         <span className="hoy-hecho-check">
           <Icono nombre="check" tam={18} />
@@ -534,6 +540,8 @@ function FilaGrupo({
   children?: ReactNode;
 }) {
   const primera = grupo.piezas[0].fecha;
+  // Lo desplegado entra suave al tocar la fila (no al volver a la pantalla).
+  const recienDesplegado = useRecienActivado(!!desplegado, 300);
   const meta = [
     otroMes && nombreMesCapital(grupo.mes, false),
     primera ? `desde el ${diaCorto(primera).toLowerCase()}` : 'sin día',
@@ -561,7 +569,7 @@ function FilaGrupo({
         )}
       </button>
       {children}
-      {desplegado && detalle && <div className="fila-grupo-detalle">{detalle}</div>}
+      {desplegado && detalle && <div className={`fila-grupo-detalle ${recienDesplegado ? 'entra' : ''}`}>{detalle}</div>}
     </div>
   );
 }
@@ -594,13 +602,14 @@ function FilaPendiente({
   const clienteId = item.clase === 'pieza' ? item.pieza.clienteId : item.evento.clienteId;
   const c = clienteId ? clientes.get(clienteId) : undefined;
   const titulo = item.clase === 'pieza' ? tituloVisible(item.pieza) : item.evento.titulo || ETIQUETA_TIPO_EVENTO[item.evento.tipo];
+  const recienHecho = useRecienActivado(item.hecho);
   // El tipo de pieza ya lo dice el icono; el de tarea no (todas usan el mismo).
   const tipo = item.clase === 'evento' ? ETIQUETA_TIPO_EVENTO[item.evento.tipo] : null;
   const meta = [item.hora, c?.nombreComercial, tipo].filter(Boolean).join(' · ');
 
   return (
     <div
-      className={`pendiente ${item.hecho ? 'pendiente-hecho' : ''}`}
+      className={`pendiente ${item.hecho ? 'pendiente-hecho' : ''} ${recienHecho ? 'pendiente-celebra' : ''}`}
       style={{ '--color-cliente': c?.color ?? 'var(--texto-3)' } as CSSProperties}
     >
       <button className="pendiente-check" onClick={onMarcar} aria-label={`${marcar}: ${titulo}`} title={marcar}>

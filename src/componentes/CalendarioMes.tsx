@@ -7,6 +7,7 @@ import { estaRetrasada, ordenarPiezas, tituloVisible } from '../logica/piezas';
 import { colorTextoSobre } from '../logica/util';
 import { Icono, ICONO_ESTADO, ICONO_EVENTO, ICONO_TIPO } from './Icono';
 import { useEsMovil } from './useMedia';
+import { useDeslizarAlCambiar } from './animaciones';
 
 interface Props {
   mes: Mes;
@@ -55,6 +56,8 @@ function CalendarioGrande(p: Props & { porDia: Map<FechaISO, ItemDia[]> }) {
   const hoy = hoyISO();
   const [sobre, setSobre] = useState<FechaISO | null>(null);
   const dias = cuadriculaMes(p.mes);
+  const rejilla = useRef<HTMLDivElement>(null);
+  useDeslizarAlCambiar(rejilla, p.mes);
 
   function soltar(e: React.DragEvent, fecha: FechaISO) {
     e.preventDefault();
@@ -65,7 +68,7 @@ function CalendarioGrande(p: Props & { porDia: Map<FechaISO, ItemDia[]> }) {
   }
 
   return (
-    <div className="cal" role="grid" aria-label="Calendario del mes">
+    <div ref={rejilla} className="cal" role="grid" aria-label="Calendario del mes">
       {DIAS_SEMANA_CORTOS.map((d) => (
         <div key={d} className="cal-cabecera" role="columnheader">
           {d}
@@ -190,6 +193,8 @@ function CalendarioMovil(p: Props & { porDia: Map<FechaISO, ItemDia[]> }) {
   const diaElegido = mesDeFecha(elegido) === p.mes ? elegido : mesDeFecha(hoy) === p.mes ? hoy : `${p.mes}-01`;
   // Deslizar a los lados sobre el calendario cambia de mes.
   const toque = useRef<{ x: number; y: number } | null>(null);
+  const rejilla = useRef<HTMLDivElement>(null);
+  useDeslizarAlCambiar(rejilla, p.mes);
   const alEmpezar = (e: React.TouchEvent) => {
     const t = e.touches[0];
     toque.current = e.touches.length === 1 ? { x: t.clientX, y: t.clientY } : null;
@@ -209,7 +214,7 @@ function CalendarioMovil(p: Props & { porDia: Map<FechaISO, ItemDia[]> }) {
 
   return (
     <div className="cal-movil">
-      <div className="cal-mini" role="grid" onTouchStart={alEmpezar} onTouchEnd={alTerminar}>
+      <div ref={rejilla} className="cal-mini" role="grid" onTouchStart={alEmpezar} onTouchEnd={alTerminar}>
         {DIAS_SEMANA_CORTOS.map((d) => (
           <div key={d} className="cal-cabecera">
             {d.charAt(0)}

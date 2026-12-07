@@ -1,4 +1,4 @@
-import { useMemo, useState, type ReactNode } from 'react';
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import type { FechaISO, Hora, Id, Mes } from '../modelo/tipos';
 import { ETIQUETA_TIPO, ETIQUETA_TIPO_EVENTO } from '../modelo/catalogo';
 import { useDatos, useMesesListos } from '../estado/DatosProvider';
@@ -13,6 +13,7 @@ import { esDeAgenda, SelectorQue, TITULO_AGENDA, type Que } from './SelectorQue'
 import { useAviso } from './Avisos';
 import { useAvisoChoque } from './MoverPieza';
 import { conTecladoFisico } from './useMedia';
+import { useDeslizarAlCambiar } from './animaciones';
 
 /**
  * Añadir algo: primero el cliente y luego el día, cada uno a pantalla
@@ -36,6 +37,13 @@ export function Anadir({
   const [clienteId, setClienteId] = useState<Id | ''>(clienteFijo ?? '');
   const [dia, setDia] = useState<FechaISO | undefined>(fecha);
   const [paso, setPaso] = useState<'cliente' | 'dia' | 'ficha'>(clienteFijo ? (fecha ? 'ficha' : 'dia') : 'cliente');
+  // Cada paso entra deslizándose: desde la derecha al avanzar y desde la
+  // izquierda al volver (estilos en componentes.css, «Pasos al añadir»).
+  const irA = (p: typeof paso, sentido: 'adelante' | 'atras') => {
+    document.documentElement.dataset.paso = sentido;
+    setPaso(p);
+  };
+  useEffect(() => () => void delete document.documentElement.dataset.paso, []);
 
   if (paso === 'cliente')
     return (
@@ -43,7 +51,7 @@ export function Anadir({
         onCerrar={onCerrar}
         onElegir={(id) => {
           setClienteId(id);
-          setPaso(fecha ? 'ficha' : 'dia');
+          irA(fecha ? 'ficha' : 'dia', 'adelante');
         }}
       />
     );
@@ -53,10 +61,10 @@ export function Anadir({
         clienteId={clienteId}
         mesInicial={mesInicial ?? mesActual()}
         onCerrar={onCerrar}
-        onAtras={clienteFijo ? undefined : () => setPaso('cliente')}
+        onAtras={clienteFijo ? undefined : () => irA('cliente', 'atras')}
         onElegir={(f) => {
           setDia(f);
-          setPaso('ficha');
+          irA('ficha', 'adelante');
         }}
       />
     );
@@ -67,7 +75,7 @@ export function Anadir({
       clienteFijo={clienteFijo}
       tarea={tarea}
       onCerrar={onCerrar}
-      onAtras={!fecha ? () => setPaso('dia') : !clienteFijo ? () => setPaso('cliente') : undefined}
+      onAtras={!fecha ? () => irA('dia', 'atras') : !clienteFijo ? () => irA('cliente', 'atras') : undefined}
     />
   );
 }
@@ -121,6 +129,8 @@ export function ElegirDia({
 }) {
   const { datos } = useDatos();
   const [mes, setMes] = useState(mesInicial);
+  const rejilla = useRef<HTMLDivElement>(null);
+  useDeslizarAlCambiar(rejilla, mes);
   useMesesListos(mes); // para ver los puntos también en meses antiguos
   const hoy = hoyISO();
   const cliente = datos.clientes.find((c) => c.id === clienteId);
@@ -157,7 +167,7 @@ export function ElegirDia({
             <Icono nombre="der" />
           </button>
         </div>
-        <div className="elegir-rejilla">
+        <div ref={rejilla} className="elegir-rejilla">
           {DIAS_SEMANA_CORTOS.map((d) => (
             <span key={d} className="elegir-semana">
               {d}

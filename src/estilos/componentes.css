@@ -222,6 +222,10 @@ input[type='color'] {
   box-shadow: var(--sombra-alta);
   animation: subir 0.2s ease-out;
 }
+@media (max-width: 719px) {
+  .modal:not(.modal-completa) { animation: hoja-sube 0.3s cubic-bezier(0.2, 0.9, 0.3, 1); }
+}
+@keyframes hoja-sube { from { transform: translateY(100%); } }
 .modal-cabecera {
   display: flex;
   align-items: center;
@@ -254,6 +258,13 @@ input[type='color'] {
   animation: aparecer 0.15s ease-out;
 }
 .modal-completa .modal-cuerpo { padding-bottom: calc(16px + env(safe-area-inset-bottom)); }
+/* Pasos al añadir (AltaRapida): cada paso entra deslizándose, desde la derecha
+   al avanzar y desde la izquierda al volver; la ventana no parpadea. */
+html[data-paso] .modal-completa { animation: none; }
+html[data-paso] .modal-completa .modal-cuerpo { animation: paso-entra 0.24s cubic-bezier(0.2, 0.8, 0.2, 1); }
+html[data-paso='atras'] .modal-completa .modal-cuerpo { animation-name: paso-entra-atras; }
+@keyframes paso-entra { from { opacity: 0; transform: translateX(32px); } }
+@keyframes paso-entra-atras { from { opacity: 0; transform: translateX(-32px); } }
 .modal-completa .modal-cuerpo > * { max-width: 720px; margin-left: auto; margin-right: auto; }
 
 @media (min-width: 720px) {
@@ -289,7 +300,10 @@ input[type='color'] {
   background: var(--superficie);
   border: 1px solid var(--borde);
   box-shadow: var(--sombra-alta);
+  transform-origin: top right;
+  animation: menu-abre 0.14s cubic-bezier(0.2, 0.8, 0.2, 1);
 }
+@keyframes menu-abre { from { opacity: 0; transform: scale(0.94) translateY(-4px); } }
 .menu-opcion {
   display: flex;
   align-items: center;
@@ -333,8 +347,9 @@ input[type='color'] {
   color: var(--crema);
   box-shadow: var(--sombra-alta);
   font-size: 0.92rem;
-  animation: subir 0.2s ease-out;
+  animation: aviso-entra 0.32s cubic-bezier(0.3, 1.35, 0.6, 1);
 }
+@keyframes aviso-entra { from { opacity: 0; transform: translateY(18px) scale(0.95); } }
 .aviso-error { background: var(--peligro); }
 .aviso-accion {
   border: none;

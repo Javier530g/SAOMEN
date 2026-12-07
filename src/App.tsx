@@ -1,9 +1,10 @@
-import type { CSSProperties, MouseEvent } from 'react';
+import { useRef, type CSSProperties, type MouseEvent } from 'react';
 import { NavLink, Navigate, Route, Routes, useLocation, useNavigate } from 'react-router-dom';
 import { Icono, type NombreIcono } from './componentes/Icono';
 import { TrabajoProvider } from './estado/Trabajo';
 import { MemoriaNavegacion } from './estado/Navegacion';
 import { AvisoDePantallaNueva, conTransicion } from './estado/transiciones';
+import { useSaltoAlCambiar } from './componentes/animaciones';
 import { useSesion } from './estado/Acceso';
 import { FichaPieza } from './pantallas/FichaPieza';
 import { FichaEvento } from './pantallas/FichaEvento';
@@ -157,9 +158,11 @@ function BandaConexion() {
 /** Cuántas notas tienen mensajes nuevos de los demás. */
 function NotasNuevas() {
   const { nuevos } = useHilos();
+  const insignia = useRef<HTMLSpanElement>(null);
+  useSaltoAlCambiar(insignia, nuevos);
   if (!nuevos) return null;
   return (
-    <span className="nav-insignia" aria-label={`${nuevos} ${nuevos === 1 ? 'nota con mensajes nuevos' : 'notas con mensajes nuevos'}`}>
+    <span ref={insignia} className="nav-insignia" aria-label={`${nuevos} ${nuevos === 1 ? 'nota con mensajes nuevos' : 'notas con mensajes nuevos'}`}>
       {nuevos}
     </span>
   );

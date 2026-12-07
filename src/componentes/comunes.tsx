@@ -6,6 +6,7 @@ import { mesActual, nombreMesCapital, sumarMeses } from '../logica/fechas';
 import { calcularProgreso } from '../logica/piezas';
 import { Icono, ICONO_ESTADO, ICONO_TIPO } from './Icono';
 import { useEsMovil } from './useMedia';
+import { useDeslizarAlCambiar } from './animaciones';
 
 // ---------- Selector de mes ----------
 
@@ -20,6 +21,8 @@ import { useEsMovil } from './useMedia';
 export function SelectorMes({ mes, onCambiar }: { mes: Mes; onCambiar: (m: Mes) => void }) {
   const actual = mesActual();
   const esMovil = useEsMovil();
+  const nombre = useRef<HTMLSpanElement>(null);
+  useDeslizarAlCambiar(nombre, mes, 12);
 
   useEffect(() => {
     const alPulsar = (e: KeyboardEvent) => {
@@ -41,7 +44,7 @@ export function SelectorMes({ mes, onCambiar }: { mes: Mes; onCambiar: (m: Mes) 
         <Icono nombre="izq" />
       </button>
       <label className="selector-mes-texto">
-        <span>{esMovil ? `${nombreMesCapital(mes, false)} ${mes.slice(0, 4)}` : nombreMesCapital(mes)}</span>
+        <span ref={nombre}>{esMovil ? `${nombreMesCapital(mes, false)} ${mes.slice(0, 4)}` : nombreMesCapital(mes)}</span>
         <input type="month" value={mes} onChange={(e) => e.target.value && onCambiar(e.target.value)} aria-label="Elegir mes" />
       </label>
       <button className="boton-icono" onClick={() => onCambiar(sumarMeses(mes, 1))} aria-label="Mes siguiente" title="Mes siguiente (→)">

@@ -396,6 +396,20 @@
   white-space: nowrap;
 }
 .pestanas button.activo { color: var(--texto); border-bottom-color: var(--color-cliente, var(--marca)); }
+/* Con la raya que se desliza (ClienteMes), la de cada botón sobra. */
+.pestanas { position: relative; }
+.pestanas.con-raya button.activo { border-bottom-color: transparent; }
+.pestanas-raya {
+  position: absolute;
+  left: 0;
+  bottom: -1px;
+  width: 1px;
+  height: 2px;
+  transform-origin: 0 0;
+  background: var(--color-cliente, var(--marca));
+  pointer-events: none;
+}
+.pestanas-raya[data-lista] { transition: transform 0.28s cubic-bezier(0.3, 1.2, 0.5, 1); }
 
 .fila-botones { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; }
 
@@ -904,6 +918,7 @@ textarea.celda-input { resize: none; overflow: hidden; }
 
 .hoy-seccion h2 { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; font-size: 1rem; }
 .hoy-cuenta {
+  display: inline-block;
   padding: 1px 8px;
   border-radius: 99px;
   background: var(--superficie-2);
@@ -930,8 +945,8 @@ textarea.celda-input { resize: none; overflow: hidden; }
   font: inherit;
   text-align: left;
   cursor: pointer;
-  animation: aparecer 0.2s ease-out;
 }
+.hoy-celebra .hoy-hecho-barra { animation: aparecer 0.2s ease-out; }
 .hoy-hecho-barra:hover { background: color-mix(in srgb, var(--ok) 16%, var(--superficie)); }
 .hoy-hecho-check {
   flex: none;
@@ -942,8 +957,8 @@ textarea.celda-input { resize: none; overflow: hidden; }
   border-radius: 50%;
   background: var(--ok);
   color: #fff;
-  animation: hoy-hecho-pop 0.45s cubic-bezier(0.3, 1.6, 0.5, 1);
 }
+.hoy-celebra .hoy-hecho-check { animation: hoy-hecho-pop 0.45s cubic-bezier(0.3, 1.6, 0.5, 1); }
 @keyframes hoy-hecho-pop { from { transform: scale(0.3); opacity: 0; } }
 .hoy-hecho-texto { flex: 1; min-width: 0; display: flex; flex-direction: column; line-height: 1.25; }
 .hoy-hecho-texto b { color: var(--ok); font-size: 1rem; }
@@ -952,7 +967,25 @@ textarea.celda-input { resize: none; overflow: hidden; }
 .hoy-hecho-flecha { flex: none; display: grid; color: var(--texto-3); transition: transform 0.15s; }
 .hoy-hecho.abierta .hoy-hecho-flecha { transform: rotate(90deg); }
 .hoy-hecho.abierta .hoy-lista { animation: aparecer 0.15s ease-out; }
-@media (prefers-reduced-motion: reduce) { .hoy-hecho-check { animation: none; } }
+/* Al terminar lo de hoy: confeti alrededor del check (solo transform y opacidad). */
+.hoy-hecho-check { position: relative; }
+.hoy-celebra .hoy-hecho-check::before,
+.hoy-celebra .hoy-hecho-check::after { content: ''; position: absolute; border-radius: 50%; pointer-events: none; }
+.hoy-celebra .hoy-hecho-check::before { inset: 0; border: 2px solid var(--ok); animation: anillo-hecho 0.6s ease-out 0.15s both; }
+.hoy-celebra .hoy-hecho-check::after {
+  --c1: var(--e-subido); --c2: var(--e-grabado); --c3: var(--e-editado); --c4: var(--ok);
+  inset: -22px;
+  background:
+    radial-gradient(circle, var(--c1) 0 2.2px, transparent 2.8px) 50% 0 / 9px 9px no-repeat,
+    radial-gradient(circle, var(--c2) 0 2.2px, transparent 2.8px) 100% 50% / 9px 9px no-repeat,
+    radial-gradient(circle, var(--c3) 0 2.2px, transparent 2.8px) 50% 100% / 9px 9px no-repeat,
+    radial-gradient(circle, var(--c4) 0 2.2px, transparent 2.8px) 0 50% / 9px 9px no-repeat,
+    radial-gradient(circle, var(--c2) 0 1.7px, transparent 2.3px) 12% 12% / 7px 7px no-repeat,
+    radial-gradient(circle, var(--c3) 0 1.7px, transparent 2.3px) 88% 12% / 7px 7px no-repeat,
+    radial-gradient(circle, var(--c4) 0 1.7px, transparent 2.3px) 88% 88% / 7px 7px no-repeat,
+    radial-gradient(circle, var(--c1) 0 1.7px, transparent 2.3px) 12% 88% / 7px 7px no-repeat;
+  animation: chispas 0.75s cubic-bezier(0.2, 0.8, 0.3, 1) 0.15s both;
+}
 .hoy-retrasado h2 { color: var(--peligro); }
 .hoy-por-grabar h2 { color: var(--aviso); }
 .hoy-por-grabar .hoy-cuenta { background: color-mix(in srgb, var(--aviso) 16%, transparent); color: var(--aviso); }
@@ -977,9 +1010,10 @@ textarea.celda-input { resize: none; overflow: hidden; }
 .fila-grupo-flecha { flex: none; display: grid; color: var(--texto-3); transition: transform 0.15s; }
 .fila-grupo.desplegado .fila-grupo-flecha { transform: rotate(90deg); }
 /* min-width: 0 para que un título largo se corte con «…» en vez de ensanchar la lista y sacar de la tarjeta el estado y el día. */
-.fila-grupo-detalle { flex-basis: 100%; min-width: 0; display: flex; flex-direction: column; border-top: 1px solid var(--borde); animation: desplegar 0.22s ease-out; }
+.fila-grupo-detalle { flex-basis: 100%; min-width: 0; display: flex; flex-direction: column; border-top: 1px solid var(--borde); }
+.fila-grupo-detalle.entra { animation: desplegar 0.22s ease-out; }
 @keyframes desplegar { from { opacity: 0; transform: translateY(-6px); } }
-@media (prefers-reduced-motion: reduce) { .fila-grupo-detalle { animation: none; } }
+@media (prefers-reduced-motion: reduce) { .fila-grupo-detalle.entra { animation: none; } }
 .fila-grupo-pieza, .fila-grupo-todos {
   display: flex;
   align-items: center;
@@ -1102,6 +1136,31 @@ textarea.celda-input { resize: none; overflow: hidden; }
 .pendiente-circulo svg { transform: scale(0.4); transition: transform 0.35s cubic-bezier(0.34, 1.56, 0.64, 1); }
 .pendiente-check:active .pendiente-circulo { transform: scale(0.86); }
 .pendiente-hecho .pendiente-circulo svg { transform: none; }
+/* Recién marcada: un anillo y unas chispas salen del check (solo transform y opacidad). */
+.pendiente-circulo { position: relative; }
+.pendiente-celebra .pendiente-circulo::before,
+.pendiente-celebra .pendiente-circulo::after { content: ''; position: absolute; border-radius: 50%; pointer-events: none; }
+.pendiente-celebra .pendiente-circulo::before { inset: 0; border: 2px solid var(--e-subido); animation: anillo-hecho 0.5s ease-out both; }
+.pendiente-celebra .pendiente-circulo::after {
+  --c1: var(--e-subido); --c2: var(--e-grabado); --c3: var(--e-editado); --c4: var(--e-programado);
+  inset: -10px;
+  background:
+    radial-gradient(circle, var(--c1) 0 2.2px, transparent 2.8px) 50% 0 / 9px 9px no-repeat,
+    radial-gradient(circle, var(--c2) 0 2.2px, transparent 2.8px) 100% 50% / 9px 9px no-repeat,
+    radial-gradient(circle, var(--c3) 0 2.2px, transparent 2.8px) 50% 100% / 9px 9px no-repeat,
+    radial-gradient(circle, var(--c4) 0 2.2px, transparent 2.8px) 0 50% / 9px 9px no-repeat,
+    radial-gradient(circle, var(--c2) 0 1.7px, transparent 2.3px) 12% 12% / 7px 7px no-repeat,
+    radial-gradient(circle, var(--c3) 0 1.7px, transparent 2.3px) 88% 12% / 7px 7px no-repeat,
+    radial-gradient(circle, var(--c4) 0 1.7px, transparent 2.3px) 88% 88% / 7px 7px no-repeat,
+    radial-gradient(circle, var(--c1) 0 1.7px, transparent 2.3px) 12% 88% / 7px 7px no-repeat;
+  animation: chispas 0.55s cubic-bezier(0.2, 0.8, 0.3, 1) both;
+}
+@keyframes anillo-hecho { from { transform: scale(1); opacity: 0.8; } to { transform: scale(2.1); opacity: 0; } }
+@keyframes chispas {
+  from { transform: scale(0.45) rotate(0deg); opacity: 1; }
+  65% { opacity: 1; }
+  to { transform: scale(1.25) rotate(28deg); opacity: 0; }
+}
 @media (hover: hover) {
   .pendiente-check:hover .pendiente-circulo { box-shadow: inset 0 0 0 2px var(--e-subido); color: var(--e-subido); }
   .pendiente-check:hover .pendiente-circulo svg { transform: none; }

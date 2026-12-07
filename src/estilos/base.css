@@ -319,40 +319,60 @@ textarea {
 }
 
 /* ---------- Barra de abajo: la píldora de la pestaña activa ----------
-   Detrás del icono; al cambiar de pestaña se desliza hasta la nueva y el
-   icono da un pequeño salto. En pantallas anchas basta el fondo del enlace. */
+   Detrás del icono de la pestaña activa. Ocupa una columna de las seis y se
+   mueve con transform (lo hace la tarjeta gráfica, sin recalcular la página).
+   Al cambiar de pestaña la mueve la transición de pantalla (abajo). En
+   pantallas anchas basta el fondo del enlace. */
 .nav-indicador { display: none; }
 @media (max-width: 719px) {
   .nav-indicador {
     display: block;
     position: absolute;
     top: 7px;
-    left: calc(100% / 6 * var(--i) + (100% / 6 - 56px) / 2);
-    width: 56px;
+    left: 0;
+    width: calc(100% / 6);
     height: 30px;
+    transform: translateX(calc(var(--i) * 100%));
+    transition: transform 0.34s cubic-bezier(0.34, 1.3, 0.64, 1);
+    pointer-events: none;
+  }
+  .nav-indicador::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    width: 56px;
+    margin: 0 auto;
     border-radius: 99px;
     background: var(--marca-suave);
-    transition: left 0.38s cubic-bezier(0.34, 1.3, 0.64, 1);
   }
   .nav-enlace { position: relative; z-index: 1; }
-  .nav-enlace.active .nav-icono { animation: nav-salto 0.4s cubic-bezier(0.34, 1.56, 0.64, 1); }
-  .nav-enlace:active .nav-icono { transform: scale(0.88); }
-  .nav-icono { transition: transform 0.12s; }
-}
-@keyframes nav-salto {
-  0% { transform: scale(0.82); }
-  60% { transform: scale(1.12); }
 }
 
 /* ---------- Cambio de pantalla (estado/transiciones.ts) ----------
    La pantalla de antes se desvanece y la nueva entra deslizándose: desde la
    derecha al ir hacia delante (pestaña de la derecha, entrar en un cliente,
-   abrir una nota) y desde la izquierda al volver. La barra de abajo, la zona
-   de la hora y los avisos se quedan quietos. */
+   abrir una nota) y desde la izquierda al volver.
+
+   El navegador hace una foto de cada parte con nombre y solo mueve fotos, que
+   es lo que va fluido. Lo que se anima DENTRO de una foto, Safari lo repinta a
+   saltos: por eso la píldora es una foto aparte (la desliza la transición,
+   detrás de los iconos, que también van aparte) y, mientras dura, nada más se
+   anima: lo que entraba con animación aparece ya terminado (duración 0, no en
+   pausa, que lo dejaría invisible) y lo que se repite sigue después. */
 @media (prefers-reduced-motion: no-preference) {
   html[data-transicion] .nav { view-transition-name: nav; }
+  html[data-transicion] .nav-indicador { view-transition-name: nav-pildora; }
+  html[data-transicion] .nav-enlace:nth-of-type(1) { view-transition-name: nav-enlace-1; }
+  html[data-transicion] .nav-enlace:nth-of-type(2) { view-transition-name: nav-enlace-2; }
+  html[data-transicion] .nav-enlace:nth-of-type(3) { view-transition-name: nav-enlace-3; }
+  html[data-transicion] .nav-enlace:nth-of-type(4) { view-transition-name: nav-enlace-4; }
+  html[data-transicion] .nav-enlace:nth-of-type(5) { view-transition-name: nav-enlace-5; }
+  html[data-transicion] .nav-enlace:nth-of-type(6) { view-transition-name: nav-enlace-6; }
   html[data-transicion] .zona-hora { view-transition-name: zona-hora; }
   html[data-transicion] .avisos { view-transition-name: avisos; }
+  html[data-transicion] *,
+  html[data-transicion] *::before,
+  html[data-transicion] *::after { transition: none !important; animation-duration: 0s !important; animation-delay: 0s !important; }
 
   ::view-transition { background: var(--fondo); }
   ::view-transition-old(root) { animation: 130ms ease-in both pantalla-sale-izquierda; }
@@ -360,14 +380,21 @@ textarea {
   html[data-transicion='atras']::view-transition-old(root) { animation-name: pantalla-sale-derecha; }
   html[data-transicion='atras']::view-transition-new(root) { animation-name: pantalla-entra-izquierda; }
 
-  /* La barra: se ve la de verdad, con la píldora deslizándose. Si solo está
-     en una de las dos pantallas (la conversación de Notas la oculta), se
-     funde. */
+  /* La barra (su fondo) no cambia: se queda la nueva, sin fundido. */
   ::view-transition-old(nav) { animation: none; opacity: 0; }
   ::view-transition-new(nav) { animation: none; }
-  ::view-transition-old(nav):only-child { animation: 140ms ease-in both pantalla-se-funde; opacity: 1; }
-  ::view-transition-new(nav):only-child { animation: 220ms ease-out both pantalla-aparece; }
+  /* La píldora se desliza de la pestaña de antes a la nueva, con un poco de
+     rebote. Solo con transform (lo hace la tarjeta gráfica aunque el móvil esté
+     montando la pantalla nueva): se queda en su sitio nuevo y entra desde el de
+     antes; --salto (columnas de distancia) lo pone transiciones.ts. */
+  ::view-transition-group(nav-pildora) { animation: none; }
+  ::view-transition-old(nav-pildora) { animation: none; opacity: 0; }
+  ::view-transition-new(nav-pildora) { animation: 0.34s cubic-bezier(0.34, 1.3, 0.64, 1) both pildora-viaja; }
+  /* Lo que solo está en una de las dos (la conversación de Notas oculta la barra) se funde. */
+  ::view-transition-old(*):only-child { animation: 140ms ease-in both pantalla-se-funde; opacity: 1; }
+  ::view-transition-new(*):only-child { animation: 220ms ease-out both pantalla-aparece; }
 }
+@keyframes pildora-viaja { from { transform: translateX(calc(var(--salto, 0) * 100%)); } }
 @keyframes pantalla-se-funde { to { opacity: 0; } }
 @keyframes pantalla-aparece { from { opacity: 0; } }
 @keyframes pantalla-sale-izquierda { to { opacity: 0; transform: translateX(-16px); } }
@@ -377,5 +404,15 @@ textarea {
 
 @media (prefers-reduced-motion: reduce) {
   .nav-indicador { transition: none; }
-  .nav-enlace.active .nav-icono { animation: none; }
+}
+
+/* Con «reducir movimiento» en el sistema, nada se anima. */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
 }

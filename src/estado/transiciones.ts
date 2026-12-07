@@ -26,6 +26,12 @@ type DocumentoConTransiciones = Document & {
 /** Lo más que se espera a que React pinte la pantalla nueva antes de animarla. */
 const ESPERA_MAX_MS = 400;
 
+/** Columna de la píldora de la barra de abajo (la pestaña activa), o null. */
+function columnaPildora(): number | null {
+  const v = document.querySelector<HTMLElement>('.nav-indicador')?.style.getPropertyValue('--i');
+  return v ? Number(v) : null;
+}
+
 /** Cambios de pantalla esperando a estar pintados. */
 const pendientes = new Set<() => void>();
 let ultima = 0;
@@ -39,6 +45,7 @@ export function conTransicion(cambiar: () => void, sentido: Sentido) {
   const raiz = document.documentElement;
   const esta = ++ultima;
   raiz.dataset.transicion = sentido;
+  const columnaAntes = columnaPildora();
   const quitar = () => {
     if (esta === ultima) delete raiz.dataset.transicion;
   };
@@ -49,6 +56,10 @@ export function conTransicion(cambiar: () => void, sentido: Sentido) {
           const terminar = () => {
             clearTimeout(reloj);
             pendientes.delete(terminar);
+            // Cuántas columnas se mueve la píldora (base.css, pildora-viaja).
+            const columnaDespues = columnaPildora();
+            const salto = columnaAntes !== null && columnaDespues !== null ? columnaAntes - columnaDespues : 0;
+            raiz.style.setProperty('--salto', String(salto));
             listo();
           };
           const reloj = setTimeout(terminar, ESPERA_MAX_MS);

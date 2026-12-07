@@ -1,4 +1,4 @@
-import { useMemo, useState, type CSSProperties } from 'react';
+import { useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
 import { Navigate, useParams, useSearchParams } from 'react-router-dom';
 import { Atras } from '../estado/Navegacion';
 import type { Cliente, Mes } from '../modelo/tipos';
@@ -36,6 +36,28 @@ export function PantallaClienteMes() {
   const [compacta, setCompacta] = useTablaCompacta();
   // También el mes siguiente, por sus primeros días en el calendario.
   const listo = useMesesListos(mes, sumarMeses(mes, 1));
+
+  // La raya de la pestaña elegida se desliza hasta la nueva (con transform: lo
+  // mueve la tarjeta gráfica). La primera vez se coloca sin animar.
+  const pestanasRef = useRef<HTMLDivElement>(null);
+  const rayaRef = useRef<HTMLSpanElement>(null);
+  useLayoutEffect(() => {
+    const caja = pestanasRef.current;
+    const raya = rayaRef.current;
+    if (!caja || !raya) return;
+    const colocar = () => {
+      const activa = caja.querySelector<HTMLElement>('[role="tab"].activo');
+      if (activa) raya.style.transform = `translateX(${activa.offsetLeft}px) scaleX(${activa.offsetWidth})`;
+    };
+    colocar();
+    const animar = requestAnimationFrame(() => raya.setAttribute('data-lista', ''));
+    const ro = new ResizeObserver(colocar);
+    ro.observe(caja);
+    return () => {
+      cancelAnimationFrame(animar);
+      ro.disconnect();
+    };
+  }, [pestana, listo]);
 
   const cliente = datos.clientes.find((c) => c.id === id);
   const piezas = useMemo(() => datos.piezas.filter((p) => p.clienteId === id && p.mes === mes), [datos.piezas, id, mes]);
@@ -130,7 +152,8 @@ export function PantallaClienteMes() {
         {cliente.notas && <p className="notas-cliente tenue pequeno">📌 {cliente.notas}</p>}
       </section>
 
-      <div className="pestanas" role="tablist">
+      <div ref={pestanasRef} className="pestanas con-raya" role="tablist">
+        <span ref={rayaRef} className="pestanas-raya" aria-hidden="true" />
         {(
           [
             ['tabla', 'Tabla', 'lista'],
