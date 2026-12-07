@@ -17,7 +17,7 @@
 .boton-atras-flotante {
   position: fixed;
   z-index: 45;
-  top: calc(env(safe-area-inset-top) + 10px);
+  top: calc(var(--zona-hora) + 10px);
   left: 10px;
   display: grid;
   place-items: center;
@@ -32,7 +32,7 @@
   cursor: pointer;
   animation: aparecer-atras 0.15s ease-out;
 }
-@media (min-width: 720px) { .boton-atras-flotante { top: 68px; left: max(16px, calc((100% - 1600px) / 2 + 16px)); } }
+@media (min-width: 720px) { .boton-atras-flotante { top: calc(68px + var(--zona-hora)); left: max(16px, calc((100% - 1600px) / 2 + 16px)); } }
 @keyframes aparecer-atras { from { opacity: 0; transform: translateY(-4px); } }
 .cabecera-cliente .boton-atras { margin-right: 0; }
 .cabecera-acciones { display: flex; gap: 8px; flex-wrap: wrap; }
@@ -501,6 +501,12 @@
   .panel-mes .segmentado button { flex: 1 1 auto; justify-content: center; padding: 0 8px; }
   .panel-mes-acciones .boton { min-height: 36px; padding: 0 12px; font-size: 0.9rem; }
   .pestanas [role='tab'] svg { display: none; }
+}
+/* Móviles estrechos: que quepan enteros (sin cortarse el último botón). */
+@media (max-width: 400px) {
+  .panel-mes .segmentado button { flex: 1 1 0; min-width: 0; padding: 4px 6px; white-space: normal; line-height: 1.15; font-size: 0.85rem; }
+  .pestanas { gap: 0; }
+  .pestanas [role='tab'] { padding: 0 11px; }
 }
 
 /* Inputs que parecen texto del doc hasta que se tocan */
@@ -1312,11 +1318,16 @@ textarea.celda-input { resize: none; overflow: hidden; }
 
 .elegir-dia { display: flex; flex-direction: column; gap: 12px; }
 .elegir-mes { display: flex; align-items: center; justify-content: space-between; font-size: 1.1rem; }
-.elegir-rejilla { display: grid; grid-template-columns: repeat(7, 1fr); gap: 6px; }
+/* minmax(0, 1fr) y min-width: 0: con el mínimo de 44 px y celdas cuadradas, 7 días no caben en un móvil de 360 px y la ventana se podía mover a los lados. */
+.elegir-rejilla { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 6px; }
+@media (max-width: 379px) {
+  .elegir-rejilla { gap: 4px; }
+}
 .elegir-semana { text-align: center; font-size: 0.78rem; font-weight: 600; color: var(--texto-3); padding-bottom: 2px; }
 .elegir-celda {
   position: relative;
   aspect-ratio: 1;
+  min-width: 0;
   min-height: var(--toque);
   display: flex;
   flex-direction: column;
@@ -1518,7 +1529,7 @@ textarea.celda-input { resize: none; overflow: hidden; }
   top: 0;
   z-index: 5;
   margin: 0 -12px;
-  padding-top: calc(10px + env(safe-area-inset-top));
+  padding-top: calc(10px + var(--zona-hora));
 }
 /* Al bajar, las tarjetas se desvanecen bajo la cabecera en vez de cortarse en seco. */
 .chat-lista-panel > .chat-cabecera::after {
@@ -1977,7 +1988,12 @@ textarea.celda-input { resize: none; overflow: hidden; }
   body:has(.chat-pantalla) .contenido { padding: 0; }
   body:has(.chat-pantalla) .avisos { bottom: calc(76px + env(safe-area-inset-bottom)); }
   .chat-pantalla { height: 100dvh; }
-  .chat-pantalla > .chat-cabecera { padding-top: calc(10px + env(safe-area-inset-top)); }
+  .chat-pantalla > .chat-cabecera { padding-top: calc(10px + var(--zona-hora)); }
+  /* En Notas, la zona de la hora del color del fondo de las notas. */
+  body:has(.chat-lista-panel)::before, body:has(.chat-pantalla)::before { background: #f6eee3; }
+  @media (prefers-color-scheme: dark) {
+    body:has(.chat-lista-panel)::before, body:has(.chat-pantalla)::before { background: #141010; }
+  }
 }
 
 /* Tablet y escritorio */
@@ -1987,11 +2003,11 @@ textarea.celda-input { resize: none; overflow: hidden; }
   .tam-alta .tarjeta-chat-resto { -webkit-line-clamp: 3; }
   .chat-fab { display: none; }
   .chat-cabecera-nueva { display: inline-flex; }
-  .chat-lista-panel { min-height: calc(100dvh - 56px - 44px); padding: 0 20px 28px; overflow: clip; border: 1px solid var(--borde); border-radius: 18px; }
-  .chat-lista-panel > .chat-cabecera { top: 56px; margin: 0 -20px; padding-top: 10px; }
-  .chat-pantalla { width: 100%; max-width: 980px; height: calc(100dvh - 56px - 44px); margin: 0 auto; border: 1px solid var(--borde); border-radius: 18px; box-shadow: var(--sombra); }
+  .chat-lista-panel { min-height: calc(100dvh - 56px - 44px - var(--zona-hora)); padding: 0 20px 28px; overflow: clip; border: 1px solid var(--borde); border-radius: 18px; }
+  .chat-lista-panel > .chat-cabecera { top: calc(56px + var(--zona-hora)); margin: 0 -20px; padding-top: 10px; }
+  .chat-pantalla { width: 100%; max-width: 980px; height: calc(100dvh - 56px - 44px - var(--zona-hora)); margin: 0 auto; border: 1px solid var(--borde); border-radius: 18px; box-shadow: var(--sombra); }
 }
 @media (min-width: 1100px) {
   .chat-doble.con-conversacion { display: grid; grid-template-columns: minmax(0, 1fr) 440px; gap: 16px; align-items: start; }
-  .chat-doble .chat-pantalla { position: sticky; top: 76px; height: calc(100dvh - 56px - 40px); }
+  .chat-doble .chat-pantalla { position: sticky; top: calc(76px + var(--zona-hora)); height: calc(100dvh - 56px - 40px - var(--zona-hora)); }
 }

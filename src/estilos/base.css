@@ -5,6 +5,12 @@
    ========================================================== */
 
 :root {
+  /*
+   * Zona de la hora y la batería. Con la app añadida a la pantalla de inicio
+   * (iPhone), la página ocupa también esa zona y el sistema la pinta borrosa
+   * por encima: hay que dejarle sitio. En el navegador normal vale 0.
+   */
+  --zona-hora: env(safe-area-inset-top, 0px);
   /* Colores de la marca (guía de Saó). El fondo se queda neutro, blanco
      o negro; la marca va en los detalles. */
   --burdeos: #5c0601;
@@ -165,7 +171,7 @@ textarea {
 }
 
 .contenido {
-  padding: 12px 12px calc(var(--nav-alto) + 24px + env(safe-area-inset-bottom));
+  padding: calc(12px + var(--zona-hora)) 12px calc(var(--nav-alto) + 24px + env(safe-area-inset-bottom));
   max-width: 1600px;
   margin: 0 auto;
 }
@@ -249,8 +255,8 @@ textarea {
     position: sticky;
     top: 0;
     bottom: auto;
-    height: 56px;
-    padding: 0 max(24px, calc((100% - 1600px) / 2 + 24px));
+    height: calc(56px + var(--zona-hora));
+    padding: var(--zona-hora) max(24px, calc((100% - 1600px) / 2 + 24px)) 0;
     display: flex;
     align-items: center;
     gap: 2px;
@@ -291,5 +297,21 @@ textarea {
   .nav-marca .marca-sub { display: inline; }
   .contenido {
     padding: 24px 32px 48px;
+  }
+}
+
+/* Móvil como app: la zona de la hora, del color del fondo, para que lo que se
+   desplaza no pase por debajo (se vería borroso y taparía el contenido). */
+@media (max-width: 719px) {
+  body::before {
+    content: '';
+    position: fixed;
+    z-index: 90;
+    top: 0;
+    left: 0;
+    right: 0;
+    height: var(--zona-hora);
+    background: var(--fondo);
+    pointer-events: none;
   }
 }

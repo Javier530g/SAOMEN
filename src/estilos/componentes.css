@@ -212,7 +212,7 @@ input[type='color'] {
 }
 .modal {
   width: 100%;
-  max-height: 92vh;
+  max-height: min(92vh, calc(100dvh - var(--zona-hora) - 8px));
   display: flex;
   flex-direction: column;
   background: var(--superficie);
@@ -228,7 +228,8 @@ input[type='color'] {
   border-bottom: 1px solid var(--borde);
 }
 .modal-titulo { flex: 1; font-weight: 650; font-size: 1.05rem; min-width: 0; }
-.modal-cuerpo { padding: 16px 18px; overflow-y: auto; flex: 1; }
+/* Solo arriba y abajo: si algo sobresale un poco, que no se pueda mover la ventana a los lados. */
+.modal-cuerpo { padding: 16px 18px; overflow-y: auto; overflow-x: hidden; overscroll-behavior-x: none; flex: 1; }
 .modal-pie {
   display: flex;
   justify-content: flex-end;
@@ -247,7 +248,7 @@ input[type='color'] {
   max-height: none !important;
   height: 100%;
   border-radius: 0 !important;
-  padding-top: env(safe-area-inset-top);
+  padding-top: var(--zona-hora);
   animation: aparecer 0.15s ease-out;
 }
 .modal-completa .modal-cuerpo { padding-bottom: calc(16px + env(safe-area-inset-bottom)); }
@@ -491,7 +492,7 @@ body:has(.selector-mes-flotante) .avisos { bottom: calc(var(--nav-alto) + 72px +
 @media (min-width: 720px) {
   .cabecera:has(> .selector-mes) {
     position: sticky;
-    top: 56px;
+    top: calc(56px + var(--zona-hora));
     z-index: 30;
     margin: -8px 0 0;
     padding: 8px 0;
