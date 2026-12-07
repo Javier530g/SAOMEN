@@ -217,6 +217,20 @@ describe('RepositorioSupabase', () => {
     expect(aviso).not.toHaveBeenCalled();
   });
 
+  it('guarda cada nota y cada respuesta aparte y las ve otro dispositivo', async () => {
+    const sb = falsoSupabase();
+    const repo = new RepositorioSupabase(sb.db, 'sao');
+    await repo.cargarTodo();
+    const base = { relevancia: 'alta' as const, resuelta: false, autor: 'Lara', autorId: 'l', creadoEn: '2026-12-07T10:00:00.000Z', actualizadoEn: '2026-12-07T10:00:00.000Z' };
+    await repo.notas.guardarVarios([
+      { ...base, id: 'n1', notaId: null, texto: 'No usar música con letra' },
+      { ...base, id: 'r1', notaId: 'n1', texto: 'Vale' },
+    ]);
+    expect(sb.tabla.has('sao|notas|n1') && sb.tabla.has('sao|notas|r1')).toBe(true);
+    const otro = await new RepositorioSupabase(sb.db, 'sao').cargarTodo();
+    expect(otro.notas.map((n) => `${n.id}:${n.notaId ?? '-'}`).sort()).toEqual(['n1:-', 'r1:n1']);
+  });
+
   it('borra y reemplaza todo (importar copia)', async () => {
     const sb = falsoSupabase();
     const repo = new RepositorioSupabase(sb.db, 'sao');

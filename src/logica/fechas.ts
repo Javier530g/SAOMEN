@@ -5,7 +5,7 @@ import type { FechaISO, Mes } from '../modelo/tipos';
  * Evitamos objetos Date con zona horaria para no tener desfases de un día.
  */
 
-const MESES = [
+export const MESES = [
   'enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio',
   'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre',
 ];

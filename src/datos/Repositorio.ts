@@ -1,4 +1,4 @@
-import type { Ajustes, Cliente, DatosApp, Evento, Id, Mes, MesCliente, Pieza, Plan } from '../modelo/tipos';
+import type { Ajustes, Cliente, DatosApp, Evento, Id, Mes, MesCliente, Nota, Pieza, Plan } from '../modelo/tipos';
 
 /**
  * Capa de acceso a datos. La interfaz no depende de localStorage: para pasar
@@ -22,6 +22,7 @@ export interface Repositorio {
   meses: Coleccion<MesCliente>;
   piezas: Coleccion<Pieza>;
   eventos: Coleccion<Evento>;
+  notas: Coleccion<Nota>;
   obtenerAjustes(): Promise<Ajustes>;
   guardarAjustes(ajustes: Ajustes): Promise<void>;
   /**

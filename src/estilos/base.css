@@ -180,7 +180,7 @@ textarea {
   height: calc(var(--nav-alto) + env(safe-area-inset-bottom));
   padding-bottom: env(safe-area-inset-bottom);
   display: grid;
-  grid-template-columns: repeat(5, 1fr);
+  grid-template-columns: repeat(6, 1fr);
   background: var(--superficie);
   border-top: 1px solid var(--borde);
 }
@@ -203,6 +203,23 @@ textarea {
 
 .nav-enlace.active {
   color: var(--marca);
+}
+
+.nav-icono { position: relative; display: inline-flex; }
+.nav-insignia {
+  position: absolute;
+  top: -5px;
+  right: -9px;
+  min-width: 17px;
+  height: 17px;
+  padding: 0 4px;
+  border-radius: 9px;
+  background: var(--peligro);
+  color: #fff;
+  font-size: 0.68rem;
+  font-weight: 700;
+  line-height: 17px;
+  text-align: center;
 }
 
 .marca {

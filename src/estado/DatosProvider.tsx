@@ -1,5 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import type { Ajustes, Cliente, DatosApp, EstadoMes, Evento, Id, Mes, MesCliente, Pieza, Plan } from '../modelo/tipos';
+import type { Ajustes, Cliente, DatosApp, EstadoMes, Evento, Id, Mes, MesCliente, Nota, Pieza, Plan } from '../modelo/tipos';
 import { crearRepositorio, type Repositorio } from '../datos';
 import { queFalta, totalFaltan } from '../datos/combinar';
 import { ahora, upsert, upsertVarios } from '../logica/util';
@@ -24,6 +24,9 @@ interface Acciones {
   guardarEvento(e: Evento): void;
   eliminarEvento(id: Id): void;
   guardarAjustes(a: Ajustes): void;
+  guardarNota(n: Nota): void;
+  guardarNotas(ns: Nota[]): void;
+  eliminarNotas(ids: Id[]): void;
   reemplazarTodo(d: DatosApp): Promise<void>;
   /** Añade lo de `d` que no exista aún, sin borrar ni pisar nada. Devuelve cuánto ha añadido. */
   anadirQueFalte(d: DatosApp): Promise<number>;
@@ -176,6 +179,20 @@ export function DatosProvider({ children, repositorio }: { children: ReactNode; 
         cambiar((d) => ({ ...d, ajustes: a }));
         persistir(repo.guardarAjustes(a));
       },
+      guardarNota(n) {
+        const m = { ...n, actualizadoEn: ahora() };
+        cambiar((d) => ({ ...d, notas: upsert(d.notas, m) }));
+        persistir(repo.notas.guardar(m));
+      },
+      guardarNotas(ns) {
+        cambiar((d) => ({ ...d, notas: upsertVarios(d.notas, ns) }));
+        persistir(repo.notas.guardarVarios(ns));
+      },
+      eliminarNotas(ids) {
+        const fuera = new Set(ids);
+        cambiar((d) => ({ ...d, notas: d.notas.filter((n) => !fuera.has(n.id)) }));
+        persistir(repo.notas.eliminarVarios(ids));
+      },
       async reemplazarTodo(nuevos) {
         await repo.reemplazarTodo(nuevos);
         await recargar();
@@ -191,6 +208,7 @@ export function DatosProvider({ children, repositorio }: { children: ReactNode; 
           f.meses.length && repo.meses.guardarVarios(f.meses),
           f.piezas.length && repo.piezas.guardarVarios(f.piezas),
           f.eventos.length && repo.eventos.guardarVarios(f.eventos),
+          f.notas.length && repo.notas.guardarVarios(f.notas),
         ]);
         await recargar();
         return totalFaltan(f);

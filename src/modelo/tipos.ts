@@ -172,12 +172,37 @@ export interface Ajustes {
   equipo: MiembroEquipo[];
 }
 
+export const RELEVANCIAS = ['alta', 'media', 'baja'] as const;
+export type Relevancia = (typeof RELEVANCIAS)[number];
+
+/**
+ * Nota del equipo (sección Notas) o respuesta a una nota, como en un chat.
+ * Cada mensaje es un registro aparte: dos respuestas a la vez no se pisan.
+ */
+export interface Nota {
+  id: Id;
+  /** null en la nota; en una respuesta, la nota a la que responde. */
+  notaId: Id | null;
+  texto: string;
+  /** Cuánto se destaca la nota (en las respuestas no cuenta). */
+  relevancia: Relevancia;
+  /** Ya no hace falta tenerla presente: pasa a «Resueltas». */
+  resuelta: boolean;
+  /** Nombre de quien la escribió (el de su cuenta de Google). */
+  autor: string;
+  /** Para saber cuáles son mías (id de la cuenta, no el email). */
+  autorId: string;
+  creadoEn: string;
+  actualizadoEn: string;
+}
+
 export interface DatosApp {
   planes: Plan[];
   clientes: Cliente[];
   meses: MesCliente[];
   piezas: Pieza[];
   eventos: Evento[];
+  notas: Nota[];
   ajustes: Ajustes;
 }
 

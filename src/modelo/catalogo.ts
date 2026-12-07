@@ -1,4 +1,4 @@
-import type { CampoOpcional, EstadoMes, EstadoPieza, TipoEvento, TipoPieza } from './tipos';
+import type { CampoOpcional, EstadoMes, EstadoPieza, Relevancia, TipoEvento, TipoPieza } from './tipos';
 
 /** Textos, iconos y colores de tipos, estados y campos. Toda la interfaz los usa desde aquí. */
 
@@ -51,6 +51,13 @@ export const ETIQUETA_TIPO_EVENTO: Record<TipoEvento, string> = {
   reunion: 'Reunión',
   entrega: 'Entrega',
   otro: 'Otro',
+};
+
+/** Niveles de las notas: cuanto más arriba, más se destaca. */
+export const ETIQUETA_RELEVANCIA: Record<Relevancia, string> = {
+  alta: 'Muy importante',
+  media: 'Importante',
+  baja: 'A tener en cuenta',
 };
 
 interface DefCampo {

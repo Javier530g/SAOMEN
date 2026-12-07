@@ -6,8 +6,8 @@ import { normalizarDatos } from './migraciones';
 
 const PREFIJO = 'saomen:';
 const CLAVE_VERSION = `${PREFIJO}version`;
-type NombreColeccion = 'planes' | 'clientes' | 'meses' | 'piezas' | 'eventos';
-const COLECCIONES: NombreColeccion[] = ['planes', 'clientes', 'meses', 'piezas', 'eventos'];
+type NombreColeccion = 'planes' | 'clientes' | 'meses' | 'piezas' | 'eventos' | 'notas';
+const COLECCIONES: NombreColeccion[] = ['planes', 'clientes', 'meses', 'piezas', 'eventos', 'notas'];
 
 /** Almacén mínimo, para poder usar un sustituto en memoria en los tests. */
 export interface Almacen {
@@ -81,6 +81,7 @@ export class RepositorioLocal implements Repositorio {
   meses;
   piezas;
   eventos;
+  notas;
 
   constructor(private almacen: Almacen = window.localStorage) {
     this.planes = new ColeccionLocal<DatosApp['planes'][number]>(almacen, `${PREFIJO}planes`);
@@ -88,6 +89,7 @@ export class RepositorioLocal implements Repositorio {
     this.meses = new ColeccionLocal<DatosApp['meses'][number]>(almacen, `${PREFIJO}meses`);
     this.piezas = new ColeccionLocal<DatosApp['piezas'][number]>(almacen, `${PREFIJO}piezas`);
     this.eventos = new ColeccionLocal<DatosApp['eventos'][number]>(almacen, `${PREFIJO}eventos`);
+    this.notas = new ColeccionLocal<DatosApp['notas'][number]>(almacen, `${PREFIJO}notas`);
     this.inicializarSiHaceFalta();
   }
 
@@ -120,6 +122,7 @@ export class RepositorioLocal implements Repositorio {
       meses: await this.meses.listar(),
       piezas: await this.piezas.listar(),
       eventos: await this.eventos.listar(),
+      notas: await this.notas.listar(),
       ajustes: await this.obtenerAjustes(),
     });
   }

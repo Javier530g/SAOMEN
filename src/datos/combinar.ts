@@ -1,6 +1,6 @@
 import type { DatosApp } from '../modelo/tipos';
 
-export type Faltan = Pick<DatosApp, 'planes' | 'clientes' | 'meses' | 'piezas' | 'eventos'>;
+export type Faltan = Pick<DatosApp, 'planes' | 'clientes' | 'meses' | 'piezas' | 'eventos' | 'notas'>;
 
 /**
  * Lo de `otros` que no está en `actual` (por id). Sirve para subir datos de
@@ -17,7 +17,8 @@ export function queFalta(actual: DatosApp, otros: DatosApp): Faltan {
     meses: nuevos(actual.meses, otros.meses),
     piezas: nuevos(actual.piezas, otros.piezas),
     eventos: nuevos(actual.eventos, otros.eventos),
+    notas: nuevos(actual.notas, otros.notas),
   };
 }
 
-export const totalFaltan = (f: Faltan) => f.planes.length + f.clientes.length + f.meses.length + f.piezas.length + f.eventos.length;
+export const totalFaltan = (f: Faltan) => f.planes.length + f.clientes.length + f.meses.length + f.piezas.length + f.eventos.length + f.notas.length;

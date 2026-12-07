@@ -1282,3 +1282,107 @@ textarea.celda-input { resize: none; overflow: hidden; }
 /* Días de los meses vecinos: se ve lo que tienen, más apagado. */
 .cal-fuera .chip { opacity: 0.6; }
 .cal-fuera .chip:hover, .cal-fuera .chip:focus-visible { opacity: 1; }
+
+/* ---------- Notas ---------- */
+
+.notas { max-width: 760px; }
+.nota-nueva { display: flex; flex-direction: column; gap: 10px; }
+.nota-nueva textarea { width: 100%; min-height: 64px; resize: none; }
+.nota-nueva p { margin: 0; }
+.nota-nueva-pie { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; }
+.relevancias button { display: inline-flex; align-items: center; gap: 6px; }
+.relevancia-punto { width: 9px; height: 9px; border-radius: 50%; background: var(--relevancia); flex: none; }
+
+.relevancia-alta { --relevancia: var(--peligro); }
+.relevancia-media { --relevancia: var(--e-grabado); }
+.relevancia-baja { --relevancia: var(--borde-fuerte); }
+
+.lista-notas { display: flex; flex-direction: column; gap: 10px; margin-top: 16px; }
+.nota {
+  --relevancia: var(--borde-fuerte);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  width: 100%;
+  padding: 12px 14px;
+  border: 1px solid var(--borde);
+  border-left: 4px solid var(--relevancia);
+  border-radius: var(--radio);
+  background: var(--superficie);
+  color: var(--texto);
+  font: inherit;
+  text-align: left;
+}
+button.nota { cursor: pointer; }
+button.nota:hover { border-color: var(--borde-fuerte); border-left-color: var(--relevancia); }
+.nota-cabecera { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.relevancia-etiqueta { font-size: 0.72rem; font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase; color: var(--texto-2); }
+.nota-texto { white-space: pre-wrap; overflow-wrap: anywhere; line-height: 1.4; }
+button.nota .nota-texto { display: -webkit-box; -webkit-line-clamp: 4; -webkit-box-orient: vertical; overflow: hidden; }
+.nota-ultima { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 0.88rem; color: var(--texto-2); }
+.nota-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; font-size: 0.8rem; color: var(--texto-3); }
+.nota-estado { display: inline-flex; align-items: center; gap: 3px; font-size: 0.78rem; color: var(--ok); font-weight: 600; }
+.nota-nuevos { margin-left: auto; padding: 1px 8px; border-radius: 999px; background: var(--peligro); color: #fff; font-size: 0.75rem; font-weight: 700; }
+
+/* Cuanto más importante, más destaca. */
+.nota-alta { --relevancia: var(--peligro); background: color-mix(in srgb, var(--peligro) 7%, var(--superficie)); box-shadow: var(--sombra); }
+.nota-alta .relevancia-etiqueta { color: var(--peligro); }
+.nota-alta .nota-texto { font-size: 1.08rem; font-weight: 650; }
+.nota-media { --relevancia: var(--e-grabado); }
+.nota-media .relevancia-etiqueta { color: var(--aviso); }
+.nota-media .nota-texto { font-weight: 550; }
+.nota-baja { padding-block: 9px; }
+.nota-baja .nota-texto { font-size: 0.92rem; color: var(--texto-2); }
+.nota-resuelta { opacity: 0.65; box-shadow: none; }
+.nota-resuelta .nota-texto { text-decoration: line-through; text-decoration-color: var(--texto-3); }
+
+.notas-resueltas { margin-top: 20px; }
+.notas-flecha { display: inline-flex; transition: transform 0.15s; }
+.notas-flecha.abierta { transform: rotate(90deg); }
+
+/* Conversación */
+.nota-principal { padding: 16px; }
+.nota-principal.nota-alta .nota-texto { font-size: 1.2rem; }
+.nota-editar { display: flex; flex-direction: column; gap: 8px; }
+.nota-editar textarea { width: 100%; resize: none; }
+.chat { display: flex; flex-direction: column; gap: 6px; margin-top: 16px; }
+.chat-vacio { text-align: center; margin: 8px 0; }
+.burbuja {
+  align-self: flex-start;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  max-width: min(80%, 520px);
+  padding: 8px 12px;
+  border-radius: 16px 16px 16px 4px;
+  background: var(--superficie);
+  border: 1px solid var(--borde);
+}
+.burbuja-mia { align-self: flex-end; border-radius: 16px 16px 4px 16px; background: var(--marca-suave); border-color: transparent; }
+.burbuja-autor { font-size: 0.78rem; font-weight: 700; color: var(--marca); }
+.burbuja-texto { white-space: pre-wrap; overflow-wrap: anywhere; line-height: 1.4; }
+.burbuja-pie { display: flex; align-items: center; justify-content: flex-end; gap: 8px; font-size: 0.72rem; color: var(--texto-3); }
+.burbuja-borrar { padding: 0; border: none; background: none; color: var(--texto-3); font: inherit; text-decoration: underline; cursor: pointer; }
+.burbuja-borrar:hover { color: var(--peligro); }
+.chat-escribir {
+  position: sticky;
+  bottom: calc(var(--nav-alto) + env(safe-area-inset-bottom) + 8px);
+  display: flex;
+  align-items: flex-end;
+  gap: 8px;
+  margin-top: 14px;
+  padding: 8px;
+  border: 1px solid var(--borde);
+  border-radius: 16px;
+  background: var(--superficie);
+  box-shadow: var(--sombra);
+}
+.chat-escribir textarea { flex: 1; min-height: 40px; max-height: 40vh; resize: none; border: none; background: transparent; }
+.chat-escribir textarea:focus { outline: none; }
+.chat-enviar { flex: none; width: 44px; height: 44px; padding: 0; justify-content: center; border-radius: 50%; }
+@media (min-width: 720px) { .chat-escribir { bottom: 16px; } }
+@media (max-width: 719px) {
+  .relevancias { width: 100%; }
+  .segmentado.relevancias button { flex: 1 1 0; min-width: 0; justify-content: center; padding: 4px 6px; font-size: 0.82rem; line-height: 1.15; text-align: center; white-space: normal; }
+  .nota-nueva-pie > .boton { width: 100%; justify-content: center; }
+}

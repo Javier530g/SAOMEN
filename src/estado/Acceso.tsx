@@ -22,6 +22,8 @@ import { ESPACIO, supabaseConfig } from '../datos/supabaseConfig';
 
 interface Sesion {
   modo: 'local' | 'nube';
+  /** Id de la cuenta (no el email): sirve para saber qué notas son mías. */
+  uid: string | null;
   email: string | null;
   nombre: string | null;
   cerrarSesion: () => void;
@@ -36,7 +38,7 @@ interface Sesion {
   volverAEntrar?: () => void;
 }
 
-const Contexto = createContext<Sesion>({ modo: 'local', email: null, nombre: null, cerrarSesion: () => {}, conexion: null });
+const Contexto = createContext<Sesion>({ modo: 'local', uid: 'local', email: null, nombre: null, cerrarSesion: () => {}, conexion: null });
 export const useSesion = () => useContext(Contexto);
 
 let cliente: SupabaseClient | null = null;
@@ -196,7 +198,7 @@ export function Acceso({ children }: { children: (repo: Repositorio) => ReactNod
 
   if (!sb && repo) {
     return (
-      <Contexto.Provider value={{ modo: 'local', email: null, nombre: null, cerrarSesion: () => {}, conexion: null }}>
+      <Contexto.Provider value={{ modo: 'local', uid: 'local', email: null, nombre: null, cerrarSesion: () => {}, conexion: null }}>
         {children(repo)}
       </Contexto.Provider>
     );
@@ -208,6 +210,7 @@ export function Acceso({ children }: { children: (repo: Repositorio) => ReactNod
       <Contexto.Provider
         value={{
           modo: 'nube',
+          uid: estado.usuario.id,
           email: estado.usuario.email ?? null,
           nombre: (meta.full_name ?? meta.name ?? null) as string | null,
           cerrarSesion: salir,

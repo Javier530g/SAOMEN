@@ -10,8 +10,10 @@ import type {
   FechaSenalada,
   MiembroEquipo,
   MesCliente,
+  Nota,
   Pieza,
   Plan,
+  Relevancia,
   TipoEvento,
   TipoPieza,
 } from '../modelo/tipos';
@@ -19,6 +21,7 @@ import {
   CAMPOS_OPCIONALES,
   ESTADOS_MES,
   ESTADOS_PIEZA,
+  RELEVANCIAS,
   TIPOS_EVENTO,
   TIPOS_PIEZA,
   VERSION_ESQUEMA,
@@ -145,6 +148,24 @@ function evento(v: unknown): Evento | null {
   };
 }
 
+function nota(v: unknown): Nota | null {
+  if (!esObj(v)) return null;
+  const texto = txt(v.texto);
+  if (!texto.trim()) return null;
+  const t = ahora();
+  return {
+    id: txt(v.id) || nuevoId(),
+    notaId: txt(v.notaId) || null,
+    texto,
+    relevancia: enumerado<Relevancia>(v.relevancia, RELEVANCIAS, 'media'),
+    resuelta: bool(v.resuelta),
+    autor: txt(v.autor),
+    autorId: txt(v.autorId),
+    creadoEn: txt(v.creadoEn) || t,
+    actualizadoEn: txt(v.actualizadoEn) || t,
+  };
+}
+
 function ajustes(v: unknown): Ajustes {
   const base = structuredClone(AJUSTES_INICIALES);
   if (!esObj(v)) return base;
@@ -187,6 +208,7 @@ export function normalizarDatos(d: Partial<Record<keyof DatosApp, unknown>>): Da
     meses: limpiar(d.meses, mesCliente),
     piezas: limpiar(d.piezas, pieza),
     eventos: limpiar(d.eventos, evento),
+    notas: limpiar(d.notas, nota),
     ajustes: ajustes(d.ajustes),
   };
 }

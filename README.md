@@ -9,6 +9,7 @@ Aplicación web para planificar el contenido mensual de redes sociales de los cl
 - **Mes de cada cliente**: el doc mensual convertido en tabla editable (Tipo · Objetivo · Contenido · Copy · Fecha · Estado), con su calendario y una pestaña de **guiones** para el día de grabación. En móvil y tablet se ve compacta, una línea por pieza.
 - **Mover** (ficha o tabla): cuando el cliente pide algo que no estaba previsto, la pieza que ocupaba ese día pasa a otro día libre, empuja a las siguientes un hueco (la última va al mes que viene) o pasa al mes que viene sin día. Al añadir algo en un día ocupado, la app avisa y ofrece moverla.
 - **Volver siempre a donde estabas**: al entrar en una página desde otra (un aviso de Hoy, una tarjeta de cliente…) sale arriba la flecha ←, que vuelve a la página anterior con su scroll y su mes; el «atrás» del móvil hace lo mismo. Al bajar por la página, la flecha se queda flotando arriba a la izquierda. Las pestañas de la barra son el punto de partida y no la llevan. Filtros, vista y búsqueda se recuerdan al ir y volver ([src/estado/Navegacion.tsx](src/estado/Navegacion.tsx)).
+- **Notas** (en la barra, después de Planes): lo importante que el equipo no puede olvidar. Cada nota tiene un nivel (*Muy importante*, *Importante*, *A tener en cuenta*): cuanto más importante, más destaca y más arriba sale. Se puede responder como en un chat; cada mensaje lleva el nombre de quien lo escribe (el de su cuenta de Google) y lo nuevo de los demás se marca, también con un número en la barra, hasta que se abre. Las notas se marcan como resueltas (pasan a «Resueltas», plegadas) y se pueden eliminar. Cada mensaje es un registro aparte, así que dos respuestas a la vez no se pisan. Sin teléfonos, emails ni datos bancarios.
 - **Estados** con los colores de siempre: pendiente → grabado → editado (cian) → programado (violeta) → subido (rosa). *Programado* es para lo que ya está programado en Instagram: no sale como retrasado, pero no cuenta como subido hasta que se marca. Las historias no se programan, y las que no se graban van directas de pendiente a editado.
 
 Funciona en móvil, tablet y escritorio. Tiene dos modos:
@@ -108,13 +109,13 @@ src/
 ├─ logica/      funciones puras con tests: generar/copiar mes, progreso, filtros, fechas
 ├─ exportar/    ics.ts · csv.ts · descargar.ts
 ├─ componentes/ calendario, tabla del mes, guiones, filtros, modal, menú…
-├─ pantallas/   Calendario · Clientes · ClienteMes · Planes · Ajustes · FichaPieza · FichaEvento
+├─ pantallas/   Calendario · Clientes · ClienteMes · Planes · Notas · Ajustes · FichaPieza · FichaEvento
 └─ estilos/     CSS propio, mobile-first, con modo oscuro automático
 ```
 
 ### Capa de datos
 
-Toda la app accede a los datos a través de la interfaz `Repositorio` ([src/datos/Repositorio.ts](src/datos/Repositorio.ts)). Hay dos implementaciones: localStorage y Supabase. En Supabase todo está en la tabla `documentos` (`espacio`, `coleccion`, `id`, `datos` en JSON): una fila por plan, cliente, mes, pieza y evento, y los ajustes en la fila `config/ajustes`. Así el modelo puede crecer sin migraciones de tablas. Un disparador pone la hora del servidor en `actualizado` y la tabla `borrados` apunta lo que se elimina, para descargar solo los cambios. Qué se carga al abrir está en [src/datos/ventana.ts](src/datos/ventana.ts). [src/estado/Acceso.tsx](src/estado/Acceso.tsx) elige cuál usar; los componentes no saben de dónde vienen los datos.
+Toda la app accede a los datos a través de la interfaz `Repositorio` ([src/datos/Repositorio.ts](src/datos/Repositorio.ts)). Hay dos implementaciones: localStorage y Supabase. En Supabase todo está en la tabla `documentos` (`espacio`, `coleccion`, `id`, `datos` en JSON): una fila por plan, cliente, mes, pieza, evento y nota (cada respuesta, la suya), y los ajustes en la fila `config/ajustes`. Así el modelo puede crecer sin migraciones de tablas. Un disparador pone la hora del servidor en `actualizado` y la tabla `borrados` apunta lo que se elimina, para descargar solo los cambios. Qué se carga al abrir está en [src/datos/ventana.ts](src/datos/ventana.ts). [src/estado/Acceso.tsx](src/estado/Acceso.tsx) elige cuál usar; los componentes no saben de dónde vienen los datos.
 
 ## Decisiones principales
 

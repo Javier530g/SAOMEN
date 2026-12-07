@@ -15,12 +15,15 @@ import { PantallaClientes } from './pantallas/Clientes';
 import { PantallaClienteMes } from './pantallas/ClienteMes';
 import { PantallaPlanes } from './pantallas/Planes';
 import { PantallaAjustes } from './pantallas/Ajustes';
+import { PantallaNota, PantallaNotas } from './pantallas/Notas';
+import { useHilos } from './estado/notasLeidas';
 
 const NAV: { a: string; texto: string; icono: NombreIcono }[] = [
   { a: '/', texto: 'Hoy', icono: 'hoy' },
   { a: '/calendario', texto: 'Calendario', icono: 'calendario' },
   { a: '/clientes', texto: 'Clientes', icono: 'clientes' },
   { a: '/planes', texto: 'Planes', icono: 'planes' },
+  { a: '/notas', texto: 'Notas', icono: 'notas' },
   { a: '/ajustes', texto: 'Ajustes', icono: 'ajustes' },
 ];
 
@@ -38,7 +41,10 @@ export default function App() {
           </div>
           {NAV.map((n) => (
             <NavLink key={n.a} to={n.a} end={n.a === '/'} className="nav-enlace">
-              <Icono nombre={n.icono} tam={22} />
+              <span className="nav-icono">
+                <Icono nombre={n.icono} tam={22} />
+                {n.a === '/notas' && <NotasNuevas />}
+              </span>
               <span>{n.texto}</span>
             </NavLink>
           ))}
@@ -51,6 +57,8 @@ export default function App() {
             <Route path="/clientes" element={<PantallaClientes />} />
             <Route path="/clientes/:id" element={<PantallaClienteMes />} />
             <Route path="/planes" element={<PantallaPlanes />} />
+            <Route path="/notas" element={<PantallaNotas />} />
+            <Route path="/notas/:id" element={<PantallaNota />} />
             <Route path="/ajustes" element={<PantallaAjustes />} />
             <Route path="*" element={<Navigate to="/" replace />} />
           </Routes>
@@ -121,5 +129,16 @@ function BandaConexion() {
         </button>
       ) : null}
     </div>
+  );
+}
+
+/** Cuántas notas tienen mensajes nuevos de los demás. */
+function NotasNuevas() {
+  const { nuevos } = useHilos();
+  if (!nuevos) return null;
+  return (
+    <span className="nav-insignia" aria-label={`${nuevos} ${nuevos === 1 ? 'nota con mensajes nuevos' : 'notas con mensajes nuevos'}`}>
+      {nuevos}
+    </span>
   );
 }
