@@ -962,6 +962,16 @@ textarea.celda-input { resize: none; overflow: hidden; }
   font-size: 0.72rem;
   font-weight: 600;
 }
+.fila-grupo-estado {
+  flex: none;
+  padding: 1px 7px;
+  border-radius: 99px;
+  background: var(--superficie-2);
+  color: var(--texto-2);
+  font-size: 0.72rem;
+  font-weight: 650;
+}
+.fila-grupo-estado.estado-grabado { background: color-mix(in srgb, var(--e-grabado) 22%, transparent); color: var(--texto); }
 .fila-grupo-pieza-dia { flex: none; color: var(--texto-2); font-size: 0.82rem; font-weight: 600; }
 .fila-grupo-pieza-dia.retrasada { color: var(--peligro); }
 .fila-grupo-todos { border-bottom: none; color: var(--marca); font-weight: 600; font-size: 0.88rem; }

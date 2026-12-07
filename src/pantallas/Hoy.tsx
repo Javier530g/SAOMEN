@@ -54,8 +54,9 @@ export function PantallaHoy() {
   const [anadir, setAnadir] = useState(false);
   const [programar, setProgramar] = useState<Id | null>(null);
   const [yo, setYo] = useFiltroPersona();
-  // Clientes desplegados en «Por grabar» (siguen así al volver de un guion).
+  // Clientes desplegados en «Por grabar» y «Por editar» (siguen así al volver de un guion o una ficha).
   const [desplegados, setDesplegados] = usePorSesion<string[]>('hoy:por-grabar', []);
+  const [desplegadosEditar, setDesplegadosEditar] = usePorSesion<string[]>('hoy:por-editar', []);
   const hoy = hoyISO();
   const navidad = decoracionNavidad(hoy) ? mensajeNavidad(hoy) : null;
   const mes = mesDeFecha(hoy);
@@ -106,6 +107,8 @@ export function PantallaHoy() {
   const irAlMes = (clienteId: Id, mes: Mes) => ir(`/clientes/${clienteId}`, mes);
   const desplegar = (k: string) =>
     setDesplegados(desplegados.includes(k) ? desplegados.filter((x) => x !== k) : [...desplegados, k]);
+  const desplegarEditar = (k: string) =>
+    setDesplegadosEditar(desplegadosEditar.includes(k) ? desplegadosEditar.filter((x) => x !== k) : [...desplegadosEditar, k]);
   /** Su guion en la pestaña Guiones del cliente; si ese tipo no tiene guion, su ficha. */
   const verGuion = (p: Pieza) =>
     datos.ajustes.camposActivos[p.tipo].includes('guion')
@@ -301,17 +304,41 @@ export function PantallaHoy() {
             clase={`${ancha} hoy-por-editar`}
           >
             <Plegable>
-              {sinEditar.map((a) => (
-                <FilaGrupo
-                  key={`${a.mes}|${a.clienteId}`}
-                  grupo={a}
-                  cliente={clientes.get(a.clienteId)}
-                  otroMes={a.mes !== mesDeFecha(hoy)}
-                  icono="tijera"
-                  titulo="Abrir el mes del cliente"
-                  onAbrir={() => irAlMes(a.clienteId, a.mes)}
-                />
-              ))}
+              {sinEditar.map((a) => {
+                const k = `${a.mes}|${a.clienteId}`;
+                return (
+                  <FilaGrupo
+                    key={k}
+                    grupo={a}
+                    cliente={clientes.get(a.clienteId)}
+                    otroMes={a.mes !== mesDeFecha(hoy)}
+                    icono="tijera"
+                    titulo="Ver lo que hay por editar"
+                    onAbrir={() => desplegarEditar(k)}
+                    desplegado={desplegadosEditar.includes(k)}
+                    detalle={
+                      <>
+                        {a.piezas.map((p) => (
+                          <button key={p.id} className="fila-grupo-pieza" onClick={() => abrirPieza(p.id)}>
+                            <Icono nombre={ICONO_TIPO[p.tipo]} tam={16} />
+                            <span className="fila-grupo-pieza-titulo" title={ETIQUETA_TIPO[p.tipo]}>
+                              {tituloVisible(p)}
+                            </span>
+                            <span className={`fila-grupo-estado estado-${p.estado}`}>{etiquetaEstado(p.estado, p.tipo)}</span>
+                            <span className={`fila-grupo-pieza-dia ${p.fecha && p.fecha < hoy ? 'retrasada' : ''}`}>
+                              {p.fecha ? diaCorto(p.fecha) : 'Sin día'}
+                            </span>
+                            <Icono nombre="der" tam={16} />
+                          </button>
+                        ))}
+                        <button className="fila-grupo-todos" onClick={() => irAlMes(a.clienteId, a.mes)}>
+                          <Icono nombre="calendario" tam={16} /> Ver todo {nombreMes(a.mes, false)}
+                        </button>
+                      </>
+                    }
+                  />
+                );
+              })}
             </Plegable>
           </Seccion>
         )}
