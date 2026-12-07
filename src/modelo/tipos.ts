@@ -61,7 +61,10 @@ export interface Cliente {
   creadoEn: string;
 }
 
-/** Estado de la planificación mensual de un cliente (la casilla del doc). */
+/**
+ * Estado de la planificación mensual de un cliente (la casilla del doc). Ya no
+ * se muestra ni se cambia en la app; se conserva para leer los meses guardados.
+ */
 export const ESTADOS_MES = ['borrador', 'enviado', 'aceptado'] as const;
 export type EstadoMes = (typeof ESTADOS_MES)[number];
 

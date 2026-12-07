@@ -367,12 +367,12 @@
   border: 1px solid var(--borde);
   border-top: 4px solid var(--color-cliente);
 }
-.panel-mes-estado, .panel-mes-progreso { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.panel-mes-progreso { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
 .panel-mes-acciones { display: flex; flex-wrap: wrap; gap: 8px; align-items: flex-end; }
 .notas-mes, .notas-mes-vista, .notas-cliente { grid-column: 1 / -1; }
 .notas-mes-vista { white-space: pre-wrap; padding: 8px 10px; border-radius: var(--radio-s); background: var(--superficie-2); cursor: text; font-size: 0.92rem; }
 @media (min-width: 1000px) {
-  .panel-mes { grid-template-columns: auto 1fr auto; align-items: end; }
+  .panel-mes { grid-template-columns: 1fr auto; align-items: end; }
 }
 
 .pestanas {
@@ -498,15 +498,11 @@
 /* Móvil: cabecera del mes más baja para que se vean más piezas */
 @media (max-width: 719px) {
   .panel-mes { gap: 10px; padding: 12px; }
-  .panel-mes-estado > .campo-etiqueta { display: none; }
-  .panel-mes .segmentado { display: flex; width: 100%; }
-  .panel-mes .segmentado button { flex: 1 1 auto; justify-content: center; padding: 0 8px; }
   .panel-mes-acciones .boton { min-height: 36px; padding: 0 12px; font-size: 0.9rem; }
   .pestanas [role='tab'] svg { display: none; }
 }
 /* Móviles estrechos: que quepan enteros (sin cortarse el último botón). */
 @media (max-width: 400px) {
-  .panel-mes .segmentado button { flex: 1 1 0; min-width: 0; padding: 4px 6px; white-space: normal; line-height: 1.15; font-size: 0.85rem; }
   .pestanas { gap: 0; }
   .pestanas [role='tab'] { padding: 0 11px; }
 }

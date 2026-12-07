@@ -5,7 +5,7 @@ import amiko600 from '@fontsource/amiko/files/amiko-latin-600-normal.woff?url';
 import amiko700 from '@fontsource/amiko/files/amiko-latin-700-normal.woff?url';
 import cormorant500 from '@fontsource/cormorant-garamond/files/cormorant-garamond-latin-500-italic.woff?url';
 import cormorant600 from '@fontsource/cormorant-garamond/files/cormorant-garamond-latin-600-italic.woff?url';
-import type { Ajustes, CampoOpcional, Cliente, EstadoMes, Evento, FechaISO, Mes, Pieza } from '../modelo/tipos';
+import type { Ajustes, CampoOpcional, Cliente, Evento, FechaISO, Mes, Pieza } from '../modelo/tipos';
 import { ETIQUETA_TIPO } from '../modelo/catalogo';
 import { DIAS_SEMANA_CORTOS, cuadriculaMes, diaSemana, mesDeFecha, nombreMes, nombreMesCapital, partesFecha } from '../logica/fechas';
 import { ordenarPiezas, tituloVisible } from '../logica/piezas';
@@ -27,7 +27,6 @@ export interface DatosPdfMes {
   mes: Mes;
   piezas: Pieza[];
   eventos: Evento[];
-  estado: EstadoMes;
   ajustes: Ajustes;
 }
 
@@ -118,17 +117,7 @@ const s = StyleSheet.create({
 
   // Portada
   cliente: { marginTop: mm(6), fontSize: 30, fontWeight: 700, lineHeight: 1.1 },
-  mes: { ...cursiva(500, 30), lineHeight: 1.1 },
-  pildoras: { flexDirection: 'row', gap: mm(2.5), marginTop: mm(6), marginBottom: mm(8) },
-  pildora: {
-    ...mayus(6.5, 0.25),
-    paddingVertical: mm(1.6),
-    paddingHorizontal: mm(4.5),
-    borderWidth: 0.85,
-    borderColor: C.burdeos,
-    borderRadius: 99,
-  },
-  llena: { backgroundColor: C.burdeos, color: C.crema },
+  mes: { ...cursiva(500, 30), lineHeight: 1.1, marginBottom: mm(9) },
   calendario: { flexGrow: 1, gap: mm(1.6) },
   calFila: { flexDirection: 'row', gap: mm(1.6) },
   calSemana: { flexGrow: 1, flexBasis: 0 },
@@ -209,7 +198,7 @@ const esFeed = (p: Pieza) => p.tipo !== 'historia';
 const diaCorto = (f: FechaISO) => `${DIAS_SEMANA_CORTOS[diaSemana(f)]} ${partesFecha(f)[2]}`;
 const usa = (ajustes: Ajustes, p: Pieza, c: CampoOpcional) => ajustes.camposActivos[p.tipo].includes(c);
 
-function DocMes({ cliente, mes, piezas, eventos, estado, ajustes }: DatosPdfMes) {
+function DocMes({ cliente, mes, piezas, eventos, ajustes }: DatosPdfMes) {
   const ordenadas = ordenarPiezas(piezas);
   const grabaciones = eventos
     .filter((e) => e.tipo === 'grabacion')
@@ -220,7 +209,7 @@ function DocMes({ cliente, mes, piezas, eventos, estado, ajustes }: DatosPdfMes)
 
   return (
     <Document title={`${cliente.nombreComercial} · ${nombreMesCapital(mes)}`} author="Saó" creator="Saó" producer="Saó" language="es">
-      <Portada cliente={cliente} mes={mes} piezas={ordenadas} grabaciones={grabaciones} estado={estado} ajustes={ajustes} />
+      <Portada cliente={cliente} mes={mes} piezas={ordenadas} grabaciones={grabaciones} ajustes={ajustes} />
 
       {ordenadas.length > 0 && (
         <Page size="A4" style={s.pagina}>
@@ -280,23 +269,17 @@ function Portada({
   mes,
   piezas,
   grabaciones,
-  estado,
   ajustes,
 }: Omit<DatosPdfMes, 'eventos'> & { grabaciones: Evento[] }) {
   const dias = cuadriculaMes(mes);
   const semanas = Array.from({ length: dias.length / 7 }, (_, i) => dias.slice(i * 7, i * 7 + 7));
   const maxChips = semanas.length > 5 ? 2 : 3;
-  const aceptado = estado === 'aceptado';
 
   return (
     <Page size="A4" style={s.pagina} wrap={false}>
       <Logo alto={mm(14)} />
       <Text style={s.cliente}>{cliente.nombreComercial}</Text>
       <Text style={s.mes}>{nombreMesCapital(mes)}</Text>
-      <View style={s.pildoras}>
-        <Text style={aceptado ? s.pildora : [s.pildora, s.llena]}>Borrador</Text>
-        <Text style={aceptado ? [s.pildora, s.llena] : s.pildora}>Aceptado</Text>
-      </View>
 
       <View style={s.calendario}>
         <View style={s.calFila}>

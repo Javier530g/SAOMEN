@@ -2,8 +2,6 @@ import { useMemo, useState, type CSSProperties } from 'react';
 import { Navigate, useParams, useSearchParams } from 'react-router-dom';
 import { Atras } from '../estado/Navegacion';
 import type { Cliente, Mes } from '../modelo/tipos';
-import { ESTADOS_MES } from '../modelo/tipos';
-import { ETIQUETA_ESTADO_MES } from '../modelo/catalogo';
 import { useDatos, useMesesListos } from '../estado/DatosProvider';
 import { useTrabajo } from '../estado/Trabajo';
 import { useAccionesMes } from '../estado/useAccionesMes';
@@ -16,7 +14,7 @@ import { GuionesMes } from '../componentes/GuionesMes';
 import { VistaCalendario } from '../componentes/VistaCalendario';
 import { MenuExportar } from '../componentes/MenuExportar';
 import { FormularioCliente } from './Clientes';
-import { enCuadricula, mesDeFecha, nombreMes, nombreMesCapital, sumarMeses } from '../logica/fechas';
+import { enCuadricula, mesDeFecha, nombreMesCapital, sumarMeses } from '../logica/fechas';
 import { cantidadesDelMes, generarMes, inicioGenerar } from '../logica/piezas';
 
 type Pestana = 'tabla' | 'calendario' | 'guiones';
@@ -57,7 +55,6 @@ export function PantallaClienteMes() {
 
   const plan = datos.planes.find((p) => p.id === cliente.planId);
   const infoMes = datos.meses.find((m) => m.clienteId === cliente.id && m.mes === mes);
-  const estadoMes = infoMes?.estado ?? 'borrador';
   const previsto = plan ? Object.values(cantidadesDelMes(plan, mes)).reduce((a, b) => a + b, 0) : 0;
   // Lo que crearía «Generar» (en el mes en curso, solo de hoy en adelante).
   const desde = inicioGenerar(mes);
@@ -85,7 +82,7 @@ export function PantallaClienteMes() {
             nombre={`${cliente.nombreComercial}-${mes}`}
             alPdf={async () => {
               const { generarPdfMes } = await import('../exportar/pdfMes');
-              return generarPdfMes({ cliente, mes, piezas, eventos, estado: estadoMes, ajustes: datos.ajustes });
+              return generarPdfMes({ cliente, mes, piezas, eventos, ajustes: datos.ajustes });
             }}
           />
           <Menu
@@ -104,21 +101,6 @@ export function PantallaClienteMes() {
       ) : (
         <>
       <section className="panel-mes">
-        <div className="panel-mes-estado">
-          <span className="campo-etiqueta">Planificación de {nombreMes(mes, false)}</span>
-          <div className="segmentado">
-            {ESTADOS_MES.map((e) => (
-              <button
-                key={e}
-                className={estadoMes === e ? 'activo' : ''}
-                onClick={() => acciones.cambiarEstadoMes(cliente.id, mes, e)}
-              >
-                {estadoMes === e && <Icono nombre="check" tam={14} />}
-                {ETIQUETA_ESTADO_MES[e]}
-              </button>
-            ))}
-          </div>
-        </div>
         <div className="panel-mes-progreso">
           <span className="campo-etiqueta">
             Progreso · {piezas.length} piezas{plan ? ` (plan: ${previsto})` : ''}

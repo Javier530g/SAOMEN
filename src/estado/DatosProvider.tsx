@@ -1,5 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import type { Ajustes, Cliente, DatosApp, EstadoMes, Evento, Id, Mes, MesCliente, Nota, Pieza, Plan } from '../modelo/tipos';
+import type { Ajustes, Cliente, DatosApp, Evento, Id, Mes, MesCliente, Nota, Pieza, Plan } from '../modelo/tipos';
 import { crearRepositorio, type Repositorio } from '../datos';
 import { queFalta, totalFaltan } from '../datos/combinar';
 import { ahora, upsert, upsertVarios } from '../logica/util';
@@ -19,7 +19,6 @@ interface Acciones {
   guardarPieza(p: Pieza): void;
   guardarPiezas(ps: Pieza[]): void;
   eliminarPiezas(ids: Id[]): void;
-  cambiarEstadoMes(clienteId: Id, mes: Mes, estado: EstadoMes): void;
   guardarNotasMes(clienteId: Id, mes: Mes, notas: string): void;
   guardarEvento(e: Evento): void;
   eliminarEvento(id: Id): void;
@@ -160,9 +159,6 @@ export function DatosProvider({ children, repositorio }: { children: ReactNode; 
         const fuera = new Set(ids);
         cambiar((d) => ({ ...d, piezas: d.piezas.filter((p) => !fuera.has(p.id)) }));
         persistir(repo.piezas.eliminarVarios(ids));
-      },
-      cambiarEstadoMes(clienteId, mes, estado) {
-        guardarMes({ ...mesExistente(clienteId, mes), estado });
       },
       guardarNotasMes(clienteId, mes, notas) {
         guardarMes({ ...mesExistente(clienteId, mes), notas });

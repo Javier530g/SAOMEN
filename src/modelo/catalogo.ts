@@ -1,4 +1,4 @@
-import type { CampoOpcional, EstadoMes, EstadoPieza, Relevancia, TipoEvento, TipoPieza } from './tipos';
+import type { CampoOpcional, EstadoPieza, Relevancia, TipoEvento, TipoPieza } from './tipos';
 
 /** Textos, iconos y colores de tipos, estados y campos. Toda la interfaz los usa desde aquí. */
 
@@ -40,11 +40,6 @@ export const COLOR_ESTADO: Record<EstadoPieza, string> = {
   subido: '#c2185b',
 };
 
-export const ETIQUETA_ESTADO_MES: Record<EstadoMes, string> = {
-  borrador: 'Borrador',
-  enviado: 'Enviado al cliente',
-  aceptado: 'Aceptado',
-};
 
 export const ETIQUETA_TIPO_EVENTO: Record<TipoEvento, string> = {
   grabacion: 'Grabación',
