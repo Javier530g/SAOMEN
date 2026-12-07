@@ -1990,9 +1990,9 @@ textarea.celda-input { resize: none; overflow: hidden; }
   .chat-pantalla { height: 100dvh; }
   .chat-pantalla > .chat-cabecera { padding-top: calc(10px + var(--zona-hora)); }
   /* En Notas, la zona de la hora del color del fondo de las notas. */
-  body:has(.chat-lista-panel)::before, body:has(.chat-pantalla)::before { background: #f6eee3; }
+  body:has(.chat-lista-panel) .zona-hora, body:has(.chat-pantalla) .zona-hora { background: #f6eee3; }
   @media (prefers-color-scheme: dark) {
-    body:has(.chat-lista-panel)::before, body:has(.chat-pantalla)::before { background: #141010; }
+    body:has(.chat-lista-panel) .zona-hora, body:has(.chat-pantalla) .zona-hora { background: #141010; }
   }
 }
 

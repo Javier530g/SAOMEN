@@ -301,10 +301,13 @@ textarea {
 }
 
 /* Móvil como app: la zona de la hora, del color del fondo, para que lo que se
-   desplaza no pase por debajo (se vería borroso y taparía el contenido). */
+   desplaza no pase por debajo (se vería borroso y taparía el contenido).
+   Es un <div> de index.html y no un ::before: Safari solo usa el color de un
+   elemento fijo de verdad para pintar la barra de estado. */
+.zona-hora { display: none; }
 @media (max-width: 719px) {
-  body::before {
-    content: '';
+  .zona-hora {
+    display: block;
     position: fixed;
     z-index: 90;
     top: 0;
@@ -312,6 +315,5 @@ textarea {
     right: 0;
     height: var(--zona-hora);
     background: var(--fondo);
-    pointer-events: none;
   }
 }

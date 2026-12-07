@@ -19,6 +19,10 @@
     <title>Saó · Planificador de contenido</title>
   </head>
   <body>
+    <!-- Franja de la zona de la hora (app del móvil). Tiene que ser un elemento de
+         verdad: Safari pinta la barra de estado del color de lo que esté fijo
+         arriba del todo, y si no lo encuentra la deja borrosa. -->
+    <div class="zona-hora" aria-hidden="true"></div>
     <div id="root"></div>
     <script type="module" src="/src/main.tsx"></script>
   </body>
