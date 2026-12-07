@@ -20,7 +20,8 @@ export function AvisosProvider({ children }: { children: ReactNode }) {
     const id = Date.now() + Math.random();
     const accion = typeof a === 'function' ? { texto: 'Deshacer', alPulsar: a } : a;
     setAvisos((x) => [...x.slice(-2), { id, texto, tipo, accion }]);
-    setTimeout(() => setAvisos((x) => x.filter((y) => y.id !== id)), accion ? 6000 : 3000);
+    // Con «Deshacer» se queda más rato, para que dé tiempo a pulsarlo.
+    setTimeout(() => setAvisos((x) => x.filter((y) => y.id !== id)), accion ? 8000 : 3000);
   }, []);
   return (
     <Contexto.Provider value={mostrar}>
