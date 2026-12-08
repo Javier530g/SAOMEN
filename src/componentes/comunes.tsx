@@ -153,12 +153,24 @@ export function Campo({ etiqueta, ayuda, children, ancho }: { etiqueta: ReactNod
   );
 }
 
-/** Historias: si hay que grabarla. Los reels se graban siempre y no lo preguntan. */
-export function CampoGrabar({ valor, onCambiar }: { valor: boolean; onCambiar: (v: boolean) => void }) {
+/**
+ * Reels e historias: si hay que grabarlo. Los reels normalmente sí (si ya está
+ * el contenido, no); las historias normalmente no.
+ */
+export function CampoGrabar({
+  tipo,
+  valor,
+  onCambiar,
+}: {
+  tipo: 'reel' | 'historia';
+  valor: boolean;
+  onCambiar: (v: boolean) => void;
+}) {
+  const ayudaNo = tipo === 'reel' ? 'Ya está el contenido: va directo a «Por editar».' : 'Normalmente las historias no se graban.';
   return (
     <div className="campo">
       <span className="campo-etiqueta" id="etiqueta-grabar">
-        ¿Hay que grabarla?
+        {tipo === 'reel' ? '¿Hay que grabarlo?' : '¿Hay que grabarla?'}
       </span>
       <div className="segmentado" role="radiogroup" aria-labelledby="etiqueta-grabar">
         <button type="button" role="radio" aria-checked={!valor} className={!valor ? 'activo' : ''} onClick={() => onCambiar(false)}>
@@ -168,7 +180,7 @@ export function CampoGrabar({ valor, onCambiar }: { valor: boolean; onCambiar: (
           <Icono nombre="camara" tam={16} /> Sí, se graba
         </button>
       </div>
-      <span className="campo-ayuda">{valor ? 'Saldrá en «Por grabar» de Hoy.' : 'Normalmente las historias no se graban.'}</span>
+      <span className="campo-ayuda">{valor ? 'Saldrá en «Por grabar» de Hoy.' : ayudaNo}</span>
     </div>
   );
 }

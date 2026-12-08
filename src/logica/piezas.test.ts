@@ -4,6 +4,7 @@ import type { Pieza, Plan } from '../modelo/tipos';
 import {
   avance,
   calcularProgreso,
+  cambiosGrabar,
   cantidadesDelMes,
   conEstado,
   copiarMes,
@@ -16,6 +17,7 @@ import {
   mismoDiaSemana,
   nuevaPieza,
   repartir,
+  seGraba,
   textoMovida,
 } from './piezas';
 import { domingoDePascua, semanasDelMes, sumarMeses } from './fechas';
@@ -223,6 +225,25 @@ describe('estados de cada tipo', () => {
   it('al copiar el mes se mantiene si la historia se graba', () => {
     const [copia] = copiarMes([p('historia', { grabar: true })], '2027-01');
     expect(copia.grabar).toBe(true);
+  });
+
+  it('los reels se graban salvo que ya esté el contenido: entonces se saltan «grabado»', () => {
+    expect(seGraba(p('reel'))).toBe(true);
+    const yaHecho = p('reel', { noSeGraba: true });
+    expect(seGraba(yaHecho)).toBe(false);
+    expect(estadosDe(yaHecho)).toEqual(['pendiente', 'editado', 'programado', 'subido']);
+    // Lo de las historias no afecta a los reels (en los guardados, grabar es false).
+    expect(seGraba(p('reel', { grabar: false }))).toBe(true);
+    const [copia] = copiarMes([yaHecho], '2027-01');
+    expect(copia.noSeGraba).toBe(true);
+  });
+
+  it('decir que no se graba usa el campo de cada tipo y quita «grabado»', () => {
+    expect(cambiosGrabar(p('reel'), false)).toEqual({ noSeGraba: true });
+    expect(cambiosGrabar(p('reel', { estado: 'grabado' }), false)).toEqual({ noSeGraba: true, estado: 'pendiente' });
+    expect(cambiosGrabar(p('reel', { noSeGraba: true }), true)).toEqual({ noSeGraba: false });
+    expect(cambiosGrabar(p('historia'), true)).toEqual({ grabar: true });
+    expect(cambiosGrabar(p('historia', { estado: 'grabado' }), false)).toEqual({ grabar: false, estado: 'pendiente' });
   });
 });
 

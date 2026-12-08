@@ -154,6 +154,7 @@ describe('avisos de piezas sin grabar', () => {
         pieza('2026-12-10'),
         pieza('2026-12-07', { tipo: 'historia', grabar: true }),
         pieza('2026-12-06', { tipo: 'historia' }), // las historias normales no se graban
+        pieza('2026-12-06', { noSeGraba: true }), // reel con el contenido ya hecho
         pieza('2026-12-06', { tipo: 'carrusel' }),
         pieza('2026-12-06', { tipo: 'post' }),
         pieza('2026-12-08', { estado: 'grabado' }),
@@ -227,6 +228,7 @@ describe('avisos de piezas sin grabar', () => {
         pieza('2026-12-10', { estado: 'grabado' }),
         pieza('2026-12-11'), // aún por grabar: sale en «Por grabar», no aquí
         pieza('2026-12-03', { tipo: 'historia' }), // no se graba: se edita directamente
+        pieza('2026-12-04', { noSeGraba: true }), // reel con el contenido ya hecho: también
         pieza('2026-12-12', { tipo: 'historia', grabar: true }), // por grabar
         pieza('2026-12-13', { tipo: 'carrusel', estado: 'grabado' }), // material listo, por diseñar
         pieza(null, { tipo: 'post' }),
@@ -241,6 +243,7 @@ describe('avisos de piezas sin grabar', () => {
     expect(avisos.map((a) => a.clienteId)).toEqual(['c', 'otro']);
     expect(avisos[0].piezas.map((p) => [p.fecha, p.tipo])).toEqual([
       ['2026-12-03', 'historia'],
+      ['2026-12-04', 'reel'],
       ['2026-12-10', 'reel'],
       ['2026-12-13', 'carrusel'],
       [null, 'post'],

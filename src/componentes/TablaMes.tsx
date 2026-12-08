@@ -237,7 +237,9 @@ function AltaEnTabla({ clienteId, mes }: { clienteId: Id; mes: Mes }) {
   const [tipo, setTipo] = useState<TipoPieza>('reel');
   const [fecha, setFecha] = useState<FechaISO | ''>('');
   const [titulo, setTitulo] = useState('');
-  const [grabar, setGrabar] = useState(false);
+  // Si se graba: lo elegido o, si no se ha tocado, lo normal del tipo (reels sí, historias no).
+  const [grabarElegido, setGrabarElegido] = useState<boolean | null>(null);
+  const grabar = grabarElegido ?? tipo === 'reel';
   const ref = useRef<HTMLInputElement>(null);
 
   function anadir(e: React.FormEvent) {
@@ -250,6 +252,7 @@ function AltaEnTabla({ clienteId, mes }: { clienteId: Id; mes: Mes }) {
       fecha: f,
       titulo: titulo.trim(),
       grabar: tipo === 'historia' && grabar,
+      noSeGraba: tipo === 'reel' && !grabar,
       responsable: datos.clientes.find((c) => c.id === clienteId)?.responsable ?? null,
       orden: Date.now(),
     });
@@ -269,7 +272,10 @@ function AltaEnTabla({ clienteId, mes }: { clienteId: Id; mes: Mes }) {
             role="radio"
             aria-checked={tipo === t}
             className={tipo === t ? 'activo' : ''}
-            onClick={() => setTipo(t)}
+            onClick={() => {
+              setTipo(t);
+              setGrabarElegido(null);
+            }}
             title={ETIQUETA_TIPO[t]}
           >
             <Icono nombre={ICONO_TIPO[t]} tam={18} />
@@ -277,9 +283,9 @@ function AltaEnTabla({ clienteId, mes }: { clienteId: Id; mes: Mes }) {
           </button>
         ))}
       </div>
-      {tipo === 'historia' && (
-        <label className="interruptor alta-tabla-grabar" title="Si hay que grabarla, sale en «Por grabar»">
-          <input type="checkbox" checked={grabar} onChange={(e) => setGrabar(e.target.checked)} />
+      {(tipo === 'historia' || tipo === 'reel') && (
+        <label className="interruptor alta-tabla-grabar" title="Si hay que grabarlo, sale en «Por grabar»">
+          <input type="checkbox" checked={grabar} onChange={(e) => setGrabarElegido(e.target.checked)} />
           <span>Se graba</span>
         </label>
       )}

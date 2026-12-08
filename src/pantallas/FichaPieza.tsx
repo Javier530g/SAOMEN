@@ -10,7 +10,7 @@ import { Icono, ICONO_ESTADO, ICONO_TIPO } from '../componentes/Icono';
 import { LecturaGuion } from '../componentes/LecturaGuion';
 import { useAviso } from '../componentes/Avisos';
 import { fechaLarga } from '../logica/fechas';
-import { conEstado, conFecha, estadoAlMenos, estadosDe, nuevaPieza, ordenarPiezas, tituloVisible } from '../logica/piezas';
+import { cambiosGrabar, conEstado, conFecha, estadoAlMenos, estadosDe, nuevaPieza, ordenarPiezas, seGraba, tituloVisible } from '../logica/piezas';
 import { copiarTexto, esEnlace } from '../logica/util';
 import { CampoResponsable } from '../componentes/Equipo';
 
@@ -99,8 +99,18 @@ export function FichaPieza() {
               role="radio"
               aria-checked={p.tipo === t}
               className={p.tipo === t ? 'activo' : ''}
-              // Si ya estaba grabada y pasa a historia, es una historia que se graba.
-              onClick={() => set(t === 'historia' && p.estado === 'grabado' ? { tipo: t, grabar: true } : { tipo: t })}
+              // Si ya estaba grabada y pasa a historia o reel, es que se graba.
+              onClick={() =>
+                set(
+                  p.estado !== 'grabado'
+                    ? { tipo: t }
+                    : t === 'historia'
+                      ? { tipo: t, grabar: true }
+                      : t === 'reel'
+                        ? { tipo: t, noSeGraba: false }
+                        : { tipo: t },
+                )
+              }
             >
               <Icono nombre={ICONO_TIPO[t]} tam={18} />
               {ETIQUETA_TIPO[t]}
@@ -162,12 +172,8 @@ export function FichaPieza() {
         </div>
 
         <div className="formulario">
-          {p.tipo === 'historia' && (
-            <CampoGrabar
-              valor={p.grabar}
-              // Si deja de grabarse estando «Grabado», vuelve a pendiente (ese paso desaparece).
-              onCambiar={(grabar) => set(!grabar && p.estado === 'grabado' ? { grabar, estado: 'pendiente' } : { grabar })}
-            />
+          {(p.tipo === 'historia' || p.tipo === 'reel') && (
+            <CampoGrabar tipo={p.tipo} valor={seGraba(p)} onCambiar={(si) => set(cambiosGrabar(p, si))} />
           )}
           <CampoResponsable valor={p.responsable} onCambiar={(responsable) => set({ responsable })} />
           <Campo

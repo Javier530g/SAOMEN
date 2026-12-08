@@ -227,7 +227,9 @@ function AltaRapida({
   const [titulo, setTitulo] = useState(tarea ? 'Grabación' : '');
   const [dia, setDia] = useState<FechaISO>(fecha);
   const [hora, setHora] = useState<Hora | ''>('');
-  const [grabar, setGrabar] = useState(false);
+  // Si se graba: lo elegido o, si no se ha tocado, lo normal del tipo (reels sí, historias no).
+  const [grabarElegido, setGrabarElegido] = useState<boolean | null>(null);
+  const grabar = grabarElegido ?? que === 'reel';
 
   const esTarea = esDeAgenda(que);
   // Las de la agenda, sin título, se llaman como su tipo; «Otro» necesita decir qué es.
@@ -261,6 +263,7 @@ function AltaRapida({
         hora: hora || null,
         titulo: titulo.trim(),
         grabar: que === 'historia' && grabar,
+        noSeGraba: que === 'reel' && !grabar,
         responsable: responsableCliente,
         orden: Date.now(),
       });
@@ -300,7 +303,13 @@ function AltaRapida({
       >
         <div className="campo campo-completo">
           <span className="campo-etiqueta">¿Qué es?</span>
-          <SelectorQue valor={que} onCambiar={setQue} />
+          <SelectorQue
+            valor={que}
+            onCambiar={(q) => {
+              setQue(q);
+              setGrabarElegido(null);
+            }}
+          />
         </div>
         {!clienteFijo && (
           <Campo etiqueta={esTarea ? 'Cliente (opcional)' : 'Cliente'} ancho="completo">
@@ -322,7 +331,7 @@ function AltaRapida({
             placeholder={esTarea ? TITULO_AGENDA[que].ejemplo : 'Novedades de Navidad'}
           />
         </Campo>
-        {que === 'historia' && <CampoGrabar valor={grabar} onCambiar={setGrabar} />}
+        {(que === 'historia' || que === 'reel') && <CampoGrabar tipo={que} valor={grabar} onCambiar={setGrabarElegido} />}
         <Campo etiqueta="Fecha">
           <input type="date" value={dia} onChange={(e) => setDia(e.target.value)} required />
         </Campo>

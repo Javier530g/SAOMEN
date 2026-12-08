@@ -32,6 +32,7 @@ export function nuevaPieza(
     cantidad: 1,
     numSlides: datos.tipo === 'carrusel' ? 5 : 0,
     grabar: false,
+    noSeGraba: false,
     subidoEn: null,
     responsable: null,
     notas: '',
@@ -42,19 +43,41 @@ export function nuevaPieza(
   };
 }
 
-/** Si hay que grabarla: los reels siempre; las historias, solo si se marca. */
-export const seGraba = (p: Pieza) => p.tipo === 'reel' || (p.tipo === 'historia' && p.grabar);
+/**
+ * Si hay que grabarla: los reels sí, salvo que se marque que no (ya está el
+ * contenido); las historias, solo si se marca.
+ */
+export const seGraba = (p: Pick<Pieza, 'tipo' | 'grabar' | 'noSeGraba'>) =>
+  (p.tipo === 'reel' && !p.noSeGraba) || (p.tipo === 'historia' && p.grabar);
+
+/**
+ * Lo que cambia al decir si se graba o no (el campo depende del tipo). Si deja
+ * de grabarse estando «Grabado», vuelve a pendiente: ese paso desaparece.
+ */
+export function cambiosGrabar(p: Pick<Pieza, 'tipo' | 'estado'>, siSeGraba: boolean): Partial<Pieza> {
+  const campo: Partial<Pieza> = p.tipo === 'reel' ? { noSeGraba: !siSeGraba } : { grabar: siSeGraba };
+  return !siSeGraba && p.estado === 'grabado' ? { ...campo, estado: 'pendiente' } : campo;
+}
 
 const HISTORIA_GRABADA: readonly EstadoPieza[] = ['pendiente', 'grabado', 'editado', 'subido'];
 const HISTORIA: readonly EstadoPieza[] = ['pendiente', 'editado', 'subido'];
+const REEL_SIN_GRABAR: readonly EstadoPieza[] = ['pendiente', 'editado', 'programado', 'subido'];
 
 /**
- * Pasos de estado de una pieza. Las historias no se programan y, si no se
- * graban, se saltan «Grabado». Si la pieza está en un estado que no le toca
- * (p. ej. se cambió de tipo), se ofrecen todos para poder corregirlo.
+ * Pasos de estado de una pieza. Las historias no se programan; las historias y
+ * los reels que no se graban se saltan «Grabado». Si la pieza está en un
+ * estado que no le toca (p. ej. se cambió de tipo), se ofrecen todos para
+ * poder corregirlo.
  */
-export function estadosDe(p: Pick<Pieza, 'tipo' | 'grabar' | 'estado'>): readonly EstadoPieza[] {
-  const pasos = p.tipo === 'historia' ? (p.grabar ? HISTORIA_GRABADA : HISTORIA) : ESTADOS_PIEZA;
+export function estadosDe(p: Pick<Pieza, 'tipo' | 'grabar' | 'noSeGraba' | 'estado'>): readonly EstadoPieza[] {
+  const pasos =
+    p.tipo === 'historia'
+      ? p.grabar
+        ? HISTORIA_GRABADA
+        : HISTORIA
+      : p.tipo === 'reel' && p.noSeGraba
+        ? REEL_SIN_GRABAR
+        : ESTADOS_PIEZA;
   return pasos.includes(p.estado) ? pasos : ESTADOS_PIEZA;
 }
 
@@ -199,6 +222,7 @@ export function copiarMes(origen: Pieza[], mesDestino: Mes, clienteDestino?: Id)
       cantidad: p.cantidad,
       numSlides: p.numSlides,
       grabar: p.grabar,
+      noSeGraba: p.noSeGraba,
       notas: p.notas,
       responsable: p.responsable,
       orden: p.orden,
