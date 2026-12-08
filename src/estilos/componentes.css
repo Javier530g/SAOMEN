@@ -209,7 +209,15 @@ input[type='color'] {
   display: flex;
   align-items: flex-end;
   justify-content: center;
-  background: rgb(0 0 0 / 0.4);
+}
+/* El oscurecido va en una capa propia detrás de la ventana: si se fundiera el
+   contenedor, la ventana nacería transparente y se vería la pantalla de detrás. */
+.modal-fondo::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: var(--velo, rgb(0 0 0 / 0.4));
   animation: aparecer 0.15s ease-out;
 }
 .modal {
@@ -255,12 +263,17 @@ input[type='color'] {
   height: 100%;
   border-radius: 0 !important;
   padding-top: var(--zona-hora);
-  animation: aparecer 0.15s ease-out;
+  /* Sube entera y opaca desde abajo (sin fundirse sobre la pantalla de detrás). */
+  animation: completa-sube 0.32s cubic-bezier(0.2, 0.9, 0.3, 1);
 }
+@keyframes completa-sube { from { transform: translateY(100%); } }
 .modal-completa .modal-cuerpo { padding-bottom: calc(16px + env(safe-area-inset-bottom)); }
+/* El pie alineado con el contenido, que va centrado (máx. 720 px). */
+.modal-completa .modal-pie { padding-inline: max(18px, calc((100% - 720px) / 2)); }
 /* Pasos al añadir (AltaRapida): cada paso entra deslizándose, desde la derecha
    al avanzar y desde la izquierda al volver; la ventana no parpadea. */
-html[data-paso] .modal-completa { animation: none; }
+html[data-paso] .modal-completa,
+html[data-paso] .modal-fondo::before { animation: none; }
 html[data-paso] .modal-completa .modal-cuerpo { animation: paso-entra 0.24s cubic-bezier(0.2, 0.8, 0.2, 1); }
 html[data-paso='atras'] .modal-completa .modal-cuerpo { animation-name: paso-entra-atras; }
 @keyframes paso-entra { from { opacity: 0; transform: translateX(32px); } }
@@ -272,7 +285,7 @@ html[data-paso='atras'] .modal-completa .modal-cuerpo { animation-name: paso-ent
   .modal { max-width: 640px; border-radius: 16px; max-height: 88vh; }
   .modal-pie { padding-bottom: 12px; }
   /* Panel lateral (ficha de pieza) */
-  .modal-fondo-lateral { justify-content: flex-end; align-items: stretch; padding: 0; background: rgb(0 0 0 / 0.18); }
+  .modal-fondo-lateral { justify-content: flex-end; align-items: stretch; padding: 0; --velo: rgb(0 0 0 / 0.18); }
   .modal-lateral {
     max-width: 520px;
     max-height: none;

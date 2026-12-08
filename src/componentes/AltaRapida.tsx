@@ -74,6 +74,9 @@ export function Anadir({
       clienteInicial={clienteId}
       clienteFijo={clienteFijo}
       tarea={tarea}
+      // Si antes ha habido pasos (cliente o día, a pantalla completa), también:
+      // así no se vuelve a ver la pantalla de detrás entre medias.
+      completa={!(clienteFijo && fecha)}
       onCerrar={onCerrar}
       onAtras={!fecha ? () => irA('dia', 'atras') : !clienteFijo ? () => irA('cliente', 'atras') : undefined}
     />
@@ -206,6 +209,7 @@ function AltaRapida({
   clienteInicial,
   clienteFijo,
   tarea,
+  completa = false,
   onCerrar,
   onAtras,
 }: {
@@ -213,6 +217,8 @@ function AltaRapida({
   clienteInicial: Id | '';
   clienteFijo?: Id;
   tarea?: boolean;
+  /** A pantalla completa, como los pasos de antes (cliente, día). */
+  completa?: boolean;
   onCerrar: () => void;
   onAtras?: () => void;
 }) {
@@ -277,6 +283,7 @@ function AltaRapida({
   return (
     <Modal
       abierto
+      completa={completa}
       titulo={`Añadir · ${dia ? fechaLarga(dia) : ''}`}
       onCerrar={onCerrar}
       onAtras={onAtras}
