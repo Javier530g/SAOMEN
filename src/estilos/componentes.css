@@ -144,6 +144,8 @@ input[type='color'] {
   border-radius: var(--radio);
   overflow: hidden;
 }
+/* Dentro de un campo, que no se estire a todo el ancho */
+.campo > .numero-pasos { align-self: flex-start; }
 .numero-pasos .boton-icono { border-radius: 0; width: 40px; height: 40px; }
 .numero-pasos input[type='number'] {
   width: 52px;
