@@ -38,8 +38,21 @@ export function SelectorMes({ mes, onCambiar }: { mes: Mes; onCambiar: (m: Mes) 
     return () => window.removeEventListener('keydown', alPulsar);
   }, [mes, onCambiar]);
 
+  const enHoy = mes === actual;
   const controles = (
     <>
+      {/* «Hoy» va a la izquierda y su hueco está siempre, aunque no se vea:
+          así las flechas no se mueven y, al pasar meses seguidos, no se pulsa sin querer. */}
+      <button
+        className={`boton boton-pequeno selector-mes-hoy ${enHoy ? 'oculto' : ''}`}
+        onClick={() => onCambiar(actual)}
+        disabled={enHoy}
+        aria-hidden={enHoy || undefined}
+        tabIndex={enHoy ? -1 : undefined}
+        title="Ir al mes de hoy"
+      >
+        Hoy
+      </button>
       <button className="boton-icono" onClick={() => onCambiar(sumarMeses(mes, -1))} aria-label="Mes anterior" title="Mes anterior (←)">
         <Icono nombre="izq" />
       </button>
@@ -50,11 +63,6 @@ export function SelectorMes({ mes, onCambiar }: { mes: Mes; onCambiar: (m: Mes) 
       <button className="boton-icono" onClick={() => onCambiar(sumarMeses(mes, 1))} aria-label="Mes siguiente" title="Mes siguiente (→)">
         <Icono nombre="der" />
       </button>
-      {mes !== actual && (
-        <button className="boton boton-pequeno selector-mes-hoy" onClick={() => onCambiar(actual)}>
-          Hoy
-        </button>
-      )}
     </>
   );
   if (esMovil) {

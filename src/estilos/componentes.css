@@ -383,12 +383,17 @@ html[data-paso='atras'] .modal-completa .modal-cuerpo { animation-name: paso-ent
 .selector-mes { display: inline-flex; align-items: center; gap: 2px; }
 .selector-mes-texto {
   position: relative;
-  min-width: 150px;
+  /* Ancho fijo (cabe «Septiembre de 2026»): las flechas no se mueven al cambiar de mes */
+  width: 10.3em;
+  overflow: hidden;
+  white-space: nowrap;
   text-align: center;
   font-weight: 650;
   font-size: 1.05rem;
   cursor: pointer;
 }
+.selector-mes-hoy { margin-right: 10px; }
+.selector-mes-hoy.oculto { visibility: hidden; }
 .selector-mes-texto input {
   position: absolute;
   inset: 0;
@@ -513,9 +518,23 @@ html[data-paso='atras'] .modal-completa .modal-cuerpo { animation-name: paso-ent
   backdrop-filter: blur(8px);
   white-space: nowrap;
 }
-.selector-mes-flotante .selector-mes-texto { min-width: 128px; font-size: 0.98rem; }
+.selector-mes-flotante .selector-mes-texto { width: 8.8em; font-size: 0.98rem; }
 .selector-mes-flotante .boton-icono { border-radius: 50%; }
-.selector-mes-flotante .selector-mes-hoy { margin: 0 4px 0 2px; border-radius: 999px; }
+/* En el móvil, «Hoy» es una burbuja aparte a la izquierda: la píldora no cambia de tamaño ni se mueve */
+.selector-mes-flotante .selector-mes-hoy {
+  position: absolute;
+  right: calc(100% + 8px);
+  top: 50%;
+  transform: translateY(-50%);
+  margin: 0;
+  height: 40px;
+  border-radius: 999px;
+  border-color: var(--borde);
+  background: color-mix(in srgb, var(--superficie) 94%, transparent);
+  box-shadow: 0 4px 18px rgb(0 0 0 / 0.16);
+  backdrop-filter: blur(8px);
+}
+.selector-mes-flotante .selector-mes-hoy.oculto { display: none; }
 /* Que no tape lo último de la página ni los avisos. */
 body:has(.selector-mes-flotante) .contenido { padding-bottom: calc(var(--nav-alto) + 88px + env(safe-area-inset-bottom)); }
 body:has(.selector-mes-flotante) .avisos { bottom: calc(var(--nav-alto) + 72px + env(safe-area-inset-bottom)); }
