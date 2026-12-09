@@ -12,7 +12,7 @@ import { LecturaGuion } from '../componentes/LecturaGuion';
 import { useAviso } from '../componentes/Avisos';
 import { fechaLarga } from '../logica/fechas';
 import { cambiosGrabar, conEstado, conFecha, estadoAlMenos, estadosDe, nuevaPieza, ordenarPiezas, seGraba, tituloVisible } from '../logica/piezas';
-import { copiarTexto, esEnlace } from '../logica/util';
+import { copiarTexto } from '../logica/util';
 import { CampoResponsable } from '../componentes/Equipo';
 
 const LIMITE_COPY = 2200; // límite de caracteres de Instagram
@@ -278,14 +278,15 @@ export function FichaPieza() {
           {ve('enlaceMaterial') && (
             <div className="campo campo-completo">
               <span className="campo-etiqueta">{etiquetaCampo('enlaceMaterial', p.tipo)}</span>
-              <div className="input-con-boton">
-                <input type="url" inputMode="url" value={p.enlaceMaterial} onChange={(e) => set({ enlaceMaterial: e.target.value })} placeholder="https://drive.google.com/…" />
-                {esEnlace(p.enlaceMaterial) && (
-                  <a className="boton" href={p.enlaceMaterial} target="_blank" rel="noreferrer" aria-label="Abrir enlace">
-                    <Icono nombre="externo" tam={18} />
-                  </a>
-                )}
-              </div>
+              <input
+                type="url"
+                inputMode="url"
+                value={p.enlaceMaterial}
+                onChange={(e) => set({ enlaceMaterial: e.target.value })}
+                placeholder="https://drive.google.com/…"
+                aria-label={etiquetaCampo('enlaceMaterial', p.tipo)}
+              />
+              <EnlacesDelTexto texto={p.enlaceMaterial} />
             </div>
           )}
           {ve('notas') && (

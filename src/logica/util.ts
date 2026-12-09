@@ -58,7 +58,3 @@ export async function copiarTexto(texto: string): Promise<boolean> {
     return ok;
   }
 }
-
-export function esEnlace(s: string): boolean {
-  return /^https?:\/\//i.test(s.trim());
-}
