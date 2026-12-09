@@ -4,6 +4,7 @@ import { HashRouter } from 'react-router-dom';
 import App from './App';
 import { AvisosProvider } from './componentes/Avisos';
 import { ConfirmarProvider } from './componentes/Modal';
+import { EnlacesProvider } from './componentes/Enlaces';
 import { DatosProvider } from './estado/DatosProvider';
 import { Acceso } from './estado/Acceso';
 import './estilos/base.css';
@@ -20,13 +21,15 @@ createRoot(document.getElementById('root')!).render(
     <HashRouter>
       <AvisosProvider>
         <ConfirmarProvider>
-          <Acceso>
-            {(repositorio) => (
-              <DatosProvider repositorio={repositorio}>
-                <App />
-              </DatosProvider>
-            )}
-          </Acceso>
+          <EnlacesProvider>
+            <Acceso>
+              {(repositorio) => (
+                <DatosProvider repositorio={repositorio}>
+                  <App />
+                </DatosProvider>
+              )}
+            </Acceso>
+          </EnlacesProvider>
         </ConfirmarProvider>
       </AvisosProvider>
     </HashRouter>

@@ -6,6 +6,7 @@ import { useDatos } from '../estado/DatosProvider';
 import { useTrabajo } from '../estado/Trabajo';
 import { Modal, useConfirmar } from '../componentes/Modal';
 import { Campo, CampoGrabar, NumeroPasos, TextoAuto } from '../componentes/comunes';
+import { EnlacesDelTexto } from '../componentes/Enlaces';
 import { Icono, ICONO_ESTADO, ICONO_TIPO } from '../componentes/Icono';
 import { LecturaGuion } from '../componentes/LecturaGuion';
 import { useAviso } from '../componentes/Avisos';
@@ -288,9 +289,12 @@ export function FichaPieza() {
             </div>
           )}
           {ve('notas') && (
-            <Campo etiqueta={etiquetaCampo('notas', p.tipo)} ancho="completo">
-              <TextoAuto value={p.notas} onChange={(e) => set({ notas: e.target.value })} />
-            </Campo>
+            <div className="campo campo-completo">
+              <Campo etiqueta={etiquetaCampo('notas', p.tipo)} ancho="completo">
+                <TextoAuto value={p.notas} onChange={(e) => set({ notas: e.target.value })} />
+              </Campo>
+              <EnlacesDelTexto texto={p.notas} />
+            </div>
           )}
         </div>
 

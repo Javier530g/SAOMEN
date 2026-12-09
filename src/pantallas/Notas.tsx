@@ -10,6 +10,7 @@ import { leidaHasta, marcarLeida, useHilos, type HiloConNuevos } from '../estado
 import { DIAS_OLVIDO, colorPersona, cuando, cuandoCorto, etiquetaDia, hora, mismoDia, nuevaNota, olvido, partirTexto } from '../logica/notas';
 import { normalizar } from '../logica/util';
 import { TextoAuto } from '../componentes/comunes';
+import { TextoConEnlaces } from '../componentes/Enlaces';
 import { Icono } from '../componentes/Icono';
 import { Menu, type OpcionMenu } from '../componentes/Menu';
 import { Modal, useConfirmar } from '../componentes/Modal';
@@ -590,8 +591,14 @@ function Conversacion({ id, conVolver = false, conCerrar = false }: { id: string
               </div>
             ) : (
               <p className="chat-fijada-texto">
-                <b>{partirTexto(n.texto).titulo}</b>
-                {partirTexto(n.texto).resto && <span className="chat-fijada-resto">{partirTexto(n.texto).resto}</span>}
+                <b>
+                  <TextoConEnlaces texto={partirTexto(n.texto).titulo} />
+                </b>
+                {partirTexto(n.texto).resto && (
+                  <span className="chat-fijada-resto">
+                    <TextoConEnlaces texto={partirTexto(n.texto).resto} />
+                  </span>
+                )}
               </p>
             )}
             <span className="chat-fijada-pie">
@@ -630,7 +637,7 @@ function Conversacion({ id, conVolver = false, conCerrar = false }: { id: string
                   >
                     {!propia && !seguido && <span className={`burbuja-autor persona-texto persona-${colorDe(r)}`}>{nombreDe(r, sesion.uid)}</span>}
                     <span className="burbuja-texto">
-                      {r.texto}
+                      <TextoConEnlaces texto={r.texto} />
                       <span className="burbuja-hueco" aria-hidden />
                     </span>
                     <span className="burbuja-hora">{hora(r.creadoEn)}</span>

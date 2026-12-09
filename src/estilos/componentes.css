@@ -530,3 +530,31 @@ body:has(.selector-mes-flotante) .avisos { bottom: calc(var(--nav-alto) + 72px +
     box-shadow: 0 10px 10px -10px rgb(0 0 0 / 0.12);
   }
 }
+
+/* Enlaces en las notas: en azul para que se vean; preguntan antes de abrirse */
+:root { --enlace: #0a5fc2; }
+@media (prefers-color-scheme: dark) { :root { --enlace: #7cc4ff; } }
+.enlace { color: var(--enlace); text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 2px; cursor: pointer; }
+.relevancia-alta .enlace { color: var(--azul); }
+.enlace:active { opacity: 0.6; }
+.enlace-confirmar { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.enlace-confirmar b { font-size: 1.05rem; }
+.enlace-confirmar span { font-size: 0.85rem; color: var(--enlace); overflow-wrap: anywhere; line-height: 1.4; }
+.enlaces-del-texto { display: flex; flex-wrap: wrap; gap: 6px; }
+.enlace-ficha {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  max-width: 100%;
+  padding: 5px 10px;
+  border-radius: 99px;
+  background: var(--superficie-2);
+  color: var(--enlace);
+  font-size: 0.85rem;
+  font-weight: 600;
+  text-decoration: none;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.enlace-ficha:active { transform: scale(0.96); }
