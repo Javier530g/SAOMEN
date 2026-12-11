@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { Cliente } from '../modelo/tipos';
 import { nuevaPieza } from '../logica/piezas';
 import { escaparTexto, generarIcs, plegarLinea } from './ics';
-import { celdaCsv, generarCsv } from './csv';
+import { celdaCsv, generarCsv, generarCsvTiempo } from './csv';
 import { crearCopiaSeguridad, leerCopiaSeguridad } from '../datos/migraciones';
 import { datosIniciales } from '../datos/semilla';
 import { RepositorioLocal, almacenEnMemoria } from '../datos/RepositorioLocal';
@@ -70,6 +70,21 @@ describe('CSV', () => {
     const csv = generarCsv([nuevaPieza({ clienteId: 'c1', mes: '2026-12', tipo: 'reel', titulo: 'Escaparate' })], clientes);
     expect(csv.startsWith('﻿Cliente;Mes;Fecha')).toBe(true);
     expect(csv).toContain('Joyería Mabel;2026-12;;;Reel;Escaparate;Pendiente');
+  });
+
+  it('tiempo apuntado, en orden y con las horas con coma', () => {
+    const t = { clienteId: 'w1', proyectoId: null, packId: 'k1', persona: null, creadoEn: '' };
+    const csv = generarCsvTiempo(
+      [
+        { ...t, id: 'b', fecha: '2026-12-09', minutos: 90, descripcion: 'Cambiar fotos; y el menú' },
+        { ...t, id: 'a', fecha: '2026-12-02', minutos: 20, descripcion: 'Texto' },
+      ],
+      { cliente: () => 'Mabel', proyecto: () => '', pack: (id) => (id ? 'Pack 10 h' : ''), persona: () => 'Javier' },
+    );
+    const filas = csv.slice(1).trim().split('\r\n');
+    expect(filas[0]).toBe('Fecha;Cliente;Proyecto;Pack de horas;Minutos;Horas;Quién;Qué se ha hecho');
+    expect(filas[1]).toBe('2026-12-02;Mabel;;Pack 10 h;20;0,33;Javier;Texto');
+    expect(filas[2]).toBe('2026-12-09;Mabel;;Pack 10 h;90;1,5;Javier;"Cambiar fotos; y el menú"');
   });
 });
 

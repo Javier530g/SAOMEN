@@ -48,6 +48,16 @@ const TRAZOS = {
   lapiz: 'M4 20h4L19 9l-4-4L4 16zM13.5 6.5l4 4',
   enviar: 'M4 12l16-8-6 16-3-6.5zM11 13.5L20 4',
   sincronizar: 'M20 11a8 8 0 0 0-14.3-4.9L4 8M4 3v5h5M4 13a8 8 0 0 0 14.3 4.9L20 16M20 21v-5h-5',
+  // Parte web
+  reloj: 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM12 7.5V12l3 2',
+  cronometro: 'M12 21a8 8 0 1 0 0-16 8 8 0 0 0 0 16zM12 9.5V13l2.5 1.5M9.5 2.5h5M12 2.5V5M18.4 6.6l1.4-1.4',
+  play: 'M8 5.5v13l10.5-6.5z',
+  parar: 'M7 7h10v10H7z',
+  navegador: 'M3 5h18v14H3zM3 9h18M6 7h.01M8.5 7h.01M11 7h.01',
+  tienda: 'M5 8h14l-1.2 12H6.2zM9 10V7a3 3 0 0 1 6 0v3',
+  landing: 'M5 3h14v18H5zM8 7h8M8 10.5h5M8 15h8v3H8z',
+  ojo: 'M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12zM12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6z',
+  bateria: 'M3 7.5h15.5v9H3zM21 10.5v3M6 10.5v3M9.5 10.5v3',
 } as const;
 
 export type NombreIcono = keyof typeof TRAZOS;

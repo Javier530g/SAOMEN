@@ -9,6 +9,7 @@ import { useAviso } from '../componentes/Avisos';
 import { Icono, ICONO_ESTADO, ICONO_EVENTO, ICONO_TIPO, type NombreIcono } from '../componentes/Icono';
 import { Anadir } from '../componentes/AltaRapida';
 import { PrimerosPasos } from '../componentes/PrimerosPasos';
+import { SelectorZona } from '../componentes/SelectorZona';
 import { Inicial, useFiltroPersona } from '../componentes/Equipo';
 import {
   agendaPendiente,
@@ -170,7 +171,7 @@ export function PantallaHoy() {
 
   return (
     <div className="pantalla pantalla-hoy">
-      <header className="cabecera">
+      <header className="cabecera cabecera-inicio">
         <Atras />
         <div className="hoy-titulo">
           <h1>Hoy</h1>
@@ -184,6 +185,7 @@ export function PantallaHoy() {
             )}
           </span>
         </div>
+        <SelectorZona className="solo-movil" />
         <div className="cabecera-acciones">
           <button className="boton boton-primario" onClick={() => setAnadir(true)}>
             <Icono nombre="mas" /> <span className="texto-boton">Añadir</span>

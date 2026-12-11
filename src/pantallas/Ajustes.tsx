@@ -18,6 +18,7 @@ import { decoracionNavidad, esTemporadaNavidad, setDecoracionNavidad } from '../
 import { useSesion } from '../estado/Acceso';
 import { RepositorioLocal } from '../datos/RepositorioLocal';
 import type { DatosApp } from '../modelo/tipos';
+import { useZonaDeInicio } from '../estado/Zona';
 
 const CLAVE_ULTIMA_COPIA = 'saomen:ultimaCopia';
 
@@ -29,6 +30,7 @@ export function PantallaAjustes() {
         <h1>Ajustes</h1>
       </header>
       <SeccionCuenta />
+      <SeccionInicio />
       <SeccionEquipo />
       <SeccionCampos />
       <SeccionObjetivos />
@@ -348,6 +350,28 @@ function SeccionEquipo() {
 
 // ---------- Fechas señaladas ----------
 
+// ---------- Al abrir la app: Redes o Web (en este dispositivo) ----------
+
+function SeccionInicio() {
+  const [zona, setZona] = useZonaDeInicio();
+  return (
+    <section className="tarjeta seccion">
+      <h2>Al abrir la app</h2>
+      <div className="segmentado" role="radiogroup" aria-label="Al abrir la app, empezar en">
+        {(['redes', 'web'] as const).map((z) => (
+          <button key={z} role="radio" aria-checked={zona === z} className={zona === z ? 'activo' : ''} onClick={() => setZona(z)}>
+            {z === 'redes' ? 'Empezar en Redes' : 'Empezar en Web'}
+          </button>
+        ))}
+      </div>
+      <p className="tenue pequeno">
+        Solo en este dispositivo: cada persona elige la parte que más usa. Para cambiar de parte en cualquier momento, toca «Redes | Web»
+        arriba de Hoy (en el móvil) o junto al logo (en pantallas anchas).
+      </p>
+    </section>
+  );
+}
+
 // ---------- Navidad (solo en temporada) ----------
 
 function SeccionNavidad() {
@@ -476,7 +500,7 @@ function SeccionCopia() {
         mensaje: (
           <>
             Se reemplazarán <b>todos los datos actuales</b> por los de la copia: {nuevos.clientes.length} clientes,{' '}
-            {nuevos.piezas.length} piezas y {nuevos.planes.length} planes.
+            {nuevos.piezas.length} piezas, {nuevos.planes.length} planes y {nuevos.clientesWeb.length} clientes web.
             <br />
             Si no estás seguro, exporta antes una copia de lo actual.
           </>
@@ -585,7 +609,7 @@ function BorrarTodo({
 }) {
   const { datosCompletos } = useDatos();
   const [paso, setPaso] = useState<1 | 2 | 3>(1);
-  const [cuenta, setCuenta] = useState<{ clientes: number; piezas: number; eventos: number; notas: number } | null>(null);
+  const [cuenta, setCuenta] = useState<{ clientes: number; piezas: number; eventos: number; notas: number; web: number } | null>(null);
   const [entiendo, setEntiendo] = useState(false);
   const [espera, setEspera] = useState(ESPERA_BORRAR);
   const [frase, setFrase] = useState('');
@@ -593,7 +617,17 @@ function BorrarTodo({
 
   useEffect(() => {
     let vivo = true;
-    datosCompletos().then((d) => vivo && setCuenta({ clientes: d.clientes.length, piezas: d.piezas.length, eventos: d.eventos.length, notas: d.notas.length }));
+    datosCompletos().then(
+      (d) =>
+        vivo &&
+        setCuenta({
+          clientes: d.clientes.length,
+          piezas: d.piezas.length,
+          eventos: d.eventos.length,
+          notas: d.notas.length,
+          web: d.clientesWeb.length + d.proyectos.length + d.fechasWeb.length + d.packs.length + d.tiempos.length,
+        }),
+    );
     return () => {
       vivo = false;
     };
@@ -608,8 +642,8 @@ function BorrarTodo({
 
   const plural = (n: number, uno: string, varios: string) => `${n} ${n === 1 ? uno : varios}`;
   const resumen = cuenta
-    ? `${plural(cuenta.clientes, 'cliente', 'clientes')}, ${plural(cuenta.piezas, 'pieza', 'piezas')}, ${plural(cuenta.eventos, 'tarea o evento', 'tareas y eventos')} y ${plural(cuenta.notas, 'nota', 'notas')}`
-    : 'todos los clientes, piezas, tareas, eventos y notas';
+    ? `${plural(cuenta.clientes, 'cliente', 'clientes')}, ${plural(cuenta.piezas, 'pieza', 'piezas')}, ${plural(cuenta.eventos, 'tarea o evento', 'tareas y eventos')}, ${plural(cuenta.notas, 'nota', 'notas')} y ${cuenta.web ? `${plural(cuenta.web, 'registro', 'registros')} de la parte web (clientes, proyectos, fechas, packs y tiempo)` : 'la parte web'}`
+    : 'todos los clientes, piezas, tareas, eventos, notas y la parte web';
 
   if (paso === 1) {
     return (

@@ -20,77 +20,120 @@ import { PantallaPlanes } from './pantallas/Planes';
 import { PantallaAjustes } from './pantallas/Ajustes';
 import { PantallaNotas } from './pantallas/Notas';
 import { useHilos } from './estado/notasLeidas';
+import { useZona, type Zona } from './estado/Zona';
+import { SelectorZona } from './componentes/SelectorZona';
+import { EstadoWebProvider } from './web/EstadoWeb';
+import { BandaCronometro } from './web/Cronometro';
+import { ApuntarTiempo } from './web/ApuntarTiempo';
+import { FichaFechaWeb } from './web/FichaFechaWeb';
+import { PantallaResumenWeb } from './web/Resumen';
+import { PantallaCalendarioWeb } from './web/CalendarioWeb';
+import { PantallaProyectos } from './web/Proyectos';
+import { PantallaProyecto } from './web/Proyecto';
+import { PantallaClientesWeb } from './web/ClientesWeb';
+import { PantallaClienteWeb } from './web/ClienteWeb';
+import { PantallaTiempo } from './web/Tiempo';
 
-const NAV: { a: string; texto: string; icono: NombreIcono }[] = [
-  { a: '/', texto: 'Hoy', icono: 'hoy' },
-  { a: '/calendario', texto: 'Calendario', icono: 'calendario' },
-  { a: '/clientes', texto: 'Clientes', icono: 'clientes' },
-  { a: '/planes', texto: 'Planes', icono: 'planes' },
-  { a: '/notas', texto: 'Notas', icono: 'notas' },
-  { a: '/ajustes', texto: 'Ajustes', icono: 'ajustes' },
-];
+type Pestana = { a: string; texto: string; icono: NombreIcono };
+
+/** Pestañas de cada parte. Notas y Ajustes son comunes y van en el mismo sitio. */
+const NAV: Record<Zona, Pestana[]> = {
+  redes: [
+    { a: '/', texto: 'Hoy', icono: 'hoy' },
+    { a: '/calendario', texto: 'Calendario', icono: 'calendario' },
+    { a: '/clientes', texto: 'Clientes', icono: 'clientes' },
+    { a: '/planes', texto: 'Planes', icono: 'planes' },
+    { a: '/notas', texto: 'Notas', icono: 'notas' },
+    { a: '/ajustes', texto: 'Ajustes', icono: 'ajustes' },
+  ],
+  web: [
+    { a: '/web', texto: 'Resumen', icono: 'hoy' },
+    { a: '/web/calendario', texto: 'Calendario', icono: 'calendario' },
+    { a: '/web/proyectos', texto: 'Proyectos', icono: 'navegador' },
+    { a: '/web/clientes', texto: 'Clientes', icono: 'clientes' },
+    { a: '/notas', texto: 'Notas', icono: 'notas' },
+    { a: '/ajustes', texto: 'Ajustes', icono: 'ajustes' },
+  ],
+};
+
+/** Las primeras pestañas solo se marcan en su ruta exacta (las demás, también en sus subpáginas). */
+const EXACTA = new Set(['/', '/web']);
 
 /** La pestaña en la que se está (-1 si ninguna). */
-function pestanaDe(ruta: string) {
-  return NAV.findIndex((n) => (n.a === '/' ? ruta === '/' : ruta === n.a || ruta.startsWith(`${n.a}/`)));
+function pestanaDe(nav: Pestana[], ruta: string) {
+  return nav.findIndex((n) => (EXACTA.has(n.a) ? ruta === n.a : ruta === n.a || ruta.startsWith(`${n.a}/`)));
 }
 
 export default function App() {
   const { pathname } = useLocation();
   const navigate = useNavigate();
-  const actual = pestanaDe(pathname);
+  const zona = useZona();
+  const NAV_ZONA = NAV[zona];
+  const actual = pestanaDe(NAV_ZONA, pathname);
 
   // Al cambiar de pestaña, la pantalla nueva entra deslizándose desde el lado
   // de la pestaña tocada. En la misma pestaña se deja como siempre (vuelve arriba).
   const alPulsarPestana = (e: MouseEvent, i: number) => {
-    if (e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || pathname === NAV[i].a) return;
+    if (e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || pathname === NAV_ZONA[i].a) return;
     e.preventDefault();
-    conTransicion(() => navigate(NAV[i].a), i > actual ? 'adelante' : 'atras');
+    conTransicion(() => navigate(NAV_ZONA[i].a), i > actual ? 'adelante' : 'atras');
   };
 
   return (
     <TrabajoProvider>
-      <MemoriaNavegacion />
-      <AvisoDePantallaNueva />
-      <div className="app">
-        <nav className="nav" aria-label="Principal">
-          {/* Móvil: la píldora detrás del icono de la pestaña activa, que se desliza al cambiar. */}
-          {actual >= 0 && <span className="nav-indicador" aria-hidden="true" style={{ '--i': actual } as CSSProperties} />}
-          <div className="nav-marca">
-            <span className="marca">
-              <Isotipo />
-            </span>
-            <span className="marca-sub">Planificador</span>
-          </div>
-          {NAV.map((n) => (
-            <NavLink key={n.a} to={n.a} end={n.a === '/'} className="nav-enlace" onClick={(e) => alPulsarPestana(e, NAV.indexOf(n))}>
-              <span className="nav-icono">
-                <Icono nombre={n.icono} tam={22} />
-                {n.a === '/notas' && <NotasNuevas />}
+      <EstadoWebProvider>
+        <MemoriaNavegacion />
+        <AvisoDePantallaNueva />
+        <div className="app">
+          <nav className="nav" aria-label="Principal">
+            {/* Móvil: la píldora detrás del icono de la pestaña activa, que se desliza al cambiar. */}
+            {actual >= 0 && <span className="nav-indicador" aria-hidden="true" style={{ '--i': actual } as CSSProperties} />}
+            <div className="nav-marca">
+              <span className="marca">
+                <Isotipo />
               </span>
-              <span>{n.texto}</span>
-            </NavLink>
-          ))}
-        </nav>
-        <main className="contenido">
-          <BandaConexion />
-          <Routes>
-            <Route path="/" element={<PantallaHoy />} />
-            <Route path="/calendario" element={<PantallaCalendario />} />
-            <Route path="/clientes" element={<PantallaClientes />} />
-            <Route path="/clientes/:id" element={<PantallaClienteMes />} />
-            <Route path="/planes" element={<PantallaPlanes />} />
-            <Route path="/notas" element={<PantallaNotas />} />
-            <Route path="/notas/:id" element={<PantallaNotas />} />
-            <Route path="/ajustes" element={<PantallaAjustes />} />
-            <Route path="*" element={<Navigate to="/" replace />} />
-          </Routes>
-        </main>
-        <FichaPieza />
-        <FichaEvento />
-        <MoverPieza />
-        <GrabacionHecha />
-      </div>
+              <SelectorZona />
+            </div>
+            {NAV_ZONA.map((n, i) => (
+              <NavLink key={n.a} to={n.a} end={EXACTA.has(n.a)} className="nav-enlace" onClick={(e) => alPulsarPestana(e, i)}>
+                <span className="nav-icono">
+                  <Icono nombre={n.icono} tam={22} />
+                  {n.a === '/notas' && <NotasNuevas />}
+                </span>
+                <span>{n.texto}</span>
+              </NavLink>
+            ))}
+          </nav>
+          <main className="contenido">
+            <BandaConexion />
+            <BandaCronometro />
+            <Routes>
+              <Route path="/" element={<PantallaHoy />} />
+              <Route path="/calendario" element={<PantallaCalendario />} />
+              <Route path="/clientes" element={<PantallaClientes />} />
+              <Route path="/clientes/:id" element={<PantallaClienteMes />} />
+              <Route path="/planes" element={<PantallaPlanes />} />
+              <Route path="/notas" element={<PantallaNotas />} />
+              <Route path="/notas/:id" element={<PantallaNotas />} />
+              <Route path="/ajustes" element={<PantallaAjustes />} />
+              <Route path="/web" element={<PantallaResumenWeb />} />
+              <Route path="/web/calendario" element={<PantallaCalendarioWeb />} />
+              <Route path="/web/proyectos" element={<PantallaProyectos />} />
+              <Route path="/web/proyectos/:id" element={<PantallaProyecto />} />
+              <Route path="/web/clientes" element={<PantallaClientesWeb />} />
+              <Route path="/web/clientes/:id" element={<PantallaClienteWeb />} />
+              <Route path="/web/tiempo" element={<PantallaTiempo />} />
+              <Route path="*" element={<Navigate to="/" replace />} />
+            </Routes>
+          </main>
+          <FichaPieza />
+          <FichaEvento />
+          <MoverPieza />
+          <GrabacionHecha />
+          <FichaFechaWeb />
+          <ApuntarTiempo />
+        </div>
+      </EstadoWebProvider>
     </TrabajoProvider>
   );
 }

@@ -1,4 +1,4 @@
-import type { Cliente, Id, Pieza } from '../modelo/tipos';
+import type { Cliente, Id, Pieza, RegistroTiempo } from '../modelo/tipos';
 import { ETIQUETA_TIPO, etiquetaEstado } from '../modelo/catalogo';
 import { ordenarPiezas } from '../logica/piezas';
 
@@ -41,6 +41,33 @@ export function generarCsv(piezas: Pieza[], clientes: Map<Id, Cliente>): string 
   for (const p of ordenadas) {
     const c = clientes.get(p.clienteId);
     filas.push(COLUMNAS.map(([, f]) => celdaCsv(f(p, c))).join(SEP));
+  }
+  return '﻿' + filas.join('\r\n') + '\r\n';
+}
+
+/** Tiempo apuntado de la parte web (para revisar las horas o pasarlas a factura). */
+export function generarCsvTiempo(
+  tiempos: RegistroTiempo[],
+  nombre: { cliente(id: Id): string; proyecto(id: Id | null): string; pack(id: Id | null): string; persona(id: Id | null): string },
+): string {
+  const filas = [['Fecha', 'Cliente', 'Proyecto', 'Pack de horas', 'Minutos', 'Horas', 'Quién', 'Qué se ha hecho'].map(celdaCsv).join(SEP)];
+  const ordenados = tiempos.slice().sort((a, b) => a.fecha.localeCompare(b.fecha) || nombre.cliente(a.clienteId).localeCompare(nombre.cliente(b.clienteId), 'es'));
+  for (const t of ordenados) {
+    filas.push(
+      [
+        t.fecha,
+        nombre.cliente(t.clienteId),
+        nombre.proyecto(t.proyectoId),
+        nombre.pack(t.packId),
+        t.minutos,
+        // Con coma decimal, como lo espera Excel en español.
+        (Math.round((t.minutos / 60) * 100) / 100).toString().replace('.', ','),
+        nombre.persona(t.persona),
+        t.descripcion,
+      ]
+        .map(celdaCsv)
+        .join(SEP),
+    );
   }
   return '﻿' + filas.join('\r\n') + '\r\n';
 }
