@@ -1,13 +1,11 @@
 import type { Ajustes, DatosApp, Id } from '../modelo/tipos';
 import { VERSION_ESQUEMA } from '../modelo/tipos';
-import type { Coleccion, Repositorio } from './Repositorio';
+import { COLECCIONES, type Coleccion, type NombreColeccion, type Repositorio } from './Repositorio';
 import { datosIniciales } from './semilla';
 import { normalizarDatos } from './migraciones';
 
 const PREFIJO = 'saomen:';
 const CLAVE_VERSION = `${PREFIJO}version`;
-type NombreColeccion = 'planes' | 'clientes' | 'meses' | 'piezas' | 'eventos' | 'notas';
-const COLECCIONES: NombreColeccion[] = ['planes', 'clientes', 'meses', 'piezas', 'eventos', 'notas'];
 
 /** Almacén mínimo, para poder usar un sustituto en memoria en los tests. */
 export interface Almacen {
@@ -82,6 +80,11 @@ export class RepositorioLocal implements Repositorio {
   piezas;
   eventos;
   notas;
+  clientesWeb;
+  proyectos;
+  fechasWeb;
+  packs;
+  tiempos;
 
   constructor(private almacen: Almacen = window.localStorage) {
     this.planes = new ColeccionLocal<DatosApp['planes'][number]>(almacen, `${PREFIJO}planes`);
@@ -90,6 +93,11 @@ export class RepositorioLocal implements Repositorio {
     this.piezas = new ColeccionLocal<DatosApp['piezas'][number]>(almacen, `${PREFIJO}piezas`);
     this.eventos = new ColeccionLocal<DatosApp['eventos'][number]>(almacen, `${PREFIJO}eventos`);
     this.notas = new ColeccionLocal<DatosApp['notas'][number]>(almacen, `${PREFIJO}notas`);
+    this.clientesWeb = new ColeccionLocal<DatosApp['clientesWeb'][number]>(almacen, `${PREFIJO}clientesWeb`);
+    this.proyectos = new ColeccionLocal<DatosApp['proyectos'][number]>(almacen, `${PREFIJO}proyectos`);
+    this.fechasWeb = new ColeccionLocal<DatosApp['fechasWeb'][number]>(almacen, `${PREFIJO}fechasWeb`);
+    this.packs = new ColeccionLocal<DatosApp['packs'][number]>(almacen, `${PREFIJO}packs`);
+    this.tiempos = new ColeccionLocal<DatosApp['tiempos'][number]>(almacen, `${PREFIJO}tiempos`);
     this.inicializarSiHaceFalta();
   }
 
@@ -100,7 +108,7 @@ export class RepositorioLocal implements Repositorio {
   }
 
   private escribirTodo(datos: DatosApp) {
-    for (const c of COLECCIONES) this.almacen.setItem(`${PREFIJO}${c}`, JSON.stringify(datos[c]));
+    for (const c of COLECCIONES) this.almacen.setItem(`${PREFIJO}${c}`, JSON.stringify(datos[c] satisfies DatosApp[NombreColeccion]));
     this.almacen.setItem(`${PREFIJO}ajustes`, JSON.stringify(datos.ajustes));
     this.almacen.setItem(CLAVE_VERSION, String(VERSION_ESQUEMA));
   }
@@ -116,15 +124,9 @@ export class RepositorioLocal implements Repositorio {
   }
 
   async cargarTodo(): Promise<DatosApp> {
-    return normalizarDatos({
-      planes: await this.planes.listar(),
-      clientes: await this.clientes.listar(),
-      meses: await this.meses.listar(),
-      piezas: await this.piezas.listar(),
-      eventos: await this.eventos.listar(),
-      notas: await this.notas.listar(),
-      ajustes: await this.obtenerAjustes(),
-    });
+    const datos: Partial<Record<keyof DatosApp, unknown>> = { ajustes: await this.obtenerAjustes() };
+    for (const c of COLECCIONES) datos[c] = await this[c].listar();
+    return normalizarDatos(datos);
   }
 
   async reemplazarTodo(datos: DatosApp) {

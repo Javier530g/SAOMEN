@@ -257,6 +257,24 @@ describe('RepositorioSupabase', () => {
     expect(otro.notas.map((n) => `${n.id}:${n.notaId ?? '-'}`).sort()).toEqual(['n1:-', 'r1:n1']);
   });
 
+  it('la parte web se guarda en la misma tabla y la ve otro dispositivo', async () => {
+    const sb = falsoSupabase();
+    const repo = new RepositorioSupabase(sb.db, 'sao');
+    await repo.cargarTodo();
+    await repo.clientesWeb.guardarVarios([{ id: 'w1', nombre: 'Mabel', sector: '', color: '#039be5', responsable: null, activo: true, notas: '', clienteRedesId: null, creadoEn: '' }]);
+    await repo.packs.guardarVarios([{ id: 'k1', clienteId: 'w1', nombre: 'Pack 10 h', horas: 10, compradoEn: '2026-12-01', caducaEn: null, notas: '', creadoEn: '' }]);
+    await repo.tiempos.guardarVarios([
+      { id: 't1', clienteId: 'w1', proyectoId: null, packId: 'k1', fecha: '2020-01-10', minutos: 45, descripcion: 'Cambiar fotos', persona: null, creadoEn: '' },
+    ]);
+    expect(sb.tabla.has('sao|tiempos|t1')).toBe(true);
+    const otro = new RepositorioSupabase(sb.db, 'sao');
+    // El tiempo de hace años también se carga al abrir: los packs lo necesitan para saber lo que queda.
+    const datos = await otro.cargarTodo();
+    expect(datos.clientesWeb.map((c) => c.nombre)).toEqual(['Mabel']);
+    expect(datos.tiempos.map((t) => t.minutos)).toEqual([45]);
+    expect((await otro.cargarCompleto()).packs.map((p) => p.id)).toEqual(['k1']);
+  });
+
   it('borra y reemplaza todo (importar copia)', async () => {
     const sb = falsoSupabase();
     const repo = new RepositorioSupabase(sb.db, 'sao');

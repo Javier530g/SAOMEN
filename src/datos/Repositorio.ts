@@ -1,4 +1,36 @@
-import type { Ajustes, Cliente, DatosApp, Evento, Id, Mes, MesCliente, Nota, Pieza, Plan } from '../modelo/tipos';
+import type {
+  Ajustes,
+  Cliente,
+  ClienteWeb,
+  DatosApp,
+  Evento,
+  FechaWeb,
+  Id,
+  Mes,
+  MesCliente,
+  Nota,
+  PackHoras,
+  Pieza,
+  Plan,
+  ProyectoWeb,
+  RegistroTiempo,
+} from '../modelo/tipos';
+
+/** Colecciones de registros (todo menos los ajustes). Las de la parte web, al final. */
+export const COLECCIONES = [
+  'planes',
+  'clientes',
+  'meses',
+  'piezas',
+  'eventos',
+  'notas',
+  'clientesWeb',
+  'proyectos',
+  'fechasWeb',
+  'packs',
+  'tiempos',
+] as const satisfies readonly Exclude<keyof DatosApp, 'ajustes'>[];
+export type NombreColeccion = (typeof COLECCIONES)[number];
 
 /**
  * Capa de acceso a datos. La interfaz no depende de localStorage: para pasar
@@ -23,6 +55,11 @@ export interface Repositorio {
   piezas: Coleccion<Pieza>;
   eventos: Coleccion<Evento>;
   notas: Coleccion<Nota>;
+  clientesWeb: Coleccion<ClienteWeb>;
+  proyectos: Coleccion<ProyectoWeb>;
+  fechasWeb: Coleccion<FechaWeb>;
+  packs: Coleccion<PackHoras>;
+  tiempos: Coleccion<RegistroTiempo>;
   obtenerAjustes(): Promise<Ajustes>;
   guardarAjustes(ajustes: Ajustes): Promise<void>;
   /**

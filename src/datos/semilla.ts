@@ -54,6 +54,11 @@ export function datosIniciales(): DatosApp {
     piezas: [],
     eventos: [],
     notas: [],
+    clientesWeb: [],
+    proyectos: [],
+    fechasWeb: [],
+    packs: [],
+    tiempos: [],
     ajustes: structuredClone(AJUSTES_INICIALES),
   };
 }

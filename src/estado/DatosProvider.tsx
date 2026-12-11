@@ -1,6 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import type { Ajustes, Cliente, DatosApp, Evento, Id, Mes, MesCliente, Nota, Pieza, Plan } from '../modelo/tipos';
 import { crearRepositorio, type Repositorio } from '../datos';
+import { COLECCIONES } from '../datos/Repositorio';
 import { queFalta, totalFaltan } from '../datos/combinar';
 import { ahora, upsert, upsertVarios } from '../logica/util';
 import { useAviso } from '../componentes/Avisos';
@@ -26,6 +27,13 @@ interface Acciones {
   guardarNota(n: Nota): void;
   guardarNotas(ns: Nota[]): void;
   eliminarNotas(ids: Id[]): void;
+  /** Parte web: guarda un registro de cualquiera de sus colecciones. */
+  guardarWeb<C extends ColeccionWeb>(coleccion: C, item: DatosApp[C][number]): void;
+  eliminarWeb(coleccion: ColeccionWeb, ids: Id[]): void;
+  /** Borra un cliente web con sus proyectos, fechas, packs y tiempo apuntado. */
+  eliminarClienteWeb(id: Id): void;
+  /** Borra un proyecto con sus fechas; el tiempo apuntado se queda en el cliente, sin proyecto. */
+  eliminarProyecto(id: Id): void;
   reemplazarTodo(d: DatosApp): Promise<void>;
   /** Añade lo de `d` que no exista aún, sin borrar ni pisar nada. Devuelve cuánto ha añadido. */
   anadirQueFalte(d: DatosApp): Promise<number>;
@@ -40,6 +48,9 @@ interface Valor {
   /** Todos los datos, también los meses antiguos (copia de seguridad, exportar). */
   datosCompletos(): Promise<DatosApp>;
 }
+
+export type ColeccionWeb = 'clientesWeb' | 'proyectos' | 'fechasWeb' | 'packs' | 'tiempos';
+type Registro = { id: Id };
 
 const Contexto = createContext<Valor | null>(null);
 
@@ -189,6 +200,54 @@ export function DatosProvider({ children, repositorio }: { children: ReactNode; 
         cambiar((d) => ({ ...d, notas: d.notas.filter((n) => !fuera.has(n.id)) }));
         persistir(repo.notas.eliminarVarios(ids));
       },
+      guardarWeb(coleccion, item) {
+        const it = coleccion === 'proyectos' ? { ...item, actualizadoEn: ahora() } : item;
+        cambiar((d) => ({ ...d, [coleccion]: upsert<Registro>(d[coleccion], it) }));
+        persistir((repo[coleccion] as Repositorio['tiempos']).guardar(it as never));
+      },
+      eliminarWeb(coleccion, ids) {
+        const fuera = new Set(ids);
+        cambiar((d) => ({ ...d, [coleccion]: (d[coleccion] as Registro[]).filter((x) => !fuera.has(x.id)) }));
+        persistir(repo[coleccion].eliminarVarios(ids));
+      },
+      eliminarClienteWeb(id) {
+        const d = datosRef.current;
+        if (!d) return;
+        const de = <T extends Registro & { clienteId: Id }>(xs: T[]) => xs.filter((x) => x.clienteId === id).map((x) => x.id);
+        const ids = { proyectos: de(d.proyectos), fechasWeb: de(d.fechasWeb), packs: de(d.packs), tiempos: de(d.tiempos) };
+        cambiar((d) => ({
+          ...d,
+          clientesWeb: d.clientesWeb.filter((c) => c.id !== id),
+          proyectos: d.proyectos.filter((x) => x.clienteId !== id),
+          fechasWeb: d.fechasWeb.filter((x) => x.clienteId !== id),
+          packs: d.packs.filter((x) => x.clienteId !== id),
+          tiempos: d.tiempos.filter((x) => x.clienteId !== id),
+        }));
+        persistir(
+          Promise.all([
+            repo.clientesWeb.eliminar(id),
+            repo.proyectos.eliminarVarios(ids.proyectos),
+            repo.fechasWeb.eliminarVarios(ids.fechasWeb),
+            repo.packs.eliminarVarios(ids.packs),
+            repo.tiempos.eliminarVarios(ids.tiempos),
+          ]),
+        );
+      },
+      eliminarProyecto(id) {
+        const d = datosRef.current;
+        if (!d) return;
+        const fechas = d.fechasWeb.filter((f) => f.proyectoId === id).map((f) => f.id);
+        const tiempos = d.tiempos.filter((t) => t.proyectoId === id).map((t) => ({ ...t, proyectoId: null }));
+        cambiar((d) => ({
+          ...d,
+          proyectos: d.proyectos.filter((p) => p.id !== id),
+          fechasWeb: d.fechasWeb.filter((f) => f.proyectoId !== id),
+          tiempos: upsertVarios(d.tiempos, tiempos),
+        }));
+        persistir(
+          Promise.all([repo.proyectos.eliminar(id), repo.fechasWeb.eliminarVarios(fechas), repo.tiempos.guardarVarios(tiempos)]),
+        );
+      },
       async reemplazarTodo(nuevos) {
         await repo.reemplazarTodo(nuevos);
         await recargar();
@@ -198,14 +257,9 @@ export function DatosProvider({ children, repositorio }: { children: ReactNode; 
         const actual = repo.cargarCompleto ? await repo.cargarCompleto() : datosRef.current;
         if (!actual) return 0;
         const f = queFalta(actual, otros);
-        await Promise.all([
-          f.planes.length && repo.planes.guardarVarios(f.planes),
-          f.clientes.length && repo.clientes.guardarVarios(f.clientes),
-          f.meses.length && repo.meses.guardarVarios(f.meses),
-          f.piezas.length && repo.piezas.guardarVarios(f.piezas),
-          f.eventos.length && repo.eventos.guardarVarios(f.eventos),
-          f.notas.length && repo.notas.guardarVarios(f.notas),
-        ]);
+        await Promise.all(
+          COLECCIONES.map((c) => f[c].length > 0 && (repo[c] as Repositorio['tiempos']).guardarVarios(f[c] as never)),
+        );
         await recargar();
         return totalFaltan(f);
       },

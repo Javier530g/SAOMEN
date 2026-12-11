@@ -206,6 +206,93 @@ export interface Nota {
   actualizadoEn: string;
 }
 
+// ---------- Web: clientes que contratan una web, una tienda online, una landing… ----------
+
+export const TIPOS_PROYECTO = ['web', 'ecommerce', 'landing', 'otro'] as const;
+export type TipoProyecto = (typeof TIPOS_PROYECTO)[number];
+
+/**
+ * Propuesta → en curso → en revisión (lo está mirando el cliente) →
+ * entregado. «Pausado» va aparte: está parado a la espera de algo.
+ */
+export const ESTADOS_PROYECTO = ['propuesta', 'en-curso', 'revision', 'entregado', 'pausado'] as const;
+export type EstadoProyecto = (typeof ESTADOS_PROYECTO)[number];
+
+export const TIPOS_FECHA_WEB = ['entrega', 'revision', 'reunion', 'otro'] as const;
+export type TipoFechaWeb = (typeof TIPOS_FECHA_WEB)[number];
+
+/** Cliente de la parte web. Va aparte de los de redes; si también lo es, se enlaza. */
+export interface ClienteWeb {
+  id: Id;
+  nombre: string;
+  sector: string;
+  color: string;
+  responsable: Id | null;
+  activo: boolean;
+  notas: string;
+  /** El mismo cliente en redes, si lo es. */
+  clienteRedesId: Id | null;
+  creadoEn: string;
+}
+
+export interface ProyectoWeb {
+  id: Id;
+  clienteId: Id;
+  tipo: TipoProyecto;
+  nombre: string;
+  estado: EstadoProyecto;
+  /** Horas que se calcularon al presupuestar, para compararlas con las que se van apuntando. */
+  horasPrevistas: number | null;
+  /** Dominio, diseño, web de pruebas… (uno por línea). */
+  enlaces: string;
+  responsable: Id | null;
+  notas: string;
+  creadoEn: string;
+  actualizadoEn: string;
+}
+
+/** Entregas, revisiones y reuniones de la parte web (el calendario web). */
+export interface FechaWeb {
+  id: Id;
+  clienteId: Id;
+  proyectoId: Id | null;
+  tipo: TipoFechaWeb;
+  titulo: string;
+  fecha: FechaISO;
+  hora: Hora | null;
+  hecho: boolean;
+  responsable: Id | null;
+  notas: string;
+}
+
+/** Pack de horas para retoques que contrata un cliente. */
+export interface PackHoras {
+  id: Id;
+  clienteId: Id;
+  nombre: string;
+  horas: number;
+  compradoEn: FechaISO;
+  /** null = no caduca. */
+  caducaEn: FechaISO | null;
+  notas: string;
+  creadoEn: string;
+}
+
+/** Tiempo dedicado a un cliente web: a un proyecto, a su pack de horas o a ninguno. */
+export interface RegistroTiempo {
+  id: Id;
+  clienteId: Id;
+  proyectoId: Id | null;
+  /** Pack del que se descuenta (retoques). */
+  packId: Id | null;
+  fecha: FechaISO;
+  minutos: number;
+  descripcion: string;
+  /** Quién lo hizo (Ajustes → Equipo). */
+  persona: Id | null;
+  creadoEn: string;
+}
+
 export interface DatosApp {
   planes: Plan[];
   clientes: Cliente[];
@@ -213,6 +300,11 @@ export interface DatosApp {
   piezas: Pieza[];
   eventos: Evento[];
   notas: Nota[];
+  clientesWeb: ClienteWeb[];
+  proyectos: ProyectoWeb[];
+  fechasWeb: FechaWeb[];
+  packs: PackHoras[];
+  tiempos: RegistroTiempo[];
   ajustes: Ajustes;
 }
 

@@ -1,14 +1,12 @@
 import type { RealtimeChannel, SupabaseClient } from '@supabase/supabase-js';
 import type { Ajustes, DatosApp, Id, Mes } from '../modelo/tipos';
-import type { Coleccion, Repositorio } from './Repositorio';
+import { COLECCIONES, type Coleccion, type NombreColeccion, type Repositorio } from './Repositorio';
 import { normalizarDatos } from './migraciones';
 import { datosIniciales } from './semilla';
 import { nuevoId } from '../logica/util';
 import { copiaIndexedDB, META_VACIA, type CopiaLocal, type MetaSync, type Salida } from './copiaLocal';
 import { inicioVentana, mesDeDoc } from './ventana';
 
-type NombreColeccion = 'planes' | 'clientes' | 'meses' | 'piezas' | 'eventos' | 'notas';
-const COLECCIONES: NombreColeccion[] = ['planes', 'clientes', 'meses', 'piezas', 'eventos', 'notas'];
 /** Los ajustes van en la misma tabla, como colección «config». */
 const CONFIG = 'config';
 const AJUSTES = 'ajustes';
@@ -216,6 +214,11 @@ export class RepositorioSupabase implements Repositorio {
   piezas: Coleccion<DatosApp['piezas'][number]>;
   eventos: Coleccion<DatosApp['eventos'][number]>;
   notas: Coleccion<DatosApp['notas'][number]>;
+  clientesWeb: Coleccion<DatosApp['clientesWeb'][number]>;
+  proyectos: Coleccion<DatosApp['proyectos'][number]>;
+  fechasWeb: Coleccion<DatosApp['fechasWeb'][number]>;
+  packs: Coleccion<DatosApp['packs'][number]>;
+  tiempos: Coleccion<DatosApp['tiempos'][number]>;
 
   private cache = Object.fromEntries(COLECCIONES.map((c) => [c, new Map<Id, unknown>()])) as Record<
     NombreColeccion,
@@ -280,6 +283,11 @@ export class RepositorioSupabase implements Repositorio {
     this.piezas = this.coleccion('piezas');
     this.eventos = this.coleccion('eventos');
     this.notas = this.coleccion('notas');
+    this.clientesWeb = this.coleccion('clientesWeb');
+    this.proyectos = this.coleccion('proyectos');
+    this.fechasWeb = this.coleccion('fechasWeb');
+    this.packs = this.coleccion('packs');
+    this.tiempos = this.coleccion('tiempos');
 
     // Primero se escucha y luego se descarga, para no perder cambios que
     // lleguen mientras tanto. Los que llegan durante la descarga mandan.

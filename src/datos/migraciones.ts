@@ -2,32 +2,44 @@ import type {
   Ajustes,
   CampoOpcional,
   Cliente,
+  ClienteWeb,
   CopiaSeguridad,
   DatosApp,
   EstadoMes,
   EstadoPieza,
+  EstadoProyecto,
   Evento,
   FechaSenalada,
+  FechaWeb,
   MiembroEquipo,
   MesCliente,
   Nota,
+  PackHoras,
   Pieza,
   Plan,
+  ProyectoWeb,
+  RegistroTiempo,
   Relevancia,
   TipoEvento,
+  TipoFechaWeb,
   TipoPieza,
+  TipoProyecto,
 } from '../modelo/tipos';
 import {
   CAMPOS_OPCIONALES,
   ESTADOS_MES,
   ESTADOS_PIEZA,
+  ESTADOS_PROYECTO,
   RELEVANCIAS,
   TIPOS_EVENTO,
+  TIPOS_FECHA_WEB,
   TIPOS_PIEZA,
+  TIPOS_PROYECTO,
   VERSION_ESQUEMA,
 } from '../modelo/tipos';
 import { AJUSTES_INICIALES } from './semilla';
 import { ahora, nuevoId } from '../logica/util';
+import { hoyISO } from '../logica/fechas';
 
 /**
  * Normaliza datos leídos del almacenamiento o de una copia de seguridad:
@@ -167,6 +179,100 @@ function nota(v: unknown): Nota | null {
   };
 }
 
+// ---------- Web ----------
+
+const color = (v: unknown) => (/^#[0-9a-f]{6}$/i.test(txt(v)) ? txt(v) : '#039be5');
+/** Horas con hasta dos decimales (un pack de 2,5 h); null si no hay. */
+const horas = (v: unknown) => (typeof v === 'number' && Number.isFinite(v) && v >= 0 ? Math.round(v * 100) / 100 : null);
+
+function clienteWeb(v: unknown): ClienteWeb | null {
+  if (!esObj(v)) return null;
+  return {
+    id: txt(v.id) || nuevoId(),
+    nombre: txt(v.nombre, 'Cliente sin nombre'),
+    sector: txt(v.sector),
+    color: color(v.color),
+    responsable: txt(v.responsable) || null,
+    activo: bool(v.activo, true),
+    notas: txt(v.notas),
+    clienteRedesId: txt(v.clienteRedesId) || null,
+    creadoEn: txt(v.creadoEn) || ahora(),
+  };
+}
+
+function proyecto(v: unknown): ProyectoWeb | null {
+  if (!esObj(v)) return null;
+  const c = txt(v.clienteId);
+  if (!c) return null;
+  const t = ahora();
+  return {
+    id: txt(v.id) || nuevoId(),
+    clienteId: c,
+    tipo: enumerado<TipoProyecto>(v.tipo, TIPOS_PROYECTO, 'web'),
+    nombre: txt(v.nombre, 'Proyecto sin nombre'),
+    estado: enumerado<EstadoProyecto>(v.estado, ESTADOS_PROYECTO, 'en-curso'),
+    horasPrevistas: horas(v.horasPrevistas),
+    enlaces: txt(v.enlaces),
+    responsable: txt(v.responsable) || null,
+    notas: txt(v.notas),
+    creadoEn: txt(v.creadoEn) || t,
+    actualizadoEn: txt(v.actualizadoEn) || t,
+  };
+}
+
+function fechaWeb(v: unknown): FechaWeb | null {
+  if (!esObj(v)) return null;
+  const fecha = fechaONull(v.fecha);
+  const c = txt(v.clienteId);
+  if (!fecha || !c) return null;
+  return {
+    id: txt(v.id) || nuevoId(),
+    clienteId: c,
+    proyectoId: txt(v.proyectoId) || null,
+    tipo: enumerado<TipoFechaWeb>(v.tipo, TIPOS_FECHA_WEB, 'entrega'),
+    titulo: txt(v.titulo),
+    fecha,
+    hora: horaONull(v.hora),
+    hecho: bool(v.hecho),
+    responsable: txt(v.responsable) || null,
+    notas: txt(v.notas),
+  };
+}
+
+function pack(v: unknown): PackHoras | null {
+  if (!esObj(v)) return null;
+  const c = txt(v.clienteId);
+  if (!c) return null;
+  return {
+    id: txt(v.id) || nuevoId(),
+    clienteId: c,
+    nombre: txt(v.nombre, 'Pack de horas'),
+    horas: horas(v.horas) ?? 0,
+    compradoEn: fechaONull(v.compradoEn) ?? hoyISO(),
+    caducaEn: fechaONull(v.caducaEn),
+    notas: txt(v.notas),
+    creadoEn: txt(v.creadoEn) || ahora(),
+  };
+}
+
+function tiempo(v: unknown): RegistroTiempo | null {
+  if (!esObj(v)) return null;
+  const c = txt(v.clienteId);
+  const fecha = fechaONull(v.fecha);
+  if (!c || !fecha) return null;
+  return {
+    id: txt(v.id) || nuevoId(),
+    clienteId: c,
+    proyectoId: txt(v.proyectoId) || null,
+    packId: txt(v.packId) || null,
+    fecha,
+    minutos: Math.max(0, Math.round(num(v.minutos))),
+    descripcion: txt(v.descripcion),
+    persona: txt(v.persona) || null,
+    creadoEn: txt(v.creadoEn) || ahora(),
+  };
+}
+
 function ajustes(v: unknown): Ajustes {
   const base = structuredClone(AJUSTES_INICIALES);
   if (!esObj(v)) return base;
@@ -210,6 +316,11 @@ export function normalizarDatos(d: Partial<Record<keyof DatosApp, unknown>>): Da
     piezas: limpiar(d.piezas, pieza),
     eventos: limpiar(d.eventos, evento),
     notas: limpiar(d.notas, nota),
+    clientesWeb: limpiar(d.clientesWeb, clienteWeb),
+    proyectos: limpiar(d.proyectos, proyecto),
+    fechasWeb: limpiar(d.fechasWeb, fechaWeb),
+    packs: limpiar(d.packs, pack),
+    tiempos: limpiar(d.tiempos, tiempo),
     ajustes: ajustes(d.ajustes),
   };
 }
