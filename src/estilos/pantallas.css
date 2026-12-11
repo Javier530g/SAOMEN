@@ -2078,3 +2078,36 @@ textarea.celda-input { resize: none; overflow: hidden; }
   .chat-doble.con-conversacion { display: grid; grid-template-columns: minmax(0, 1fr) 440px; gap: 16px; align-items: start; }
   .chat-doble .chat-pantalla { position: sticky; top: calc(76px + var(--zona-hora)); height: calc(100dvh - 56px - 40px - var(--zona-hora)); }
 }
+
+/* Móvil: buscar, filtros y la vista (calendario / lista) en una sola línea */
+@media (max-width: 719px) {
+  .filtros > .barra-herramientas { flex-wrap: nowrap; }
+  .filtros > .barra-herramientas > * { flex: none; }
+  .filtros > .barra-herramientas > .buscador { flex: 1 1 0; min-width: 0; max-width: none; }
+  .filtros > .barra-herramientas .buscador input { text-overflow: ellipsis; }
+  .boton-filtros { padding-inline: 12px; }
+  .boton-limpiar { min-height: 44px; padding-inline: 12px; }
+}
+.filtros-cuenta {
+  display: inline-grid;
+  place-items: center;
+  min-width: 20px;
+  height: 20px;
+  padding: 0 5px;
+  border-radius: 99px;
+  background: var(--marca);
+  color: var(--marca-texto, #fff);
+  font-size: 0.75rem;
+  font-weight: 700;
+}
+@media (min-width: 720px) { .filtros-cuenta { display: none; } }
+
+/* Móvil: la leyenda de estados en una sola línea, más pequeña */
+@media (max-width: 719px) {
+  .leyenda { flex-wrap: nowrap; justify-content: space-between; gap: 5px; width: 100%; font-size: min(0.7rem, 2.95vw); letter-spacing: -0.01em; }
+  .leyenda > span { gap: 3px; white-space: nowrap; }
+  .leyenda .chip-estado { width: 14px; height: 14px; }
+  .leyenda .chip-estado svg { width: 9px; height: 9px; }
+}
+/* Móviles muy estrechos: mejor dos líneas que salirse de la pantalla */
+@media (max-width: 349px) { .leyenda { flex-wrap: wrap; justify-content: flex-start; gap: 4px 10px; } }

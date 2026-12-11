@@ -36,13 +36,21 @@ export function BarraFiltros({
             onChange={(e) => onCambiar({ ...filtros, texto: e.target.value })}
           />
         </div>
-        <button className={`boton ${n > 0 ? 'boton-suave' : ''}`} onClick={() => setAbierto((a) => !a)} aria-expanded={abierto}>
+        {/* En el móvil, solo los iconos (y el número de filtros): así todo cabe en una línea */}
+        <button
+          className={`boton boton-filtros ${n > 0 ? 'boton-suave' : ''}`}
+          onClick={() => setAbierto((a) => !a)}
+          aria-expanded={abierto}
+          aria-label={n > 0 ? `Filtros (${n})` : 'Filtros'}
+        >
           <Icono nombre="filtro" tam={18} />
-          <span>Filtros{n > 0 ? ` (${n})` : ''}</span>
+          <span className="solo-ancho">Filtros{n > 0 ? ` (${n})` : ''}</span>
+          {n > 0 && <span className="filtros-cuenta">{n}</span>}
         </button>
         {hayFiltros(filtros) && (
-          <button className="boton boton-pequeno" onClick={() => onCambiar(FILTROS_VACIOS)}>
-            Limpiar
+          <button className="boton boton-pequeno boton-limpiar" onClick={() => onCambiar(FILTROS_VACIOS)} aria-label="Limpiar filtros" title="Limpiar filtros">
+            <Icono nombre="cerrar" tam={16} />
+            <span className="solo-ancho">Limpiar</span>
           </button>
         )}
         {extra}
