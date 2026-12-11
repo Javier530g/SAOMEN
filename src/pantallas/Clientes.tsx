@@ -92,15 +92,11 @@ export function PantallaClientes() {
         <Atras />
         <h1>Clientes</h1>
         <SelectorMes mes={mes} onCambiar={setMes} />
-        <div className="cabecera-acciones">
-          <button className="boton boton-primario" onClick={() => setEditando(nuevo())}>
-            <Icono nombre="mas" /> Nuevo cliente
-          </button>
-        </div>
       </header>
 
+      {/* «Nuevo cliente» en la misma línea que el buscador (sin clientes, ya sale en el centro) */}
       {datos.clientes.length > 0 && (
-        <div className="barra-herramientas">
+        <div className="barra-herramientas barra-clientes">
           <div className="buscador">
             <Icono nombre="buscar" tam={18} />
             <input
@@ -110,6 +106,9 @@ export function PantallaClientes() {
               onChange={(e) => setBusqueda(e.target.value)}
             />
           </div>
+          <button className="boton boton-primario" onClick={() => setEditando(nuevo())}>
+            <Icono nombre="mas" /> Nuevo cliente
+          </button>
           {(archivados > 0 || verArchivados) && (
             <div className="segmentado">
               <button className={!verArchivados ? 'activo' : ''} onClick={() => setVerArchivados(false)}>
