@@ -22,6 +22,7 @@ export function Modal({
   cabecera,
   completa = false,
   onAtras,
+  clase = '',
 }: {
   abierto: boolean;
   titulo: ReactNode;
@@ -34,6 +35,8 @@ export function Modal({
   completa?: boolean;
   /** Muestra una flecha para volver al paso anterior. */
   onAtras?: () => void;
+  /** Clase extra para la ventana (p. ej. el aviso rojo de borrar todo). */
+  clase?: string;
 }) {
   const ref = useRef<HTMLDivElement>(null);
   const alCerrar = useRef(onCerrar);
@@ -64,7 +67,7 @@ export function Modal({
     >
       <div
         ref={ref}
-        className={`modal ${lateral ? 'modal-lateral' : ''} ${completa ? 'modal-completa' : ''}`}
+        className={`modal ${lateral ? 'modal-lateral' : ''} ${completa ? 'modal-completa' : ''} ${clase}`}
         role="dialog"
         aria-modal="true"
         style={ancho ? { maxWidth: ancho } : undefined}

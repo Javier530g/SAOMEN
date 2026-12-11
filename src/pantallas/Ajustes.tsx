@@ -4,7 +4,7 @@ import type { Ajustes, CampoOpcional, TipoPieza } from '../modelo/tipos';
 import { CAMPOS_OPCIONALES, TIPOS_PIEZA } from '../modelo/tipos';
 import { CAMPOS, ETIQUETA_TIPO } from '../modelo/catalogo';
 import { useClientesPorId, useDatos } from '../estado/DatosProvider';
-import { useConfirmar } from '../componentes/Modal';
+import { Modal, useConfirmar } from '../componentes/Modal';
 import { useAviso } from '../componentes/Avisos';
 import { Icono, ICONO_TIPO } from '../componentes/Icono';
 import { CAMPOS_POR_DEFECTO, datosIniciales } from '../datos/semilla';
@@ -494,22 +494,8 @@ function SeccionCopia() {
     }
   }
 
-  async function borrarTodo() {
-    const ok = await confirmar({
-      titulo: '¿Borrar todos los datos?',
-      mensaje:
-        modo === 'nube'
-          ? 'Se borrarán clientes, piezas, tareas y ajustes PARA TODO EL EQUIPO y se restaurarán los planes de ejemplo. Exporta antes una copia.'
-          : 'Se borrarán clientes, piezas, tareas y ajustes de este navegador y se restaurarán los planes de ejemplo. Exporta antes una copia si la necesitas.',
-      aceptar: 'Borrar todo',
-      peligro: true,
-    });
-    if (!ok) return;
-    await acciones.reemplazarTodo(datosIniciales());
-    aviso('Datos borrados');
-  }
-
   const dias = ultima ? Math.round((Date.parse(hoyISO()) - Date.parse(ultima)) / 86400000) : null;
+  const [borrando, setBorrando] = useState(false);
 
   return (
     <section className="tarjeta seccion">
@@ -554,10 +540,187 @@ function SeccionCopia() {
       </div>
       <h3 className="texto-peligro">Zona peligrosa</h3>
       <div>
-        <button className="boton boton-peligro-suave" onClick={borrarTodo}>
+        <button className="boton boton-peligro-suave" onClick={() => setBorrando(true)}>
           <Icono nombre="papelera" tam={18} /> Borrar todos los datos
         </button>
       </div>
+      {borrando && (
+        <BorrarTodo
+          enLaNube={modo === 'nube'}
+          ultimaCopia={ultima ? (dias === 0 ? 'hoy' : `hace ${dias} ${dias === 1 ? 'día' : 'días'}`) : null}
+          onExportar={exportar}
+          onCerrar={() => setBorrando(false)}
+          onBorrar={async () => {
+            setBorrando(false);
+            await acciones.reemplazarTodo(datosIniciales());
+            aviso('Datos borrados');
+          }}
+        />
+      )}
     </section>
+  );
+}
+
+const FRASE_BORRAR = 'BORRAR TODO';
+const ESPERA_BORRAR = 5;
+
+/**
+ * Borrar todos los datos pide confirmarlo tres veces, cada una más seria:
+ * 1) qué se borra; 2) aviso en rojo, marcar «Entiendo» y esperar unos segundos;
+ * 3) pantalla completa en rojo y escribir «BORRAR TODO». Cerrar en cualquier
+ * paso (X, fuera, Escape, Cancelar) no borra nada.
+ */
+function BorrarTodo({
+  enLaNube,
+  ultimaCopia,
+  onExportar,
+  onCerrar,
+  onBorrar,
+}: {
+  enLaNube: boolean;
+  ultimaCopia: string | null;
+  onExportar: () => Promise<void>;
+  onCerrar: () => void;
+  onBorrar: () => Promise<void>;
+}) {
+  const { datosCompletos } = useDatos();
+  const [paso, setPaso] = useState<1 | 2 | 3>(1);
+  const [cuenta, setCuenta] = useState<{ clientes: number; piezas: number; eventos: number; notas: number } | null>(null);
+  const [entiendo, setEntiendo] = useState(false);
+  const [espera, setEspera] = useState(ESPERA_BORRAR);
+  const [frase, setFrase] = useState('');
+  const quien = enLaNube ? 'para todo el equipo' : 'de este navegador';
+
+  useEffect(() => {
+    let vivo = true;
+    datosCompletos().then((d) => vivo && setCuenta({ clientes: d.clientes.length, piezas: d.piezas.length, eventos: d.eventos.length, notas: d.notas.length }));
+    return () => {
+      vivo = false;
+    };
+  }, [datosCompletos]);
+
+  useEffect(() => {
+    if (paso !== 2) return;
+    setEspera(ESPERA_BORRAR);
+    const t = setInterval(() => setEspera((s) => (s > 0 ? s - 1 : 0)), 1000);
+    return () => clearInterval(t);
+  }, [paso]);
+
+  const plural = (n: number, uno: string, varios: string) => `${n} ${n === 1 ? uno : varios}`;
+  const resumen = cuenta
+    ? `${plural(cuenta.clientes, 'cliente', 'clientes')}, ${plural(cuenta.piezas, 'pieza', 'piezas')}, ${plural(cuenta.eventos, 'tarea o evento', 'tareas y eventos')} y ${plural(cuenta.notas, 'nota', 'notas')}`
+    : 'todos los clientes, piezas, tareas, eventos y notas';
+
+  if (paso === 1) {
+    return (
+      <Modal
+        abierto
+        titulo="¿Borrar todos los datos?"
+        onCerrar={onCerrar}
+        ancho={440}
+        pie={
+          <>
+            <button className="boton" onClick={onCerrar} autoFocus>
+              Cancelar
+            </button>
+            <button className="boton boton-peligro" onClick={() => setPaso(2)}>
+              Sí, continuar
+            </button>
+          </>
+        }
+      >
+        <div className="texto-confirmar">
+          Se borrarán <b>{resumen}</b>, además de los ajustes, {quien}. Los planes vuelven a los de ejemplo.
+        </div>
+      </Modal>
+    );
+  }
+
+  if (paso === 2) {
+    const listo = entiendo && espera === 0;
+    return (
+      <Modal
+        abierto
+        titulo="¿Seguro de verdad?"
+        onCerrar={onCerrar}
+        ancho={500}
+        clase="borrar-aviso"
+        pie={
+          <>
+            <button className="boton" onClick={onCerrar} autoFocus>
+              No, cancelar
+            </button>
+            <button className="boton boton-peligro" disabled={!listo} onClick={() => setPaso(3)}>
+              {espera > 0 ? `Espera ${espera} s…` : 'Sí, estoy seguro'}
+            </button>
+          </>
+        }
+      >
+        <div className="borrar-alerta">
+          <Icono nombre="papelera" tam={22} />
+          <p>
+            <b>Esto no se puede deshacer.</b> Si no tienes una copia, se pierde todo {enLaNube ? 'para todo el equipo' : 'en este navegador'} y no hay forma de recuperarlo.
+          </p>
+        </div>
+        <p className={ultimaCopia === 'hoy' ? 'tenue' : 'texto-retrasada'}>
+          {ultimaCopia ? `Tu última copia es de ${ultimaCopia}.` : 'No has hecho ninguna copia de seguridad.'}
+        </p>
+        <div className="fila-botones-izq">
+          <button className="boton boton-primario" onClick={onExportar}>
+            <Icono nombre="descargar" tam={18} /> Exportar copia ahora
+          </button>
+        </div>
+        <label className="borrar-entiendo">
+          <input type="checkbox" checked={entiendo} onChange={(e) => setEntiendo(e.target.checked)} />
+          <span>Entiendo que se borran {resumen} {quien} y que no se puede deshacer.</span>
+        </label>
+      </Modal>
+    );
+  }
+
+  const coincide = frase.trim().toUpperCase() === FRASE_BORRAR;
+  return (
+    <Modal
+      abierto
+      completa
+      titulo="Última oportunidad"
+      onCerrar={onCerrar}
+      clase="borrar-ultimo"
+      pie={
+        <>
+          <button className="boton boton-primario" onClick={onCerrar}>
+            No, no borrar nada
+          </button>
+          <button className="boton boton-peligro" disabled={!coincide} onClick={onBorrar}>
+            <Icono nombre="papelera" tam={18} /> Borrar todo para siempre
+          </button>
+        </>
+      }
+    >
+      <div className="borrar-final">
+        <div className="borrar-final-icono" aria-hidden>
+          <Icono nombre="papelera" tam={40} />
+        </div>
+        <h2>Vas a borrar TODO</h2>
+        <p>
+          {resumen.charAt(0).toUpperCase() + resumen.slice(1)} desaparecen {quien}. <b>No hay vuelta atrás.</b>
+        </p>
+        <label className="campo">
+          <span className="campo-etiqueta">
+            Para confirmarlo, escribe <b>{FRASE_BORRAR}</b>
+          </span>
+          <input
+            value={frase}
+            onChange={(e) => setFrase(e.target.value)}
+            placeholder={FRASE_BORRAR}
+            autoComplete="off"
+            autoCorrect="off"
+            autoCapitalize="characters"
+            spellCheck={false}
+            aria-invalid={frase !== '' && !coincide}
+          />
+        </label>
+      </div>
+    </Modal>
   );
 }
