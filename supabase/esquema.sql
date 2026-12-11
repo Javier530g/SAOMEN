@@ -124,6 +124,36 @@ $$;
 revoke execute on function public.latido() from public;
 grant execute on function public.latido() to anon, authenticated;
 
+-- 4. Para que dos personas no se pisen al cambiar lo mismo: la app envía solo
+-- los campos que ha cambiado y esta función los junta con lo que ya hay.
+-- Devuelve cómo queda cada registro. Funciona con los permisos de quien llama.
+create or replace function public.guardar_cambios(filas jsonb)
+returns table (coleccion text, id text, datos jsonb, actualizado timestamptz)
+language plpgsql
+security invoker
+set search_path = public
+as $$
+#variable_conflict use_column
+declare
+  f jsonb;
+begin
+  for f in select value from jsonb_array_elements(filas) loop
+    return query
+      with guardado as (
+        insert into public.documentos as d (espacio, coleccion, id, datos, origen)
+        values (f->>'espacio', f->>'coleccion', f->>'id', f->'datos', f->>'origen')
+        on conflict (espacio, coleccion, id) do update
+          set datos = case when f ? 'cambios' then d.datos || (f->'cambios') else excluded.datos end,
+              origen = excluded.origen
+        returning d.coleccion, d.id, d.datos, d.actualizado
+      )
+      select g.coleccion, g.id, g.datos, g.actualizado from guardado g;
+  end loop;
+end;
+$$;
+revoke execute on function public.guardar_cambios(jsonb) from public, anon;
+grant execute on function public.guardar_cambios(jsonb) to authenticated;
+
 -- Cambios en tiempo real para que todos vean lo mismo al momento.
 do $$
 begin

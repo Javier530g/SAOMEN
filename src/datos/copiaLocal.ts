@@ -16,16 +16,24 @@ import { enVentana, mesDeDoc } from './ventana';
  * Las claves son «coleccion/id» (p. ej. «piezas/abc», «config/ajustes»).
  */
 
-export type Salida = { op: 'guardar'; datos: unknown } | { op: 'borrar' };
+/**
+ * Un cambio pendiente de enviar. En `campos`, los campos que ha cambiado esta
+ * app: solo esos se juntan con lo que haya en Supabase, para no pisar lo que
+ * otra persona haya cambiado en los demás. Sin `campos` se envía entero (es
+ * nuevo, se importa una copia…).
+ */
+export type Salida = { op: 'guardar'; datos: unknown; campos?: string[] } | { op: 'borrar' };
 
 export interface MetaSync {
   /** Hora (del servidor) del último cambio descargado. */
   ultimo: string | null;
   /** Cuándo se descargó todo por última vez. */
   completo: string | null;
+  /** Cuándo se revisó por última vez la lista de lo que hay (sin descargar los datos). */
+  revisado?: string | null;
 }
 
-export const META_VACIA: MetaSync = { ultimo: null, completo: null };
+export const META_VACIA: MetaSync = { ultimo: null, completo: null, revisado: null };
 
 export interface ContenidoLocal {
   /** Lo de siempre y los meses desde `desde`. */
@@ -41,6 +49,8 @@ export interface CopiaLocal {
   leerMes(mes: Mes): Promise<[string, unknown][]>;
   /** Todos los registros (copia de seguridad, borrar todo). */
   leerTodo(): Promise<[string, unknown][]>;
+  /** Las claves de todos los registros, sin los datos (revisión diaria). */
+  leerClaves(): Promise<string[]>;
   /** Aplica cambios sueltos; `undefined` borra la entrada. */
   escribir(docs: [string, unknown][], salida: [string, Salida | undefined][]): Promise<void>;
   /** Sustituye todos los registros (tras descargar todo de Supabase). */
@@ -151,6 +161,14 @@ export function copiaIndexedDB(espacio: string): CopiaLocal {
       await transaccion([DOCS], 'readonly', (t) => leerPares(t.objectStore(DOCS), rango(), res, abrirDoc));
       return res;
     },
+    async leerClaves() {
+      const res: string[] = [];
+      await transaccion([DOCS], 'readonly', (t) => {
+        const claves = t.objectStore(DOCS).getAllKeys(rango());
+        claves.onsuccess = () => claves.result.forEach((k) => esMio(k) && res.push(sinPrefijo(k)));
+      });
+      return res;
+    },
     async escribir(docs, salida) {
       if (!docs.length && !salida.length) return;
       await transaccion([DOCS, SALIDA], 'readwrite', (t) => {
@@ -209,6 +227,9 @@ export function copiaEnMemoria(
     },
     async leerTodo() {
       return [...docs].map(clonar);
+    },
+    async leerClaves() {
+      return [...docs.keys()];
     },
     async escribir(d: [string, unknown][], s: [string, Salida | undefined][]) {
       for (const [k, v] of d) v === undefined ? docs.delete(k) : docs.set(k, structuredClone(v));

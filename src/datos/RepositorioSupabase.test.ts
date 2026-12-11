@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { SupabaseClient } from '@supabase/supabase-js';
-import { RepositorioSupabase as RepositorioReal, tipoDeError } from './RepositorioSupabase';
+import { RepositorioSupabase as RepositorioReal, camposCambiados, marcaHora, tipoDeError } from './RepositorioSupabase';
 import { copiaEnMemoria, type CopiaLocal } from './copiaLocal';
 import { datosIniciales } from './semilla';
 import { inicioVentana } from './ventana';
@@ -19,6 +19,7 @@ class RepositorioSupabase extends RepositorioReal {
 
 const SIN_RED = { message: 'TypeError: Failed to fetch' };
 const SIN_TABLA = { code: 'PGRST205', message: "Could not find the table 'public.borrados' in the schema cache" };
+const SIN_FUNCION = { code: 'PGRST202', message: 'Could not find the function public.guardar_cambios(filas) in the schema cache' };
 
 /**
  * Supabase de mentira: la tabla `documentos` y la de `borrados` en memoria,
@@ -35,6 +36,10 @@ function falsoSupabase() {
     sinRed: false,
     sinSesion: false,
     sinBorrados: false,
+    /** La base de datos aún no tiene la función que junta los cambios (supabase/actualizacion-2). */
+    sinFusion: false,
+    /** Bytes descargados (aprox.): para ver que no se baja lo que ya se tiene. */
+    bytes: 0,
     /** Error con el que Supabase responde al guardar (con red). */
     rechazo: null as { code: string; message: string } | null,
     renovaciones: 0,
@@ -81,12 +86,28 @@ function falsoSupabase() {
       return canal;
     },
     removeChannel: async () => {},
+    /** guardar_cambios: como la función de supabase/actualizacion-2 (junta los campos cambiados). */
+    rpc: async (nombre: string, { filas }: { filas: (Fila & { cambios?: Record<string, unknown> })[] }) => {
+      if (estado.sinRed) return { data: null, error: SIN_RED };
+      if (nombre !== 'guardar_cambios' || estado.sinFusion) return { data: null, error: SIN_FUNCION };
+      if (estado.rechazo) return { data: null, error: estado.rechazo };
+      const res = [];
+      for (const { cambios, ...f } of filas) {
+        const actual = tabla.get(clave(f));
+        const datos = actual && cambios ? { ...(actual.datos as object), ...cambios } : f.datos;
+        guardar({ ...f, datos }, true);
+        const g = tabla.get(clave(f))!;
+        res.push({ coleccion: g.coleccion, id: g.id, datos: structuredClone(g.datos), actualizado: g.actualizado });
+      }
+      return { data: res, error: null };
+    },
     from: (nombre: 'documentos' | 'borrados') => {
       const filtros: ((f: Record<string, unknown>) => boolean)[] = [];
       let rango: [number, number] = [0, Infinity];
+      let columnas: string[] | null = null;
       const coincide = (f: object) => filtros.every((ok) => ok(f as Record<string, unknown>));
       const consulta = {
-        select: () => consulta,
+        select: (cols?: string) => ((columnas = cols ? cols.split(',').map((c) => c.trim()) : null), consulta),
         eq: (k: string, v: unknown) => (filtros.push((f) => f[k] === v), consulta),
         gte: (k: string, v: string) => (filtros.push((f) => String(f[k]) >= v), consulta),
         in: (k: string, vs: unknown[]) => (filtros.push((f) => vs.includes(f[k])), consulta),
@@ -95,8 +116,13 @@ function falsoSupabase() {
         then: (ok: (r: { data: unknown[] | null; error: unknown }) => void) => {
           if (estado.sinRed) return ok({ data: null, error: SIN_RED });
           if (nombre === 'borrados' && estado.sinBorrados) return ok({ data: null, error: SIN_TABLA });
-          const filas = [...(nombre === 'borrados' ? borrados : tabla).values()].filter(coincide).slice(rango[0], rango[1] + 1);
-          estado.leidas[nombre] += filas.length;
+          const filas = [...(nombre === 'borrados' ? borrados : tabla).values()]
+            .filter(coincide)
+            .slice(rango[0], rango[1] + 1)
+            .map((f) => (columnas ? Object.fromEntries(columnas.map((c) => [c, (f as Record<string, unknown>)[c]])) : f));
+          // Solo cuenta como «leído» lo que se baja con los datos.
+          if (!columnas || columnas.includes('datos')) estado.leidas[nombre] += filas.length;
+          estado.bytes += JSON.stringify(filas).length;
           return ok({ data: structuredClone(filas), error: null });
         },
         upsert: async (filas: Fila[]) => {
@@ -409,7 +435,7 @@ describe('RepositorioSupabase', () => {
     repo.cerrar();
   });
 
-  it('lo que se escapó al descargar solo los cambios llega con la descarga completa del día', async () => {
+  it('lo que se escapó al descargar solo los cambios llega con la revisión del día', async () => {
     const sb = falsoSupabase();
     const copia = copiaEnMemoria();
     await new RepositorioSupabase(sb.db, 'sao', copia).cargarTodo(); // siembra
@@ -469,6 +495,128 @@ describe('RepositorioSupabase', () => {
     expect(planes.find((p) => p.id === a.id)?.nombre).toBe('Cambiado fuera');
     expect(planes.some((p) => p.id === b.id)).toBe(false);
     expect(sb.estado.leidas.documentos).toBe(sb.tabla.size);
+  });
+
+  describe('no pisar ni descargar de más', () => {
+    /** Dos dispositivos ya al día con la misma base de datos. */
+    async function dos(sb = falsoSupabase()) {
+      const copia = copiaEnMemoria();
+      const primero = new RepositorioSupabase(sb.db, 'sao', copia);
+      await primero.cargarTodo(); // siembra
+      await espera(200);
+      primero.cerrar();
+      const repo = new RepositorioSupabase(sb.db, 'sao', copia);
+      await repo.cargarTodo();
+      await espera(50);
+      const plan = (await repo.planes.listar())[0];
+      return { sb, repo, plan, copia };
+    }
+    const enTabla = (sb: ReturnType<typeof falsoSupabase>, id: string) => sb.tabla.get(`sao|planes|${id}`)?.datos as { nombre: string; descripcion: string };
+
+    it('un cambio con la versión antigua no borra lo que otra persona cambió en otro campo', async () => {
+      const { sb, repo, plan } = await dos();
+      // Otra persona cambia la descripción y aquí no llega (móvil en reposo)…
+      sb.fuera.guardar('planes', { ...plan, descripcion: 'La de Lara' } as { id: string });
+      // …y aquí se cambia el nombre partiendo de la versión antigua.
+      await repo.planes.guardar({ ...plan, nombre: 'El mío' });
+      await espera(700);
+      expect(enTabla(sb, plan.id)).toMatchObject({ nombre: 'El mío', descripcion: 'La de Lara' });
+      // Y esta app ya ve las dos cosas, sin esperar a ponerse al día.
+      expect((await repo.planes.listar()).find((p) => p.id === plan.id)).toMatchObject({ nombre: 'El mío', descripcion: 'La de Lara' });
+      repo.cerrar();
+    });
+
+    it('varias ediciones seguidas envían solo los campos tocados', async () => {
+      const { sb, repo, plan } = await dos();
+      sb.fuera.guardar('planes', { ...plan, periodo: plan.periodo === 'mes' ? 'semana' : 'mes' } as { id: string });
+      await repo.planes.guardar({ ...plan, nombre: 'Uno' });
+      await repo.planes.guardar({ ...plan, nombre: 'Uno', descripcion: 'Dos' });
+      await espera(700);
+      expect(sb.tabla.get(`sao|planes|${plan.id}`)?.datos).toMatchObject({ nombre: 'Uno', descripcion: 'Dos', periodo: plan.periodo === 'mes' ? 'semana' : 'mes' });
+      repo.cerrar();
+    });
+
+    it('importar una copia lo sustituye entero', async () => {
+      const { sb, repo, plan } = await dos();
+      sb.fuera.guardar('planes', { ...plan, descripcion: 'Cambiada fuera' } as { id: string });
+      const datos = await repo.cargarTodo();
+      await repo.reemplazarTodo(datos);
+      await espera(100);
+      expect(enTabla(sb, plan.id).descripcion).toBe(plan.descripcion);
+      repo.cerrar();
+    });
+
+    it('sin la función nueva en la base de datos guarda como antes (el registro entero)', async () => {
+      const sb = falsoSupabase();
+      sb.estado.sinFusion = true;
+      const { repo, plan } = await dos(sb);
+      sb.fuera.guardar('planes', { ...plan, descripcion: 'La de Lara' } as { id: string });
+      await repo.planes.guardar({ ...plan, nombre: 'El mío' });
+      await espera(700);
+      expect(repo.estadoConexion()).toMatchObject({ pendientes: 0, fallo: null });
+      expect(enTabla(sb, plan.id)).toMatchObject({ nombre: 'El mío', descripcion: plan.descripcion });
+      repo.cerrar();
+    });
+
+    it('al comprobar cada minuto no vuelve a bajar lo que ya tiene', async () => {
+      const { sb, repo, plan } = await dos();
+      let ahora = Date.now();
+      const otraVez = async () => {
+        ahora += 61_000;
+        vi.spyOn(Date, 'now').mockReturnValue(ahora);
+        documento.visibilitychange.forEach((f) => f());
+        await espera(50);
+      };
+      await otraVez(); // la primera puede bajar lo de los últimos minutos
+      sb.estado.leidas.documentos = 0;
+      await otraVez();
+      await otraVez();
+      expect(sb.estado.leidas.documentos).toBe(0);
+      // Lo propio que se acaba de guardar tampoco se vuelve a bajar.
+      await repo.planes.guardar({ ...plan, nombre: 'Guardado aquí' });
+      await espera(700);
+      await otraVez();
+      expect(sb.estado.leidas.documentos).toBe(0);
+      // Un cambio de otra persona sí, y solo ese.
+      sb.fuera.guardar('planes', { ...plan, nombre: 'Cambiado fuera' } as { id: string });
+      await otraVez();
+      expect(sb.estado.leidas.documentos).toBe(1);
+      expect((await repo.planes.listar()).find((p) => p.id === plan.id)?.nombre).toBe('Cambiado fuera');
+      repo.cerrar();
+    });
+
+    it('la revisión del día solo baja lo que falta y quita lo que ya no está', async () => {
+      const { sb, copia, plan, repo: hoy } = await dos();
+      hoy.cerrar();
+      const [, otro] = [...sb.tabla.values()].filter((f) => f.coleccion === 'planes');
+      // Uno nuevo que la descarga de cambios no ve y uno borrado sin dejar rastro.
+      sb.tabla.set('sao|planes|escapado', { espacio: 'sao', coleccion: 'planes', id: 'escapado', datos: { ...plan, id: 'escapado' }, origen: 'otra', actualizado: '2020-01-01T00:00:00.000Z' });
+      sb.tabla.delete(`sao|planes|${otro.id}`);
+      sb.estado.leidas.documentos = 0;
+      vi.spyOn(Date, 'now').mockReturnValue(Date.now() + 25 * 3600 * 1000);
+      const repo = new RepositorioSupabase(sb.db, 'sao', copia);
+      await repo.cargarTodo();
+      await espera(100);
+      const ids = (await repo.planes.listar()).map((p) => p.id);
+      expect(ids).toContain('escapado');
+      expect(ids).not.toContain(otro.id);
+      // Lo que falta y, como mucho, lo de los últimos minutos (al abrir se repasan por si acaso); no todo.
+      expect(sb.estado.leidas.documentos).toBeLessThanOrEqual(2);
+      expect(sb.estado.leidas.documentos).toBeLessThan(sb.tabla.size);
+      repo.cerrar();
+    });
+
+    it('una vez al mes lo descarga todo', async () => {
+      const { sb, copia, repo: hoy } = await dos();
+      hoy.cerrar();
+      sb.estado.leidas.documentos = 0;
+      vi.spyOn(Date, 'now').mockReturnValue(Date.now() + 31 * 24 * 3600 * 1000);
+      const repo = new RepositorioSupabase(sb.db, 'sao', copia);
+      await repo.cargarTodo();
+      await espera(100);
+      expect(sb.estado.leidas.documentos).toBe(sb.tabla.size);
+      repo.cerrar();
+    });
   });
 
   describe('meses antiguos', () => {
@@ -553,6 +701,19 @@ describe('RepositorioSupabase', () => {
 
     // Primera vez en un dispositivo sin sesión válida: error, nada de datos de ejemplo.
     await expect(new RepositorioSupabase(sb.db, 'sao').cargarTodo()).rejects.toThrow();
+  });
+});
+
+describe('marcaHora y camposCambiados', () => {
+  it('la misma hora escrita de formas distintas es la misma', () => {
+    expect(marcaHora('2026-12-11T14:20:00.123456+00:00')).toBe(marcaHora('2026-12-11 14:20:00.123456+00'));
+    expect(marcaHora('2026-12-11T14:20:00.1234+00:00')).toBe(marcaHora('2026-12-11T14:20:00.123400+00:00'));
+    expect(marcaHora('2026-12-11T14:20:00.123456+00:00')).not.toBe(marcaHora('2026-12-11T14:20:00.123457+00:00'));
+    expect(marcaHora('2026-12-11T14:20:00Z')).toBe(marcaHora('2026-12-11T14:20:00.000000+00:00'));
+  });
+  it('compara campo a campo sin fijarse en el orden de las claves', () => {
+    expect(camposCambiados({ a: 1, b: { x: 1, y: 2 }, c: 'x' }, { a: 1, b: { y: 2, x: 1 }, c: 'y', d: true })).toEqual(['c', 'd']);
+    expect(camposCambiados({ a: 1, b: 2 }, { a: 1 })).toEqual(['b']);
   });
 });
 
