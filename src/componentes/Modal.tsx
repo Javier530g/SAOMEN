@@ -39,9 +39,17 @@ export function Modal({
   clase?: string;
 }) {
   const ref = useRef<HTMLDivElement>(null);
-  const alCerrar = useRef(onCerrar);
+  // Antes de cerrar se suelta el campo en el que se escribe, para que lo que
+  // tenga a medias (la rueda de la hora en el iPhone) llegue a guardarse.
+  // En las fichas nuevas solo toca el borrador: cerrar sigue sin crear nada.
+  const cerrar = () => {
+    const activo = document.activeElement;
+    if (activo instanceof HTMLElement && ref.current?.contains(activo)) activo.blur();
+    onCerrar();
+  };
+  const alCerrar = useRef(cerrar);
   useEffect(() => {
-    alCerrar.current = onCerrar;
+    alCerrar.current = cerrar;
   });
   useEffect(() => {
     if (!abierto) return;
@@ -63,7 +71,7 @@ export function Modal({
   return createPortal(
     <div
       className={`modal-fondo ${lateral ? 'modal-fondo-lateral' : ''} ${completa ? 'modal-fondo-completa' : ''}`}
-      onMouseDown={(e) => e.target === e.currentTarget && onCerrar()}
+      onMouseDown={(e) => e.target === e.currentTarget && cerrar()}
     >
       <div
         ref={ref}
@@ -80,7 +88,7 @@ export function Modal({
           )}
           <div className="modal-titulo">{titulo}</div>
           {cabecera}
-          <button className="boton-icono" onClick={onCerrar} aria-label="Cerrar">
+          <button className="boton-icono" onClick={cerrar} aria-label="Cerrar">
             <Icono nombre="cerrar" />
           </button>
         </header>

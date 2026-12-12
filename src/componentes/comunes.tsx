@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, type ReactNode, type TextareaHTMLAttributes } from 'react';
+import { useEffect, useLayoutEffect, useRef, type InputHTMLAttributes, type ReactNode, type TextareaHTMLAttributes } from 'react';
 import { createPortal } from 'react-dom';
 import type { EstadoPieza, Mes, Pieza, Plan, TipoPieza } from '../modelo/tipos';
 import { COLOR_ESTADO, ETIQUETA_TIPO, etiquetaEstado } from '../modelo/catalogo';
@@ -203,6 +203,33 @@ export function TextoAuto(props: TextareaHTMLAttributes<HTMLTextAreaElement>) {
     el.style.height = `${el.scrollHeight + 2}px`;
   }, [props.value]);
   return <textarea rows={1} {...props} ref={ref} />;
+}
+
+/**
+ * Día u hora. Además de al cambiar, avisa al salir del campo: en el iPhone la
+ * rueda de la hora no siempre avisa hasta que se cierra. Vacío = null; la hora
+ * va sin segundos.
+ */
+export function EntradaFechaHora({
+  tipo,
+  valor,
+  onCambiar,
+  ...resto
+}: { tipo: 'date' | 'time'; valor: string | null; onCambiar: (v: string | null) => void } & Omit<
+  InputHTMLAttributes<HTMLInputElement>,
+  'type' | 'value' | 'onChange' | 'onBlur'
+>) {
+  const avisar = (v: string) => {
+    const nuevo = (tipo === 'time' ? v.slice(0, 5) : v) || null;
+    if (nuevo !== (valor || null)) onCambiar(nuevo);
+  };
+  return <input {...resto} type={tipo} value={valor ?? ''} onChange={(e) => avisar(e.target.value)} onBlur={(e) => avisar(e.target.value)} />;
+}
+
+/** Quita el foco del campo en el que se escribe, para que se guarde lo que tenga a medias (p. ej. la rueda de la hora). */
+export function soltarFoco() {
+  const activo = document.activeElement;
+  if (activo instanceof HTMLElement && activo !== document.body) activo.blur();
 }
 
 export function NumeroPasos({ valor, onCambiar, min = 0, max = 99, etiqueta }: { valor: number; onCambiar: (n: number) => void; min?: number; max?: number; etiqueta: string }) {

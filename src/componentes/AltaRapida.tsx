@@ -7,7 +7,7 @@ import { cuadriculaMes, DIAS_SEMANA_CORTOS, fechaLarga, hoyISO, mesActual, mesDe
 import { nuevaPieza } from '../logica/piezas';
 import { nuevoId } from '../logica/util';
 import { Modal } from './Modal';
-import { Campo, CampoGrabar } from './comunes';
+import { Campo, CampoGrabar, EntradaFechaHora } from './comunes';
 import { Icono } from './Icono';
 import { esDeAgenda, SelectorQue, TITULO_AGENDA, type Que } from './SelectorQue';
 import { useAviso } from './Avisos';
@@ -343,7 +343,7 @@ function AltaRapida({
           <input type="date" value={dia} onChange={(e) => setDia(e.target.value)} required />
         </Campo>
         <Campo etiqueta="Hora (opcional)">
-          <input type="time" value={hora} onChange={(e) => setHora(e.target.value)} />
+          <EntradaFechaHora tipo="time" valor={hora} onCambiar={(h) => setHora(h ?? '')} />
         </Campo>
         <button type="submit" hidden />
       </form>

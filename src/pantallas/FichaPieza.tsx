@@ -5,7 +5,7 @@ import { CAMPOS, ETIQUETA_TIPO, PLANTILLA_GUION, etiquetaCampo, etiquetaEstado }
 import { useDatos } from '../estado/DatosProvider';
 import { useTrabajo } from '../estado/Trabajo';
 import { Modal, useConfirmar } from '../componentes/Modal';
-import { Campo, CampoGrabar, NumeroPasos, TextoAuto } from '../componentes/comunes';
+import { Campo, CampoGrabar, EntradaFechaHora, NumeroPasos, soltarFoco, TextoAuto } from '../componentes/comunes';
 import { EnlacesDelTexto } from '../componentes/Enlaces';
 import { Icono, ICONO_ESTADO, ICONO_TIPO } from '../componentes/Icono';
 import { LecturaGuion } from '../componentes/LecturaGuion';
@@ -19,7 +19,8 @@ const LIMITE_COPY = 2200; // límite de caracteres de Instagram
 
 /**
  * Ficha completa de una pieza. Solo muestra los campos activos en Ajustes
- * para su tipo. Se guarda sola al escribir.
+ * para su tipo. Se guarda sola al escribir; «Guardar» cierra con lo que
+ * quede a medias.
  */
 export function FichaPieza() {
   const { datos, acciones } = useDatos();
@@ -35,6 +36,11 @@ export function FichaPieza() {
   const ve = (c: CampoOpcional) => activos.includes(c);
   const set = (cambios: Partial<Pieza>) => acciones.guardarPieza({ ...p, ...cambios });
   const cerrar = () => abrirPieza(null);
+  // Lo que quede a medias se guarda en esta pieza antes de pasar a otra.
+  const ir = (id: string) => {
+    soltarFoco();
+    abrirPieza(id);
+  };
 
   // Anterior / siguiente del mismo cliente y mes, para ir rellenando seguido.
   const hermanas = ordenarPiezas(datos.piezas.filter((x) => x.clienteId === p.clienteId && x.mes === p.mes));
@@ -74,6 +80,18 @@ export function FichaPieza() {
       abierto
       lateral
       onCerrar={cerrar}
+      pie={
+        <button
+          className="boton boton-primario"
+          onClick={() => {
+            soltarFoco();
+            cerrar();
+            aviso('Cambios guardados');
+          }}
+        >
+          Guardar
+        </button>
+      }
       titulo={
         <span className="ficha-titulo" style={{ '--color-cliente': cliente?.color } as CSSProperties}>
           <span className="punto-cliente" />
@@ -82,10 +100,10 @@ export function FichaPieza() {
       }
       cabecera={
         <>
-          <button className="boton-icono" disabled={!anterior} onClick={() => anterior && abrirPieza(anterior.id)} aria-label="Pieza anterior" title="Anterior">
+          <button className="boton-icono" disabled={!anterior} onClick={() => anterior && ir(anterior.id)} aria-label="Pieza anterior" title="Anterior">
             <Icono nombre="izq" />
           </button>
-          <button className="boton-icono" disabled={!siguiente} onClick={() => siguiente && abrirPieza(siguiente.id)} aria-label="Pieza siguiente" title="Siguiente">
+          <button className="boton-icono" disabled={!siguiente} onClick={() => siguiente && ir(siguiente.id)} aria-label="Pieza siguiente" title="Siguiente">
             <Icono nombre="der" />
           </button>
         </>
@@ -196,11 +214,11 @@ export function FichaPieza() {
               </span>
             }
           >
-            <input type="date" value={p.fecha ?? ''} onChange={(e) => acciones.guardarPieza(conFecha(p, e.target.value || null))} />
+            <EntradaFechaHora tipo="date" valor={p.fecha} onCambiar={(fecha) => acciones.guardarPieza(conFecha(p, fecha))} />
           </Campo>
           {ve('hora') && (
             <Campo etiqueta={etiquetaCampo('hora', p.tipo)}>
-              <input type="time" value={p.hora ?? ''} onChange={(e) => set({ hora: e.target.value || null })} />
+              <EntradaFechaHora tipo="time" valor={p.hora} onCambiar={(hora) => set({ hora })} />
             </Campo>
           )}
 

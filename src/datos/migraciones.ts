@@ -53,7 +53,8 @@ const txt = (v: unknown, d = '') => (typeof v === 'string' ? v : d);
 const num = (v: unknown, d = 0) => (typeof v === 'number' && Number.isFinite(v) ? v : d);
 const bool = (v: unknown, d = false) => (typeof v === 'boolean' ? v : d);
 const fechaONull = (v: unknown) => (typeof v === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v) ? v : null);
-const horaONull = (v: unknown) => (typeof v === 'string' && /^\d{2}:\d{2}$/.test(v) ? v : null);
+// Algunos móviles mandan la hora con segundos («10:30:00»): se guarda sin ellos.
+const horaONull = (v: unknown) => (typeof v === 'string' && /^\d{2}:\d{2}(:\d{2}(\.\d+)?)?$/.test(v) ? v.slice(0, 5) : null);
 const mes = (v: unknown) => (typeof v === 'string' && /^\d{4}-\d{2}$/.test(v) ? v : null);
 function enumerado<T extends string>(v: unknown, opciones: readonly T[], d: T): T {
   return opciones.includes(v as T) ? (v as T) : d;

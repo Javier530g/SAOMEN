@@ -5,7 +5,7 @@ import { ETIQUETA_TIPO_EVENTO } from '../modelo/catalogo';
 import { useDatos } from '../estado/DatosProvider';
 import { useTrabajo } from '../estado/Trabajo';
 import { Modal } from '../componentes/Modal';
-import { Campo, TextoAuto } from '../componentes/comunes';
+import { Campo, EntradaFechaHora, soltarFoco, TextoAuto } from '../componentes/comunes';
 import { Icono } from '../componentes/Icono';
 import { esDeAgenda, SelectorQue, TITULO_AGENDA } from '../componentes/SelectorQue';
 import { useAviso } from '../componentes/Avisos';
@@ -52,7 +52,8 @@ export function FichaEvento() {
   const guiones = esNuevo ? [] : guionesDeGrabacion(e, datos.piezas, datos.ajustes.camposActivos);
   const mesGuiones = guiones.map((p) => p.mes).sort()[0];
   const cerrar = () => abrirEvento(null);
-  // Los existentes se guardan al momento; los nuevos al pulsar "Crear".
+  // Los existentes se guardan al momento (y «Guardar» cierra con lo que quede
+  // a medias); los nuevos, al pulsar «Crear».
   const set = (c: Partial<Evento>) => (esNuevo ? setBorrador({ ...e, ...c }) : acciones.guardarEvento({ ...e, ...c }));
 
   return (
@@ -76,17 +77,29 @@ export function FichaEvento() {
         ) : (
           <>
             <button
-              className="boton"
+              className="boton boton-pie-eliminar"
               onClick={() => {
                 acciones.eliminarEvento(e.id);
                 cerrar();
                 aviso(esReunion ? 'Reunión eliminada' : 'Tarea eliminada', 'ok', () => acciones.guardarEvento(e));
               }}
+              aria-label="Eliminar"
+              title="Eliminar"
             >
-              <Icono nombre="papelera" tam={18} /> Eliminar
+              <Icono nombre="papelera" tam={18} /> <span className="solo-ancho">Eliminar</span>
             </button>
-            <button className={`boton ${e.hecho ? '' : 'boton-primario'}`} onClick={() => marcarTarea(e)}>
+            <button className="boton" onClick={() => marcarTarea(e)}>
               <Icono nombre="check" tam={18} /> {e.hecho ? 'Marcar pendiente' : 'Marcar hecha'}
+            </button>
+            <button
+              className="boton boton-primario"
+              onClick={() => {
+                soltarFoco();
+                cerrar();
+                aviso('Cambios guardados');
+              }}
+            >
+              Guardar
             </button>
           </>
         )
@@ -130,10 +143,10 @@ export function FichaEvento() {
         </Campo>
         <CampoResponsable valor={e.responsable} onCambiar={(responsable) => set({ responsable })} />
         <Campo etiqueta="Fecha">
-          <input type="date" value={e.fecha} onChange={(x) => x.target.value && set({ fecha: x.target.value })} />
+          <EntradaFechaHora tipo="date" valor={e.fecha} onCambiar={(fecha) => fecha && set({ fecha })} />
         </Campo>
         <Campo etiqueta="Hora">
-          <input type="time" value={e.hora ?? ''} onChange={(x) => set({ hora: x.target.value || null })} />
+          <EntradaFechaHora tipo="time" valor={e.hora} onCambiar={(hora) => set({ hora })} />
         </Campo>
         <Campo etiqueta="Notas" ancho="completo">
           <TextoAuto value={e.notas} onChange={(x) => set({ notas: x.target.value })} placeholder="Qué llevar, planos, material…" />

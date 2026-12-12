@@ -39,4 +39,15 @@ describe('tareas guardadas', () => {
     });
     expect(eventos.map((e) => e.grabadas)).toEqual([[], ['p1', 'p2']]);
   });
+
+  it('la hora con segundos se queda sin ellos, y una que no es hora se quita', () => {
+    const { eventos } = normalizarDatos({
+      eventos: [
+        { id: 'a', fecha: '2026-12-09', hora: '10:30:00' },
+        { id: 'b', fecha: '2026-12-09', hora: '10:30' },
+        { id: 'c', fecha: '2026-12-09', hora: 'mañana' },
+      ],
+    });
+    expect(eventos.map((e) => e.hora)).toEqual(['10:30', '10:30', null]);
+  });
 });

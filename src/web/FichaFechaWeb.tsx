@@ -4,7 +4,7 @@ import { TIPOS_FECHA_WEB } from '../modelo/tipos';
 import { useDatos } from '../estado/DatosProvider';
 import { useIr } from '../estado/Navegacion';
 import { Modal } from '../componentes/Modal';
-import { Campo, TextoAuto } from '../componentes/comunes';
+import { Campo, EntradaFechaHora, soltarFoco, TextoAuto } from '../componentes/comunes';
 import { Icono } from '../componentes/Icono';
 import { useAviso } from '../componentes/Avisos';
 import { CampoResponsable } from '../componentes/Equipo';
@@ -18,7 +18,8 @@ import { tituloFecha } from './comunesWeb';
 
 /**
  * Ficha de una fecha de la parte web (entrega, revisión, reunión…). Las que
- * ya existen se guardan al momento; las nuevas, al pulsar «Crear».
+ * ya existen se guardan al momento («Guardar» cierra con lo que quede a
+ * medias); las nuevas, al pulsar «Crear».
  */
 export function FichaFechaWeb() {
   const { datos, acciones } = useDatos();
@@ -88,17 +89,29 @@ export function FichaFechaWeb() {
         ) : (
           <>
             <button
-              className="boton"
+              className="boton boton-pie-eliminar"
               onClick={() => {
                 acciones.eliminarWeb('fechasWeb', [f.id]);
                 cerrar();
                 aviso('Fecha eliminada', 'ok', () => acciones.guardarWeb('fechasWeb', f));
               }}
+              aria-label="Eliminar"
+              title="Eliminar"
             >
-              <Icono nombre="papelera" tam={18} /> Eliminar
+              <Icono nombre="papelera" tam={18} /> <span className="solo-ancho">Eliminar</span>
             </button>
-            <button className={`boton ${f.hecho ? '' : 'boton-primario'}`} onClick={() => set({ hecho: !f.hecho })}>
+            <button className="boton" onClick={() => set({ hecho: !f.hecho })}>
               <Icono nombre="check" tam={18} /> {f.hecho ? 'Marcar pendiente' : 'Marcar hecha'}
+            </button>
+            <button
+              className="boton boton-primario"
+              onClick={() => {
+                soltarFoco();
+                cerrar();
+                aviso('Cambios guardados');
+              }}
+            >
+              Guardar
             </button>
           </>
         )
@@ -163,10 +176,10 @@ export function FichaFechaWeb() {
           </select>
         </Campo>
         <Campo etiqueta="Fecha">
-          <input type="date" value={f.fecha} onChange={(e) => e.target.value && set({ fecha: e.target.value })} />
+          <EntradaFechaHora tipo="date" valor={f.fecha} onCambiar={(fecha) => fecha && set({ fecha })} />
         </Campo>
         <Campo etiqueta="Hora">
-          <input type="time" value={f.hora ?? ''} onChange={(e) => set({ hora: e.target.value || null })} />
+          <EntradaFechaHora tipo="time" valor={f.hora} onCambiar={(hora) => set({ hora })} />
         </Campo>
         <CampoResponsable valor={f.responsable} onCambiar={(responsable) => set({ responsable })} />
         <Campo etiqueta="Notas" ancho="completo">
