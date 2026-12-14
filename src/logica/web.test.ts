@@ -2,6 +2,10 @@ import { describe, expect, it } from 'vitest';
 import type { FechaWeb, PackHoras, RegistroTiempo } from '../modelo/tipos';
 import { normalizarDatos } from '../datos/migraciones';
 import {
+  cuantoFalta,
+  horasCortas,
+  iniciales,
+  textoSobre,
   agendaWeb,
   entregaDe,
   estadoPack,
@@ -149,5 +153,47 @@ describe('normalizar la parte web', () => {
     expect(d.tiempos[0]).toMatchObject({ minutos: 45, packId: 'k1', proyectoId: null });
     // Una copia antigua, sin la parte web, se lee igual.
     expect(normalizarDatos({}).tiempos).toEqual([]);
+  });
+});
+
+describe('para dibujar', () => {
+  it('cuánto falta para una fecha, en palabras', () => {
+    const hoy = '2026-12-14';
+    expect(['2026-12-14', '2026-12-15', '2026-12-13', '2026-12-11', '2026-12-17', '2027-01-03', '2027-03-01'].map((f) => cuantoFalta(f, hoy))).toEqual([
+      'Hoy',
+      'Mañana',
+      'Ayer',
+      'Hace 3 días',
+      'En 3 días',
+      'En 3 semanas',
+      'En 3 meses',
+    ]);
+    // Cambio de hora (marzo) y de año sin saltos raros
+    expect(cuantoFalta('2027-03-29', '2027-03-27')).toBe('En 2 días');
+    expect(cuantoFalta('2027-01-01', '2026-12-31')).toBe('Mañana');
+  });
+
+  it('horas en corto para el gráfico', () => {
+    expect([30, 60, 90, 150, 125].map(horasCortas)).toEqual(['30 min', '1 h', '1,5 h', '2,5 h', '2,1 h']);
+  });
+
+  it('iniciales del cliente', () => {
+    expect(['Joyería Mabel', 'Bar Nou', 'Clínica Dental Ruzafa', 'Saó', 'Casa de la Paella', '  ', 'élite estudio'].map(iniciales)).toEqual([
+      'JM',
+      'BN',
+      'CD',
+      'SA',
+      'CP',
+      '?',
+      'ÉE',
+    ]);
+  });
+
+  it('texto oscuro sobre los colores claros y blanco sobre los oscuros', () => {
+    expect(textoSobre('#f6bf26')).toBe('#1f1b18');
+    expect(textoSobre('#33b679')).toBe('#1f1b18');
+    expect(textoSobre('#3f51b5')).toBe('#ffffff');
+    expect(textoSobre('#6e1414')).toBe('#ffffff');
+    expect(textoSobre('no es un color')).toBe('#ffffff');
   });
 });

@@ -9,8 +9,9 @@ import { useAviso } from '../componentes/Avisos';
 import { Vacio } from '../componentes/comunes';
 import { hoyISO } from '../logica/fechas';
 import { normalizar } from '../logica/util';
-import { formatoMinutos, packPorDefecto, proyectoAbierto, suma } from '../logica/web';
-import { BarraPack, colorDe, useEstadosPacks } from './comunesWeb';
+import { formatoMinutos, ordenarFechas, packPorDefecto, proyectoAbierto, suma } from '../logica/web';
+import { ChipFecha, colorDe, TextoBateria, useEstadosPacks, useProyectosPorId } from './comunesWeb';
+import { Bateria, Monograma } from './visual';
 import { FormularioClienteWeb, nuevoClienteWeb } from './Formularios';
 
 /** Clientes de la parte web. */
@@ -18,6 +19,7 @@ export function PantallaClientesWeb() {
   const { datos } = useDatos();
   const ir = useIr();
   const packs = useEstadosPacks();
+  const proyectos = useProyectosPorId();
   const { archivar, eliminar } = useAccionesClienteWeb();
   const [editando, setEditando] = useState<ClienteWeb | null>(null);
   const [verArchivados, setVerArchivados] = usePorSesion('web:clientes:archivados', false);
@@ -78,21 +80,15 @@ export function PantallaClientesWeb() {
             const suyos = datos.packs.filter((k) => k.clienteId === c.id).sort((a, b) => b.compradoEn.localeCompare(a.compradoEn));
             const pack = packPorDefecto(c.id, suyos, datos.tiempos, hoy) ?? suyos[0];
             const mes = suma(datos.tiempos.filter((t) => t.clienteId === c.id && t.fecha.slice(0, 7) === hoy.slice(0, 7)));
+            const proxima = ordenarFechas(datos.fechasWeb.filter((f) => f.clienteId === c.id && !f.hecho))[0];
+            const estado = pack ? packs.get(pack.id)! : null;
             return (
-              <article key={c.id} className="tarjeta tarjeta-cliente" style={colorDe(c)} onClick={() => ir(`/web/clientes/${c.id}`)}>
-                <div className="tarjeta-cliente-cabecera">
-                  <span className="punto-cliente" />
-                  <div className="tarjeta-cliente-nombre">
+              <article key={c.id} className="tarjeta tarjeta-cliente-web" style={colorDe(c)} onClick={() => ir(`/web/clientes/${c.id}`)}>
+                <div className="tarjeta-cliente-web-cabecera">
+                  <Monograma cliente={c} tam={46} />
+                  <div className="tarjeta-cliente-web-nombre">
                     <h2>{c.nombre}</h2>
-                    <span className="tenue">
-                      {[
-                        c.sector,
-                        abiertos ? `${abiertos} ${abiertos === 1 ? 'proyecto abierto' : 'proyectos abiertos'}` : 'Sin proyectos abiertos',
-                        mes ? `${formatoMinutos(mes)} este mes` : null,
-                      ]
-                        .filter(Boolean)
-                        .join(' · ')}
-                    </span>
+                    <span className="tenue">{c.sector || 'Cliente web'}</span>
                   </div>
                   <Menu
                     opciones={[
@@ -102,13 +98,32 @@ export function PantallaClientesWeb() {
                     ]}
                   />
                 </div>
-                {pack ? (
-                  <div className="tarjeta-cliente-pack">
-                    <span className="campo-etiqueta">{pack.nombre}</span>
-                    <BarraPack estado={packs.get(pack.id)!} />
+                <div className="datos-cliente-web">
+                  <span>
+                    <Icono nombre="navegador" tam={16} />
+                    <b>{abiertos}</b> {abiertos === 1 ? 'proyecto abierto' : 'proyectos abiertos'}
+                  </span>
+                  <span>
+                    <Icono nombre="reloj" tam={16} />
+                    <b>{mes ? formatoMinutos(mes) : '0 h'}</b> este mes
+                  </span>
+                </div>
+                {proxima && (
+                  <div className="tarjeta-proyecto-fechas">
+                    <ChipFecha fecha={proxima} hoy={hoy} proyecto={proxima.proyectoId ? proyectos.get(proxima.proyectoId) : undefined} />
+                  </div>
+                )}
+                {pack && estado ? (
+                  <div className={`tarjeta-cliente-web-pack nivel-${estado.nivel}`}>
+                    <Bateria estado={estado} />
+                    <span className="tarjeta-cliente-web-pack-nombre">{pack.nombre}</span>
+                    <TextoBateria estado={estado} />
                   </div>
                 ) : (
-                  <span className="tenue pequeno">Sin pack de horas</span>
+                  <div className="tarjeta-cliente-web-pack sin-pack">
+                    <Icono nombre="bateria" tam={20} />
+                    <span className="tarjeta-cliente-web-pack-nombre">Sin pack de horas</span>
+                  </div>
                 )}
               </article>
             );

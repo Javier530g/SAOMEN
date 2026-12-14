@@ -53,6 +53,8 @@ const TRAZOS = {
   cronometro: 'M12 21a8 8 0 1 0 0-16 8 8 0 0 0 0 16zM12 9.5V13l2.5 1.5M9.5 2.5h5M12 2.5V5M18.4 6.6l1.4-1.4',
   play: 'M8 5.5v13l10.5-6.5z',
   parar: 'M7 7h10v10H7z',
+  pausa: 'M9 6v12M15 6v12',
+  rayo: 'M13 3L5 13.5h6L10 21l8-10.5h-6z',
   navegador: 'M3 5h18v14H3zM3 9h18M6 7h.01M8.5 7h.01M11 7h.01',
   tienda: 'M5 8h14l-1.2 12H6.2zM9 10V7a3 3 0 0 1 6 0v3',
   landing: 'M5 3h14v18H5zM8 7h8M8 10.5h5M8 15h8v3H8z',

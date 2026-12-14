@@ -1,17 +1,29 @@
 import { useMemo, useState } from 'react';
 import { Link, Navigate, useNavigate, useParams } from 'react-router-dom';
 import { Atras, CON_ATRAS, useIr } from '../estado/Navegacion';
-import type { ClienteWeb, FechaWeb, PackHoras, ProyectoWeb } from '../modelo/tipos';
+import type { ClienteWeb, PackHoras, ProyectoWeb } from '../modelo/tipos';
 import { useDatos } from '../estado/DatosProvider';
 import { Icono } from '../componentes/Icono';
 import { Menu } from '../componentes/Menu';
 import { useConfirmar } from '../componentes/Modal';
 import { useAviso } from '../componentes/Avisos';
 import { TextoConEnlaces } from '../componentes/Enlaces';
-import { hoyISO, nombreMesCapital } from '../logica/fechas';
+import { nombreMesCapital } from '../logica/fechas';
 import { formatoMinutos, ordenarFechas, proyectoAbierto, suma } from '../logica/web';
 import { useWeb } from './EstadoWeb';
-import { BarraPack, colorDe, diaConMes, FilaFecha, FilaTiempo, TarjetaProyecto, useEstadosPacks, useMiembrosPorId, useProyectosPorId } from './comunesWeb';
+import {
+  colorDe,
+  diaConMes,
+  FilaTiempo,
+  LineaFechas,
+  TarjetaProyecto,
+  TextoBateria,
+  useClientesWebPorId,
+  useEstadosPacks,
+  useMiembrosPorId,
+  useProyectosPorId,
+} from './comunesWeb';
+import { Bateria, Monograma } from './visual';
 import { FormularioClienteWeb, FormularioPack, FormularioProyecto, nuevoPack, nuevoProyecto } from './Formularios';
 import { useAccionesClienteWeb } from './ClientesWeb';
 import { ORDEN_ESTADO_PROYECTO } from './catalogoWeb';
@@ -37,6 +49,7 @@ function Cliente({ cliente: c }: { cliente: ClienteWeb }) {
   const aviso = useAviso();
   const miembros = useMiembrosPorId();
   const proyectosPorId = useProyectosPorId();
+  const clientesPorId = useClientesWebPorId();
   const estados = useEstadosPacks();
   const { archivar, eliminar } = useAccionesClienteWeb();
   const [editando, setEditando] = useState<ClienteWeb | null>(null);
@@ -44,7 +57,6 @@ function Cliente({ cliente: c }: { cliente: ClienteWeb }) {
   const [pack, setPack] = useState<PackHoras | null>(null);
   const [verEntregados, setVerEntregados] = useState(false);
   const [todosLosMeses, setTodosLosMeses] = useState(false);
-  const hoy = hoyISO();
   const redes = c.clienteRedesId ? datos.clientes.find((x) => x.id === c.clienteRedesId) : undefined;
 
   const proyectos = useMemo(
@@ -90,28 +102,13 @@ function Cliente({ cliente: c }: { cliente: ClienteWeb }) {
     aviso('Pack eliminado');
   }
 
-  const fila = (f: FechaWeb) => (
-    <FilaFecha
-      key={f.id}
-      fecha={f}
-      cliente={c}
-      proyecto={f.proyectoId ? proyectosPorId.get(f.proyectoId) : undefined}
-      mostrarCliente={false}
-      miembro={f.responsable ? miembros.get(f.responsable) : undefined}
-      dia={f.fecha === hoy ? 'Hoy' : diaConMes(f.fecha)}
-      onMarcar={() => acciones.guardarWeb('fechasWeb', { ...f, hecho: !f.hecho })}
-      onAbrir={() => abrirFecha({ id: f.id })}
-    />
-  );
-
   return (
     <div className="pantalla" style={colorDe(c)}>
       <header className="cabecera cabecera-cliente">
         <Atras alternativa="/web/clientes" />
+        <Monograma cliente={c} tam={46} />
         <div className="cabecera-cliente-nombre">
-          <h1>
-            <span className="punto-cliente" /> {c.nombre}
-          </h1>
+          <h1>{c.nombre}</h1>
           <span className="tenue pequeno">
             {[c.sector, !c.activo && 'Archivado'].filter(Boolean).join(' · ') || 'Cliente web'}
             {redes && (
@@ -194,7 +191,7 @@ function Cliente({ cliente: c }: { cliente: ClienteWeb }) {
               return (
                 <div key={k.id} className={`pack nivel-${e.nivel}`}>
                   <div className="pack-cabecera">
-                    <Icono nombre="bateria" tam={20} />
+                    <Bateria estado={e} grande />
                     <div className="pack-nombre">
                       <b>{k.nombre}</b>
                       <span className="tenue pequeno">
@@ -202,6 +199,7 @@ function Cliente({ cliente: c }: { cliente: ClienteWeb }) {
                         {k.caducaEn && ` · caduca el ${diaConMes(k.caducaEn).toLowerCase()}`}
                       </span>
                     </div>
+                    <TextoBateria estado={e} />
                     <Menu
                       opciones={[
                         { texto: 'Editar pack', icono: 'editar', alPulsar: () => setPack(k) },
@@ -209,7 +207,6 @@ function Cliente({ cliente: c }: { cliente: ClienteWeb }) {
                       ]}
                     />
                   </div>
-                  <BarraPack estado={e} />
                   {k.notas.trim() && <p className="tenue pequeno">{k.notas}</p>}
                 </div>
               );
@@ -224,7 +221,18 @@ function Cliente({ cliente: c }: { cliente: ClienteWeb }) {
               <Icono nombre="mas" tam={16} /> Añadir fecha
             </button>
           </header>
-          {fechas.length === 0 ? <p className="tenue pequeno">Nada pendiente.</p> : <div className="hoy-lista">{fechas.map(fila)}</div>}
+          {fechas.length === 0 ? (
+            <p className="tenue pequeno">Nada pendiente.</p>
+          ) : (
+            <LineaFechas
+              fechas={fechas}
+              clientes={clientesPorId}
+              proyectos={proyectosPorId}
+              mostrarCliente={false}
+              onMarcar={(f) => acciones.guardarWeb('fechasWeb', { ...f, hecho: !f.hecho })}
+              onAbrir={(f) => abrirFecha({ id: f.id })}
+            />
+          )}
         </section>
 
         <section className="tarjeta web-bloque">

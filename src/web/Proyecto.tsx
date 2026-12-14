@@ -2,20 +2,26 @@ import { useMemo, useState } from 'react';
 import { Navigate, useParams } from 'react-router-dom';
 import { Atras } from '../estado/Navegacion';
 import type { EstadoProyecto, FechaWeb, ProyectoWeb } from '../modelo/tipos';
-import { ESTADOS_PROYECTO } from '../modelo/tipos';
 import { useDatos } from '../estado/DatosProvider';
 import { Icono } from '../componentes/Icono';
 import { Menu } from '../componentes/Menu';
 import { useConfirmar } from '../componentes/Modal';
 import { useAviso } from '../componentes/Avisos';
 import { EnlacesDelTexto, TextoConEnlaces } from '../componentes/Enlaces';
-import { formatoMinutos, minutosDeHoras, ordenarFechas, suma } from '../logica/web';
+import { hoyISO } from '../logica/fechas';
+import { cuantoFalta, entregaDe, formatoMinutos, minutosDeHoras, ordenarFechas, suma } from '../logica/web';
+import { Inicial } from '../componentes/Equipo';
 import { useWeb } from './EstadoWeb';
-import { BarraHoras, colorDe, diaConMes, EnlaceClienteWeb, FilaFecha, FilaTiempo, useMiembrosPorId } from './comunesWeb';
+import { colorDe, diaConMes, EnlaceClienteWeb, FilaTiempo, LineaFechas, useClientesWebPorId, useMiembrosPorId, useProyectosPorId } from './comunesWeb';
 import { FormularioProyecto } from './Formularios';
-import { ETIQUETA_ESTADO_PROYECTO, ETIQUETA_TIPO_PROYECTO, ICONO_PROYECTO } from './catalogoWeb';
+import { ETIQUETA_ESTADO_PROYECTO, ETIQUETA_TIPO_PROYECTO } from './catalogoWeb';
+import { AnilloHoras, IconoProyecto, SelectorEstadoProyecto } from './visual';
 
-/** Un proyecto: su estado, sus fechas, el tiempo dedicado y sus notas. */
+/**
+ * Un proyecto: arriba, el anillo de horas y los pasos (se tocan para cambiar
+ * el estado); debajo, sus fechas en una línea de tiempo, el tiempo dedicado
+ * y sus notas.
+ */
 export function PantallaProyecto() {
   const { id } = useParams();
   const { datos } = useDatos();
@@ -30,6 +36,9 @@ function Proyecto({ proyecto: p }: { proyecto: ProyectoWeb }) {
   const confirmar = useConfirmar();
   const aviso = useAviso();
   const miembros = useMiembrosPorId();
+  const clientes = useClientesWebPorId();
+  const proyectos = useProyectosPorId();
+  const hoy = hoyISO();
   const [editando, setEditando] = useState<ProyectoWeb | null>(null);
   const [verHechas, setVerHechas] = useState(false);
   const cliente = datos.clientesWeb.find((c) => c.id === p.clienteId);
@@ -46,6 +55,13 @@ function Proyecto({ proyecto: p }: { proyecto: ProyectoWeb }) {
     [datos.tiempos, p.id],
   );
   const usados = suma(tiempos);
+  const total = p.horasPrevistas === null ? null : minutosDeHoras(p.horasPrevistas);
+  const entrega = entregaDe(p.id, datos.fechasWeb);
+  const porPersona = useMemo(() => {
+    const m = new Map<string, number>();
+    for (const t of tiempos) if (t.persona) m.set(t.persona, (m.get(t.persona) ?? 0) + t.minutos);
+    return [...m].filter(([id]) => miembros.has(id)).sort((a, b) => b[1] - a[1]);
+  }, [tiempos, miembros]);
   const cronoAqui = crono?.proyectoId === p.id;
 
   function cambiarEstado(estado: EstadoProyecto) {
@@ -73,17 +89,15 @@ function Proyecto({ proyecto: p }: { proyecto: ProyectoWeb }) {
   }
 
   const marcar = (f: FechaWeb) => acciones.guardarWeb('fechasWeb', { ...f, hecho: !f.hecho });
-  const fila = (f: FechaWeb) => (
-    <FilaFecha
-      key={f.id}
-      fecha={f}
-      cliente={cliente}
-      proyecto={p}
+  const linea = (fs: FechaWeb[]) => (
+    <LineaFechas
+      fechas={fs}
+      clientes={clientes}
+      proyectos={proyectos}
       mostrarCliente={false}
-      miembro={f.responsable ? miembros.get(f.responsable) : undefined}
-      dia={diaConMes(f.fecha)}
-      onMarcar={() => marcar(f)}
-      onAbrir={() => abrirFecha({ id: f.id })}
+      mostrarProyecto={false}
+      onMarcar={marcar}
+      onAbrir={(f) => abrirFecha({ id: f.id })}
     />
   );
 
@@ -91,13 +105,9 @@ function Proyecto({ proyecto: p }: { proyecto: ProyectoWeb }) {
     <div className="pantalla" style={colorDe(cliente)}>
       <header className="cabecera cabecera-cliente">
         <Atras alternativa="/web/proyectos" />
+        <IconoProyecto tipo={p.tipo} tam={44} />
         <div className="cabecera-cliente-nombre">
-          <h1>
-            <span className="cabecera-proyecto-icono">
-              <Icono nombre={ICONO_PROYECTO[p.tipo]} tam={22} />
-            </span>
-            {p.nombre}
-          </h1>
+          <h1>{p.nombre}</h1>
           <span className="tenue pequeno">
             {cliente && <EnlaceClienteWeb cliente={cliente} />}
             <span className="solo-ancho"> · {ETIQUETA_TIPO_PROYECTO[p.tipo]}</span>
@@ -116,20 +126,30 @@ function Proyecto({ proyecto: p }: { proyecto: ProyectoWeb }) {
         </div>
       </header>
 
-      <div className="chips-filtro estado-proyecto" role="radiogroup" aria-label="Estado del proyecto">
-        {ESTADOS_PROYECTO.map((s) => (
-          <button
-            key={s}
-            role="radio"
-            aria-checked={p.estado === s}
-            className={`chip-filtro ${p.estado === s ? 'activo' : ''} proyecto-${s}`}
-            onClick={() => cambiarEstado(s)}
-          >
-            <span className="estado-proyecto-punto" />
-            {ETIQUETA_ESTADO_PROYECTO[s]}
-          </button>
-        ))}
-      </div>
+      <section className="tarjeta panel-proyecto">
+        <div className="panel-proyecto-horas">
+          <AnilloHoras usados={usados} total={total} tam={84} grosor={3.5} />
+          <div className="panel-proyecto-cifras">
+            <b>{formatoMinutos(usados)}</b>
+            <span className={total !== null && usados > total ? 'pasado' : ''}>
+              {total === null
+                ? 'apuntadas, sin horas previstas'
+                : usados > total
+                  ? <>de {formatoMinutos(total)}: <span className="sin-corte">se ha pasado {formatoMinutos(usados - total)}</span></>
+                  : <>de {formatoMinutos(total)} previstas · <span className="sin-corte">quedan {formatoMinutos(total - usados)}</span></>}
+            </span>
+            {entrega && (
+              <span className={`panel-proyecto-entrega ${!entrega.hecho && entrega.fecha < hoy ? 'retrasada' : ''}`}>
+                <Icono nombre="entrega" tam={15} />
+                {entrega.hecho ? 'Entregado el ' : 'Entrega '}
+                <b>{entrega.hecho ? diaConMes(entrega.fecha).toLowerCase() : cuantoFalta(entrega.fecha, hoy).toLowerCase()}</b>
+                {!entrega.hecho && <> <span className="sin-corte">· {diaConMes(entrega.fecha).toLowerCase()}</span></>}
+              </span>
+            )}
+          </div>
+        </div>
+        <SelectorEstadoProyecto estado={p.estado} onCambiar={cambiarEstado} />
+      </section>
 
       <div className="web-detalle">
         <section className="tarjeta web-bloque">
@@ -142,15 +162,15 @@ function Proyecto({ proyecto: p }: { proyecto: ProyectoWeb }) {
           {fechas.length === 0 ? (
             <p className="tenue pequeno">Sin fechas. Añade la entrega y las revisiones para verlas en el calendario.</p>
           ) : (
-            <div className="hoy-lista">
-              {pendientes.map(fila)}
+            <>
+              {pendientes.length > 0 ? linea(pendientes) : <p className="tenue pequeno">Todo hecho.</p>}
               {hechas.length > 0 && (
                 <button className="boton boton-suave boton-pequeno hoy-ver-mas" onClick={() => setVerHechas((v) => !v)}>
                   {verHechas ? 'Ocultar las hechas' : `Ver las hechas (${hechas.length})`}
                 </button>
               )}
-              {verHechas && hechas.map(fila)}
-            </div>
+              {verHechas && linea(hechas)}
+            </>
           )}
         </section>
 
@@ -171,7 +191,15 @@ function Proyecto({ proyecto: p }: { proyecto: ProyectoWeb }) {
               </button>
             </div>
           </header>
-          <BarraHoras usados={usados} total={p.horasPrevistas === null ? null : minutosDeHoras(p.horasPrevistas)} />
+          {porPersona.length > 1 && (
+            <div className="tiempo-personas">
+              {porPersona.map(([id, min]) => (
+                <span key={id} className="tiempo-persona">
+                  <Inicial miembro={miembros.get(id)!} /> {formatoMinutos(min)}
+                </span>
+              ))}
+            </div>
+          )}
           {tiempos.length === 0 ? (
             <p className="tenue pequeno">Aún no hay tiempo apuntado.</p>
           ) : (

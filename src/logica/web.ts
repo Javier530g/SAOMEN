@@ -1,5 +1,5 @@
 import type { EstadoProyecto, FechaISO, FechaWeb, Id, PackHoras, RegistroTiempo } from '../modelo/tipos';
-import { diaSemana, sumarDias } from './fechas';
+import { diaSemana, partesFecha, sumarDias } from './fechas';
 
 /**
  * Cálculos de la parte web: horas de los packs, tiempo de los proyectos y
@@ -125,4 +125,61 @@ export function proximaFecha(proyectoId: Id, fechas: FechaWeb[]): FechaWeb | nul
 export function entregaDe(proyectoId: Id, fechas: FechaWeb[]): FechaWeb | null {
   const entregas = ordenarFechas(fechas.filter((f) => f.proyectoId === proyectoId && f.tipo === 'entrega'));
   return entregas.find((f) => !f.hecho) ?? entregas[entregas.length - 1] ?? null;
+}
+
+// ---------- Para dibujar ----------
+
+const dia = (f: FechaISO) => {
+  const [a, m, d] = partesFecha(f);
+  return Date.UTC(a, m - 1, d) / 86_400_000;
+};
+
+/** Días de `desde` a `hasta` (negativo si `hasta` ya pasó). */
+export const diasEntre = (desde: FechaISO, hasta: FechaISO) => Math.round(dia(hasta) - dia(desde));
+
+/** «Hoy», «Mañana», «Ayer», «En 3 días», «Hace 2 días», «En 3 semanas», «En 2 meses». */
+export function cuantoFalta(fecha: FechaISO, hoy: FechaISO): string {
+  const n = diasEntre(hoy, fecha);
+  if (n === 0) return 'Hoy';
+  if (n === 1) return 'Mañana';
+  if (n === -1) return 'Ayer';
+  if (n < 0) return `Hace ${-n} días`;
+  if (n < 14) return `En ${n} días`;
+  if (n < 60) return `En ${Math.round(n / 7)} semanas`;
+  return `En ${Math.round(n / 30)} meses`;
+}
+
+/** Horas en corto para el gráfico: «45 min», «2 h», «2,5 h». */
+export function horasCortas(minutos: number): string {
+  if (minutos < 60) return `${minutos} min`;
+  return `${(Math.round((minutos / 60) * 10) / 10).toString().replace('.', ',')} h`;
+}
+
+const PALABRAS_MENORES = new Set(['de', 'del', 'la', 'el', 'los', 'las', 'y', 'e', 'i', 'l', 'd', '&']);
+const esLetra = (c: string) => /[\p{L}\p{N}]/u.test(c);
+
+/** Iniciales de un cliente para su círculo: «Joyería Mabel» → «JM», «Saó» → «SA». */
+export function iniciales(nombre: string): string {
+  const palabras = nombre.trim().split(/[\s\-·.]+/).filter((w) => [...w].some(esLetra));
+  const buenas = palabras.filter((w) => !PALABRAS_MENORES.has(w.toLowerCase()));
+  const lista = buenas.length ? buenas : palabras;
+  if (!lista.length) return '?';
+  const letras = (w: string) => [...w].filter(esLetra);
+  const res = lista.length === 1 ? letras(lista[0]).slice(0, 2).join('') : letras(lista[0])[0] + letras(lista[1])[0];
+  return res.toLocaleUpperCase('es');
+}
+
+/**
+ * Color del texto sobre el color de un cliente: blanco salvo en los claros
+ * (amarillo, verde…), donde se lee mejor oscuro.
+ */
+export function textoSobre(color: string): string {
+  const m = /^#?([0-9a-f]{6})$/i.exec(color.trim());
+  if (!m) return '#ffffff';
+  const n = parseInt(m[1], 16);
+  const [r, g, b] = [(n >> 16) & 255, (n >> 8) & 255, n & 255].map((v) => {
+    const c = v / 255;
+    return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
+  });
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b > 0.3 ? '#1f1b18' : '#ffffff';
 }

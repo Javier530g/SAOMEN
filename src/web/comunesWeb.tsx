@@ -1,4 +1,4 @@
-import { useMemo, type CSSProperties, type ReactNode } from 'react';
+import { useMemo, type CSSProperties } from 'react';
 import { Link } from 'react-router-dom';
 import type { ClienteWeb, EstadoProyecto, FechaWeb, Id, MiembroEquipo, PackHoras, ProyectoWeb, RegistroTiempo } from '../modelo/tipos';
 import { useDatos } from '../estado/DatosProvider';
@@ -7,8 +7,9 @@ import { Icono } from '../componentes/Icono';
 import { Inicial } from '../componentes/Equipo';
 import { useRecienActivado } from '../componentes/animaciones';
 import { DIAS_SEMANA_CORTOS, MESES, diaSemana, hoyISO, partesFecha } from '../logica/fechas';
-import { entregaDe, estadoPack, formatoMinutos, minutosDeHoras, proximaFecha, suma, type EstadoPack } from '../logica/web';
-import { ETIQUETA_ESTADO_PROYECTO, ETIQUETA_TIPO_FECHA, ETIQUETA_TIPO_PROYECTO, ICONO_FECHA, ICONO_PROYECTO } from './catalogoWeb';
+import { cuantoFalta, entregaDe, estadoPack, formatoMinutos, minutosDeHoras, proximaFecha, suma, type EstadoPack } from '../logica/web';
+import { AnilloHoras, IconoProyecto, PasosProyecto } from './visual';
+import { ETIQUETA_ESTADO_PROYECTO, ETIQUETA_TIPO_FECHA, ETIQUETA_TIPO_PROYECTO, ICONO_FECHA } from './catalogoWeb';
 
 /** Piezas que se repiten en las pantallas de la parte web. */
 
@@ -58,85 +59,33 @@ export function EtiquetaProyecto({ estado }: { estado: EstadoProyecto }) {
   return <span className={`etiqueta-proyecto proyecto-${estado}`}>{ETIQUETA_ESTADO_PROYECTO[estado]}</span>;
 }
 
+/** Fecha en una pastilla: icono, qué es y cuánto falta (en rojo si ya pasó). */
+export function ChipFecha({ fecha, hoy, proyecto }: { fecha: FechaWeb; hoy: string; proyecto?: ProyectoWeb }) {
+  const retrasada = !fecha.hecho && fecha.fecha < hoy;
+  return (
+    <span className={`chip-fecha ${retrasada ? 'retrasada' : ''} ${fecha.fecha === hoy ? 'es-hoy' : ''}`} title={diaConMes(fecha.fecha)}>
+      <Icono nombre={ICONO_FECHA[fecha.tipo]} tam={14} />
+      <span className="chip-fecha-texto">{tituloFecha(fecha, proyecto)}</span>
+      <b>
+        {cuantoFalta(fecha.fecha, hoy).toLowerCase()}
+        {fecha.fecha === hoy && fecha.hora ? ` · ${fecha.hora}` : ''}
+      </b>
+    </span>
+  );
+}
+
 /**
- * Horas usadas frente a las previstas (proyecto) o compradas (pack). Sin
- * total, solo el tiempo apuntado. Si se pasa, la barra se pone en rojo.
+ * Tarjeta de un proyecto: el icono de su tipo en el color del cliente, el
+ * anillo de horas, por qué paso va y lo próximo que tiene. Con `arrastrable`,
+ * se puede llevar a otra columna del tablero (escritorio).
  */
-export function BarraHoras({
-  usados,
-  total,
-  texto,
-  aviso = false,
-}: {
-  usados: number;
-  total: number | null;
-  /** Lo que se lee debajo; por defecto «X de Y». */
-  texto?: ReactNode;
-  aviso?: boolean;
-}) {
-  const pasado = total !== null && usados > total;
-  const pct = total ? Math.min(100, (usados / total) * 100) : 0;
-  return (
-    <div className={`barra-horas ${pasado ? 'pasada' : aviso ? 'con-aviso' : ''}`}>
-      {total !== null && (
-        <div className="barra-horas-pista" role="img" aria-label={`${Math.round((usados / (total || 1)) * 100)} % usado`}>
-          <span style={{ transform: `scaleX(${pct / 100})` }} />
-        </div>
-      )}
-      <span className="barra-horas-texto">
-        {texto ??
-          (total === null ? (
-            <>
-              <b>{formatoMinutos(usados)}</b> apuntadas
-            </>
-          ) : (
-            <>
-              <b>{formatoMinutos(usados)}</b> de {formatoMinutos(total)}
-              {pasado && <span className="barra-horas-pasado"> · se ha pasado {formatoMinutos(usados - total)}</span>}
-            </>
-          ))}
-      </span>
-    </div>
-  );
-}
-
-/** Lo que queda de un pack, en palabras. */
-export function textoPack(e: EstadoPack): ReactNode {
-  if (e.nivel === 'agotado') {
-    return e.quedan < 0 ? (
-      <>
-        <b>Agotado</b> · se ha pasado {formatoMinutos(-e.quedan)}
-      </>
-    ) : (
-      <b>Agotado</b>
-    );
-  }
-  return (
-    <>
-      Quedan <b>{formatoMinutos(e.quedan)}</b> de {formatoMinutos(e.total)}
-      {e.nivel === 'caducado' && <span className="barra-horas-pasado"> · caducado</span>}
-    </>
-  );
-}
-
-export function BarraPack({ estado }: { estado: EstadoPack }) {
-  return (
-    <BarraHoras
-      usados={estado.usados}
-      total={estado.total}
-      texto={textoPack(estado)}
-      aviso={estado.nivel !== 'ok'}
-    />
-  );
-}
-
-/** Tarjeta de un proyecto: estado, la próxima fecha y las horas. */
 export function TarjetaProyecto({
   proyecto,
   cliente,
   fechas,
   tiempos,
   mostrarCliente = true,
+  arrastrable = false,
   onAbrir,
 }: {
   proyecto: ProyectoWeb;
@@ -144,43 +93,165 @@ export function TarjetaProyecto({
   fechas: FechaWeb[];
   tiempos: RegistroTiempo[];
   mostrarCliente?: boolean;
+  arrastrable?: boolean;
   onAbrir: () => void;
 }) {
   const hoy = hoyISO();
   const usados = suma(tiempos.filter((t) => t.proyectoId === proyecto.id));
+  const total = proyecto.horasPrevistas === null ? null : minutosDeHoras(proyecto.horasPrevistas);
   const proxima = proximaFecha(proyecto.id, fechas);
   const entrega = entregaDe(proyecto.id, fechas);
+  const abierto = proyecto.estado !== 'entregado';
+  const verEntrega = !!entrega && entrega.id !== proxima?.id && !entrega.hecho;
   return (
-    <article className="tarjeta tarjeta-proyecto" style={colorDe(cliente)} onClick={onAbrir}>
+    <article
+      className={`tarjeta tarjeta-proyecto proyecto-${proyecto.estado}`}
+      style={colorDe(cliente)}
+      onClick={onAbrir}
+      draggable={arrastrable || undefined}
+      onDragStart={
+        arrastrable
+          ? (e) => {
+              e.dataTransfer.setData(TIPO_ARRASTRE_PROYECTO, proyecto.id);
+              e.dataTransfer.effectAllowed = 'move';
+            }
+          : undefined
+      }
+    >
       <div className="tarjeta-proyecto-cabecera">
-        <span className="tarjeta-proyecto-icono" title={ETIQUETA_TIPO_PROYECTO[proyecto.tipo]}>
-          <Icono nombre={ICONO_PROYECTO[proyecto.tipo]} tam={20} />
-        </span>
+        <IconoProyecto tipo={proyecto.tipo} tam={42} />
         <div className="tarjeta-proyecto-nombre">
           <h3>{proyecto.nombre}</h3>
           <span className="tenue">
             {[mostrarCliente ? cliente?.nombre : null, ETIQUETA_TIPO_PROYECTO[proyecto.tipo]].filter(Boolean).join(' · ')}
           </span>
         </div>
-        <EtiquetaProyecto estado={proyecto.estado} />
+        <AnilloHoras usados={usados} total={total} tam={46} />
       </div>
-      {proyecto.estado !== 'entregado' && (proxima || entrega) && (
+      <div className="tarjeta-proyecto-estado">
+        <PasosProyecto estado={proyecto.estado} />
+        <span className="tarjeta-proyecto-estado-texto">{ETIQUETA_ESTADO_PROYECTO[proyecto.estado]}</span>
+        <span className={`tarjeta-proyecto-horas ${total !== null && usados > total ? 'pasada' : ''}`}>
+          {total === null ? formatoMinutos(usados) : `${formatoMinutos(usados)} de ${formatoMinutos(total)}`}
+        </span>
+      </div>
+      {abierto && (proxima || verEntrega) && (
         <div className="tarjeta-proyecto-fechas">
-          {proxima && (
-            <span className={proxima.fecha < hoy ? 'retrasada' : ''}>
-              <Icono nombre={ICONO_FECHA[proxima.tipo]} tam={15} />
-              {proxima.fecha === hoy ? 'Hoy' : diaConMes(proxima.fecha)} · {tituloFecha(proxima)}
-            </span>
-          )}
-          {entrega && entrega.id !== proxima?.id && !entrega.hecho && (
-            <span>
-              <Icono nombre="entrega" tam={15} /> Entrega {diaConMes(entrega.fecha).toLowerCase()}
-            </span>
-          )}
+          {proxima && <ChipFecha fecha={proxima} hoy={hoy} />}
+          {verEntrega && <ChipFecha fecha={entrega} hoy={hoy} />}
         </div>
       )}
-      <BarraHoras usados={usados} total={proyecto.horasPrevistas === null ? null : minutosDeHoras(proyecto.horasPrevistas)} />
     </article>
+  );
+}
+
+/** Lo que lleva la tarjeta de un proyecto al arrastrarla (tablero de proyectos). */
+export const TIPO_ARRASTRE_PROYECTO = 'application/x-saomen-proyecto';
+
+/**
+ * Fechas en una línea de tiempo: el punto de cada una se toca para marcarla
+ * hecha y el resto abre su ficha. Las retrasadas, en rojo; la de hoy, resaltada.
+ */
+export function LineaFechas({
+  fechas,
+  clientes,
+  proyectos,
+  mostrarCliente = true,
+  mostrarProyecto = true,
+  onMarcar,
+  onAbrir,
+}: {
+  fechas: FechaWeb[];
+  clientes: Map<Id, ClienteWeb>;
+  proyectos: Map<Id, ProyectoWeb>;
+  mostrarCliente?: boolean;
+  mostrarProyecto?: boolean;
+  onMarcar: (f: FechaWeb) => void;
+  onAbrir: (f: FechaWeb) => void;
+}) {
+  const hoy = hoyISO();
+  return (
+    <ol className="linea-fechas">
+      {fechas.map((f) => (
+        <ItemLinea
+          key={f.id}
+          fecha={f}
+          hoy={hoy}
+          cliente={clientes.get(f.clienteId)}
+          proyecto={f.proyectoId ? proyectos.get(f.proyectoId) : undefined}
+          mostrarCliente={mostrarCliente}
+          mostrarProyecto={mostrarProyecto}
+          onMarcar={() => onMarcar(f)}
+          onAbrir={() => onAbrir(f)}
+        />
+      ))}
+    </ol>
+  );
+}
+
+function ItemLinea({
+  fecha: f,
+  hoy,
+  cliente,
+  proyecto,
+  mostrarCliente,
+  mostrarProyecto,
+  onMarcar,
+  onAbrir,
+}: {
+  fecha: FechaWeb;
+  hoy: string;
+  cliente?: ClienteWeb;
+  proyecto?: ProyectoWeb;
+  mostrarCliente: boolean;
+  mostrarProyecto: boolean;
+  onMarcar: () => void;
+  onAbrir: () => void;
+}) {
+  const recien = useRecienActivado(f.hecho);
+  const titulo = tituloFecha(f, proyecto);
+  const retrasada = !f.hecho && f.fecha < hoy;
+  const meta = [mostrarCliente ? cliente?.nombre : null, mostrarProyecto && f.titulo.trim() ? proyecto?.nombre : null, ETIQUETA_TIPO_FECHA[f.tipo]]
+    .filter(Boolean)
+    .join(' · ');
+  const marcar = f.hecho ? 'Marcar pendiente' : 'Marcar como hecha';
+  return (
+    <li
+      className={`linea-fecha ${f.hecho ? 'hecha' : ''} ${retrasada ? 'retrasada' : ''} ${f.fecha === hoy ? 'es-hoy' : ''} ${recien ? 'linea-celebra' : ''}`}
+      style={colorDe(cliente)}
+    >
+      <button className="linea-fecha-punto" onClick={onMarcar} aria-label={`${marcar}: ${titulo}`} title={marcar}>
+        <Icono nombre="check" tam={14} />
+      </button>
+      <button className="linea-fecha-cuerpo" onClick={onAbrir}>
+        <span className="linea-fecha-cuando">
+          <b>{cuantoFalta(f.fecha, hoy)}</b> · {diaConMes(f.fecha)}
+          {f.hora && ` · ${f.hora}`}
+        </span>
+        <span className="linea-fecha-titulo">
+          <Icono nombre={ICONO_FECHA[f.tipo]} tam={16} />
+          <span>{titulo}</span>
+        </span>
+        {meta && <span className="linea-fecha-meta">{meta}</span>}
+      </button>
+    </li>
+  );
+}
+
+/** Lo que queda de un pack, en corto: «9 h 15 min» y debajo «de 10 h». */
+export function TextoBateria({ estado }: { estado: EstadoPack }) {
+  if (estado.nivel === 'agotado')
+    return (
+      <span className="texto-bateria">
+        <b>Agotado</b>
+        <span>{estado.quedan < 0 ? `+${formatoMinutos(-estado.quedan)}` : `de ${formatoMinutos(estado.total)}`}</span>
+      </span>
+    );
+  return (
+    <span className="texto-bateria">
+      <b>{formatoMinutos(estado.quedan)}</b>
+      <span>{estado.nivel === 'caducado' ? 'caducado' : `quedan de ${formatoMinutos(estado.total)}`}</span>
+    </span>
   );
 }
 
