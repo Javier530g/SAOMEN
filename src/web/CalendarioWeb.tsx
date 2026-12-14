@@ -1,6 +1,6 @@
 import { useMemo, useRef, useState, type TouchEvent } from 'react';
 import type { ClienteWeb, FechaISO, FechaWeb, Id, ProyectoWeb } from '../modelo/tipos';
-import { Atras } from '../estado/Navegacion';
+import { Atras, useDiaDeLlegada } from '../estado/Navegacion';
 import { useDatos } from '../estado/DatosProvider';
 import { useTrabajo } from '../estado/Trabajo';
 import { Icono } from '../componentes/Icono';
@@ -150,7 +150,10 @@ function CalendarioMovil(p: Props) {
   const { acciones } = useDatos();
   const { abrirFecha } = useWeb();
   const hoy = hoyISO();
-  const [elegido, setElegido] = useState<FechaISO>(() => (mesDeFecha(hoy) === p.mes ? hoy : `${p.mes}-01`));
+  const llegada = useDiaDeLlegada();
+  const [elegido, setElegido] = useState<FechaISO>(() =>
+    llegada && mesDeFecha(llegada) === p.mes ? llegada : mesDeFecha(hoy) === p.mes ? hoy : `${p.mes}-01`,
+  );
   const dia = mesDeFecha(elegido) === p.mes ? elegido : mesDeFecha(hoy) === p.mes ? hoy : `${p.mes}-01`;
   const toque = useRef<{ x: number; y: number } | null>(null);
   const rejilla = useRef<HTMLDivElement>(null);

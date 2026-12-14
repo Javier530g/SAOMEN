@@ -24,6 +24,8 @@ interface EstadoNavegacion {
   atras?: boolean;
   /** Mes en el que se abre la página. Se aplica junto con el cambio de página. */
   mes?: Mes;
+  /** Día que se elige al llegar (el calendario web en el móvil). */
+  dia?: string;
 }
 
 interface Recuerdo {
@@ -115,10 +117,15 @@ export function MemoriaNavegacion() {
 export function useIr() {
   const navigate = useNavigate();
   return useCallback(
-    (ruta: string, mes?: Mes) =>
-      conTransicion(() => navigate(ruta, { state: { atras: true, mes } satisfies EstadoNavegacion }), 'adelante'),
+    (ruta: string, mes?: Mes, dia?: string) =>
+      conTransicion(() => navigate(ruta, { state: { atras: true, mes, dia } satisfies EstadoNavegacion }), 'adelante'),
     [navigate],
   );
+}
+
+/** Día con el que se llegó a la página (ver `useIr`), si lo hay. */
+export function useDiaDeLlegada(): string | undefined {
+  return (useLocation().state as EstadoNavegacion | null)?.dia;
 }
 
 /** Estado para un `<Link>`: la página de destino muestra la flecha para volver. */
