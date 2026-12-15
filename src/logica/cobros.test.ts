@@ -12,6 +12,7 @@ import {
   claveCliente,
   claveDeCobro,
   clientesDeCobros,
+  conCuotas,
   conPlazo,
   cuotaEn,
   cuotaFinal,
@@ -226,6 +227,34 @@ describe('cuotas mensuales', () => {
     expect(cambiarCuota(mensual(), '2027-01', 30000).tramos).toEqual([{ desde: '2026-10', cuota: 30000 }]);
     // Dejar de cobrar.
     expect(cuotaFinal(cambiarCuota(mensual(), '2027-01', 0))).toBe(0);
+  });
+
+  it('con otro día de cobro, las cuotas ya apuntadas vencen el día nuevo', () => {
+    const c = mensual();
+    const [oct] = plazosDe(c, '2026-12');
+    const facturada = conPlazo(c, { ...oct, facturado: true });
+    const otroDia = conCuotas(facturada, facturada.tramos, 31);
+    expect(otroDia.dia).toBe(31);
+    // Octubre tiene 31 días; noviembre, 30.
+    expect(plazosDe(otroDia, '2026-11').map((p) => p.fecha)).toEqual(['2026-10-31', '2026-11-30']);
+    expect(otroDia.plazos[0].facturado).toBe(true);
+  });
+
+  it('un mes que deja de cobrarse con algo pagado se queda en lo pagado (no sale como deuda)', () => {
+    const c = mensual();
+    const [oct] = plazosDe(c, '2026-12');
+    const medio = conPlazo(c, { ...oct, pagos: [{ fecha: '2026-10-05', importe: 10000, metodo: null }] });
+    const sinOctubre = conCuotas(medio, [{ desde: '2026-11', cuota: 30000 }], 1);
+    const octubre = plazosDe(sinOctubre, '2026-12').find((p) => p.id === 'mes-2026-10')!;
+    expect(octubre.importe).toBe(10000);
+    expect(pendienteDe(octubre)).toBe(0);
+  });
+
+  it('«próximo» es lo siguiente que aún no ha vencido; «siguiente», lo primero sin cobrar', () => {
+    const c = cobro({ plazos: [plazo('a', '2026-12-01', 100), plazo('b', '2027-01-15', 100)] });
+    const r = resumenCobro(c, '2026-12-15');
+    expect(r.siguiente?.id).toBe('a');
+    expect(r.proximo?.id).toBe('b');
   });
 
   it('solo se guardan los meses con algo; al desmarcar, el mes vuelve a calcularse', () => {

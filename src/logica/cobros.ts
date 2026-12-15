@@ -12,6 +12,7 @@ import type {
   Plan,
   PlanVisto,
   Plazo,
+  TramoCuota,
 } from '../modelo/tipos';
 import { diasDelMes, mesDeFecha, sumarMeses } from './fechas';
 import { ahora } from './util';
@@ -134,10 +135,22 @@ export function cambiarCuota(c: Cobro, desde: Mes, cuota: number): Cobro {
   const anterior = antes.length ? antes.reduce((a, b) => (b.desde > a.desde ? b : a)).cuota : 0;
   // Si cuesta lo mismo que antes, no hace falta apuntar el cambio.
   const tramos = anterior === cuota ? antes : [...antes, { desde, cuota }];
-  let res: Cobro = { ...c, tramos: tramos.sort((a, b) => a.desde.localeCompare(b.desde)) };
+  return conCuotas(c, tramos, c.dia);
+}
+
+/**
+ * El cobro mensual con otros precios o con otro día de cobro: las cuotas ya
+ * apuntadas pasan a valer lo nuevo y a vencer el día nuevo (lo pagado se
+ * queda; si no llega, falta la diferencia). Un mes que deja de cobrarse y
+ * tenía algo pagado se queda en lo pagado, para que no salga como deuda.
+ */
+export function conCuotas(c: Cobro, tramos: TramoCuota[], dia: number): Cobro {
+  let res: Cobro = { ...c, tramos: tramos.slice().sort((a, b) => a.desde.localeCompare(b.desde)), dia };
   for (const p of c.plazos) {
     const m = mesDeCuota(p.id);
-    if (m && m >= desde) res = conPlazo(res, { ...p, importe: cuotaEn(res, m) });
+    if (!m) continue;
+    const cuota = cuotaEn(res, m);
+    res = conPlazo(res, { ...p, importe: cuota > 0 ? cuota : Math.min(p.importe, cobradoDe(p)), fecha: fechaCuota(m, dia) });
   }
   return res;
 }
@@ -252,6 +265,8 @@ export interface ResumenCobro {
   deMas: number;
   /** El siguiente plazo sin cobrar (en los mensuales, también el del mes que viene). */
   siguiente: Plazo | null;
+  /** El siguiente sin cobrar que aún no ha vencido (lo retrasado ya se ve aparte). */
+  proximo: Plazo | null;
   /** Ya está todo cobrado y no queda nada por venir. */
   terminado: boolean;
 }
@@ -264,10 +279,12 @@ export function resumenCobro(c: Cobro, hoy: FechaISO): ResumenCobro {
   const deMas = ps.reduce((n, p) => n + Math.max(0, cobradoDe(p) - p.importe), 0);
   const pendiente = ps.reduce((n, p) => n + pendienteDe(p), 0);
   const retrasado = ps.filter((p) => p.fecha < hoy).reduce((n, p) => n + pendienteDe(p), 0);
-  const siguiente = (c.mensual ? plazosDe(c, sumarMeses(mes, 12)) : ps).find((p) => !estaCobrado(p)) ?? null;
+  const sinCobrar = (c.mensual ? plazosDe(c, sumarMeses(mes, 12)) : ps).filter((p) => !estaCobrado(p));
+  const siguiente = sinCobrar[0] ?? null;
+  const proximo = sinCobrar.find((p) => p.fecha >= hoy) ?? null;
   const porVenir = c.mensual && tramosOrdenados(c).some((t) => t.cuota > 0 && t.desde > mes);
   const sigue = c.mensual && (cuotaEn(c, mes) > 0 || porVenir);
-  return { total, cobrado, pendiente, retrasado, deMas, siguiente, terminado: !sigue && pendiente === 0 };
+  return { total, cobrado, pendiente, retrasado, deMas, siguiente, proximo, terminado: !sigue && pendiente === 0 };
 }
 
 /** Un plazo con su cobro, para las listas («Con retraso», «Este mes»…). */
