@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Atras } from '../estado/Navegacion';
 import type { Ajustes, CampoOpcional, TipoPieza } from '../modelo/tipos';
-import { CAMPOS_OPCIONALES, TIPOS_PIEZA } from '../modelo/tipos';
+import { CAMPOS_OPCIONALES, TIPOS_PIEZA, TIPOS_PROYECTO } from '../modelo/tipos';
 import { CAMPOS, ETIQUETA_TIPO } from '../modelo/catalogo';
 import { useClientesPorId, useDatos } from '../estado/DatosProvider';
 import { Modal, useConfirmar } from '../componentes/Modal';
@@ -18,7 +18,9 @@ import { decoracionNavidad, esTemporadaNavidad, setDecoracionNavidad } from '../
 import { useSesion } from '../estado/Acceso';
 import { RepositorioLocal } from '../datos/RepositorioLocal';
 import type { DatosApp } from '../modelo/tipos';
-import { useZonaDeInicio } from '../estado/Zona';
+import { useZonaDeInicio, ZONAS, type Zona } from '../estado/Zona';
+import { centimosDeTexto, textoDeCentimos } from '../logica/cobros';
+import { ETIQUETA_TIPO_PROYECTO } from '../web/catalogoWeb';
 
 const CLAVE_ULTIMA_COPIA = 'saomen:ultimaCopia';
 
@@ -34,6 +36,7 @@ export function PantallaAjustes() {
       <SeccionEquipo />
       <SeccionCampos />
       <SeccionObjetivos />
+      <SeccionTarifas />
       <SeccionFechas />
       {esTemporadaNavidad() && <SeccionNavidad />}
       <SeccionCopia />
@@ -291,6 +294,70 @@ function SeccionObjetivos() {
   );
 }
 
+// ---------- Precios de referencia (web) ----------
+
+/** Un precio que se guarda al salir del campo (vacío = sin precio). */
+function CampoTarifa({ etiqueta, valor, onGuardar }: { etiqueta: string; valor: number | null; onGuardar: (v: number | null) => void }) {
+  const [texto, setTexto] = useState(textoDeCentimos(valor));
+  const [previo, setPrevio] = useState(valor);
+  if (valor !== previo) {
+    setPrevio(valor);
+    setTexto(textoDeCentimos(valor));
+  }
+  const id = `tarifa-${etiqueta.toLowerCase().replace(/\W+/g, '-')}`;
+  const guardar = () => {
+    const c = texto.trim() ? centimosDeTexto(texto) : null;
+    if (texto.trim() && !c) return setTexto(textoDeCentimos(valor));
+    if (c !== valor) onGuardar(c);
+  };
+  return (
+    <div className="campo">
+      <label className="campo-etiqueta" htmlFor={id}>
+        {etiqueta}
+      </label>
+      <div className="entrada-euros">
+        <input
+          id={id}
+          inputMode="decimal"
+          value={texto}
+          placeholder="Sin precio"
+          onChange={(e) => setTexto(e.target.value)}
+          onBlur={guardar}
+          onKeyDown={(e) => e.key === 'Enter' && e.currentTarget.blur()}
+        />
+        <span>€</span>
+      </div>
+    </div>
+  );
+}
+
+function SeccionTarifas() {
+  const { datos, acciones } = useDatos();
+  const a = datos.ajustes;
+  const t = a.tarifasWeb;
+  const guardar = (tarifasWeb: typeof t) => acciones.guardarAjustes({ ...a, tarifasWeb });
+  return (
+    <section className="tarjeta seccion">
+      <h2>Precios de referencia (web)</h2>
+      <p className="tenue pequeno">
+        Para no tener que acordarse: al crear un proyecto o un pack de horas, se ofrece este precio. Cambiarlos no cambia lo que ya tiene precio. Los
+        precios de redes van en cada plan.
+      </p>
+      <div className="formulario formulario-tarifas">
+        <CampoTarifa etiqueta="Hora (packs de horas)" valor={t.hora} onGuardar={(hora) => guardar({ ...t, hora })} />
+        {TIPOS_PROYECTO.map((tipo) => (
+          <CampoTarifa
+            key={tipo}
+            etiqueta={ETIQUETA_TIPO_PROYECTO[tipo]}
+            valor={t.proyecto[tipo]}
+            onGuardar={(v) => guardar({ ...t, proyecto: { ...t.proyecto, [tipo]: v } })}
+          />
+        ))}
+      </div>
+    </section>
+  );
+}
+
 // ---------- Equipo ----------
 
 function SeccionEquipo() {
@@ -350,23 +417,25 @@ function SeccionEquipo() {
 
 // ---------- Fechas señaladas ----------
 
-// ---------- Al abrir la app: Redes o Web (en este dispositivo) ----------
+// ---------- Al abrir la app: Redes, Web o Cobros (en este dispositivo) ----------
+
+const NOMBRE_ZONA: Record<Zona, string> = { redes: 'Redes', web: 'Web', cobros: 'Cobros' };
 
 function SeccionInicio() {
   const [zona, setZona] = useZonaDeInicio();
   return (
     <section className="tarjeta seccion">
-      <h2>Al abrir la app</h2>
+      <h2>Al abrir la app, empezar en</h2>
       <div className="segmentado" role="radiogroup" aria-label="Al abrir la app, empezar en">
-        {(['redes', 'web'] as const).map((z) => (
+        {ZONAS.map((z) => (
           <button key={z} role="radio" aria-checked={zona === z} className={zona === z ? 'activo' : ''} onClick={() => setZona(z)}>
-            {z === 'redes' ? 'Empezar en Redes' : 'Empezar en Web'}
+            {NOMBRE_ZONA[z]}
           </button>
         ))}
       </div>
       <p className="tenue pequeno">
-        Solo en este dispositivo: cada persona elige la parte que más usa. Para cambiar de parte en cualquier momento, toca «Redes | Web»
-        arriba de Hoy (en el móvil) o junto al logo (en pantallas anchas).
+        Solo en este dispositivo: cada persona elige la parte que más usa. Para cambiar de parte en cualquier momento, toca «Redes | Web |
+        Cobros» arriba de la primera pestaña (en el móvil) o junto al logo (en pantallas anchas).
       </p>
     </section>
   );
