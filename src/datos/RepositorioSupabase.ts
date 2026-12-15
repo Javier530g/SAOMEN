@@ -110,11 +110,17 @@ function estable(v: unknown): string {
 }
 export const mismoContenido = (a: unknown, b: unknown) => estable(a) === estable(b);
 
-/** Qué campos (de primer nivel) son distintos entre dos versiones de un registro. */
+/**
+ * Qué campos (de primer nivel) son distintos entre dos versiones de un
+ * registro. Un campo que falta en la nueva no cuenta como cambio: la app
+ * siempre guarda todos los campos que conoce, así que si falta es que esta
+ * versión no lo conoce (lo añadió una versión más nueva, como el precio de
+ * los planes) y no hay que borrarlo.
+ */
 export function camposCambiados(antes: unknown, despues: unknown): string[] {
   const a = (antes ?? {}) as Record<string, unknown>;
   const d = (despues ?? {}) as Record<string, unknown>;
-  return [...new Set([...Object.keys(a), ...Object.keys(d)])].filter((k) => !mismoContenido(a[k], d[k]));
+  return Object.keys(d).filter((k) => !mismoContenido(a[k], d[k]));
 }
 
 const esObjeto = (v: unknown): v is Record<string, unknown> => !!v && typeof v === 'object' && !Array.isArray(v);

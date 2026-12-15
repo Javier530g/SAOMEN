@@ -731,7 +731,9 @@ describe('marcaHora y camposCambiados', () => {
   });
   it('compara campo a campo sin fijarse en el orden de las claves', () => {
     expect(camposCambiados({ a: 1, b: { x: 1, y: 2 }, c: 'x' }, { a: 1, b: { y: 2, x: 1 }, c: 'y', d: true })).toEqual(['c', 'd']);
-    expect(camposCambiados({ a: 1, b: 2 }, { a: 1 })).toEqual(['b']);
+    // Un campo que esta versión no conoce (de una versión más nueva) no se borra.
+    expect(camposCambiados({ a: 1, b: 2 }, { a: 1 })).toEqual([]);
+    expect(camposCambiados({ a: 1, precio: 30000 }, { a: 2 })).toEqual(['a']);
   });
 });
 
