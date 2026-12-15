@@ -1,6 +1,7 @@
 import { useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
 import { Navigate, useParams, useSearchParams } from 'react-router-dom';
-import { Atras } from '../estado/Navegacion';
+import { Atras, useIr } from '../estado/Navegacion';
+import { useClaveCobros } from '../cobros/Bloques';
 import type { Cliente, Mes } from '../modelo/tipos';
 import { useDatos, useMesesListos } from '../estado/DatosProvider';
 import { useTrabajo } from '../estado/Trabajo';
@@ -36,6 +37,8 @@ export function PantallaClienteMes() {
   const [compacta, setCompacta] = useTablaCompacta();
   // También el mes siguiente, por sus primeros días en el calendario.
   const listo = useMesesListos(mes, sumarMeses(mes, 1));
+  const ir = useIr();
+  const claveCobros = useClaveCobros('redes', id ?? '');
 
   // La raya de la pestaña elegida se desliza hasta la nueva (con transform: lo
   // mueve la tarjeta gráfica). La primera vez se coloca sin animar.
@@ -110,6 +113,7 @@ export function PantallaClienteMes() {
           <Menu
             opciones={[
               { texto: 'Editar cliente', icono: 'editar', alPulsar: () => setEditando(cliente) },
+              ...(claveCobros ? [{ texto: 'Ver sus cobros', icono: 'euro' as const, alPulsar: () => ir(`/cobros/clientes/${claveCobros}`) }] : []),
               { texto: 'Copiar este mes a…', icono: 'copiar', alPulsar: () => setCopiando(true) },
               { texto: 'Rehacer desde el plan', icono: 'planes', alPulsar: () => rehacer(cliente, mes) },
               { texto: 'Vaciar el mes', icono: 'papelera', peligro: true, alPulsar: () => vaciar(cliente, mes) },

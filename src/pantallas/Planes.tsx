@@ -12,6 +12,8 @@ import { cantidadesDelMes } from '../logica/piezas';
 import { nombreMes, semanasDelMes } from '../logica/fechas';
 import { conTecladoFisico } from '../componentes/useMedia';
 import { nuevoId } from '../logica/util';
+import { centimosDeTexto, formatoEuros, textoDeCentimos } from '../logica/cobros';
+import { useRevisarCuotas } from '../cobros/EstadoCobros';
 
 const CANTIDADES: { clave: keyof Plan['incluye']; etiqueta: string; singular: string; ayuda?: string; icono: NombreIcono }[] = [
   { clave: 'publicaciones', etiqueta: 'Publicaciones', singular: 'publicación', ayuda: 'Reel, carrusel o publicación', icono: 'reel' },
@@ -106,6 +108,8 @@ export function PantallaPlanes() {
                   <li className="tenue">por {p.periodo}</li>
                 </ul>
                 <p className="tenue pequeno">
+                  {p.precio !== null ? <span className="precio-plan">{formatoEuros(p.precio)} al mes</span> : <span className="sin-precio">Sin precio</span>}
+                  {' · '}
                   {totalMes} piezas en {nombreMes(mes)} · {clientes} {clientes === 1 ? 'cliente' : 'clientes'}
                 </p>
               </article>
@@ -128,19 +132,28 @@ function resumenMes(p: Plan, mes: string) {
 function FormularioPlan({ plan, onCerrar }: { plan: Plan | null; onCerrar: () => void }) {
   const { datos, acciones } = useDatos();
   const { mes } = useTrabajo();
+  const revisarCuotas = useRevisarCuotas();
   const [p, setP] = useState<Plan | null>(plan);
+  const [precio, setPrecio] = useState(textoDeCentimos(plan?.precio ?? null));
   const [previo, setPrevio] = useState(plan);
   if (plan !== previo) {
     setPrevio(plan);
     setP(plan);
+    setPrecio(textoDeCentimos(plan?.precio ?? null));
   }
   if (!p) return null;
   const esNuevo = !datos.planes.some((x) => x.id === p.id);
+  const centimos = precio.trim() ? centimosDeTexto(precio) : null;
+  const precioMal = !!precio.trim() && (centimos === null || centimos === 0);
+  const usan = datos.clientes.filter((c) => c.planId === p.id && c.activo).length;
+  const antes = datos.planes.find((x) => x.id === p.id)?.precio ?? null;
 
   function guardar(e: React.FormEvent) {
     e.preventDefault();
-    if (!p || !p.nombre.trim()) return;
-    acciones.guardarPlan({ ...p, nombre: p.nombre.trim() });
+    if (!p || !p.nombre.trim() || precioMal) return;
+    acciones.guardarPlan({ ...p, nombre: p.nombre.trim(), precio: centimos });
+    // Los clientes con este plan: los que no tenían cuota la tienen desde ya; a los que la pagaban se les pregunta.
+    if (centimos !== antes) revisarCuotas(datos.clientes.filter((c) => c.planId === p.id).map((c) => c.id));
     onCerrar();
   }
 
@@ -155,7 +168,8 @@ function FormularioPlan({ plan, onCerrar }: { plan: Plan | null; onCerrar: () =>
           <button className="boton" onClick={onCerrar}>
             Cancelar
           </button>
-          <button className="boton boton-primario" type="submit" form="form-plan" disabled={!p.nombre.trim()}>
+          {precioMal && <span className="pie-error">Escribe el precio en euros, por ejemplo 300 o 299,90.</span>}
+          <button className="boton boton-primario" type="submit" form="form-plan" disabled={!p.nombre.trim() || precioMal}>
             Guardar
           </button>
         </>
@@ -168,6 +182,22 @@ function FormularioPlan({ plan, onCerrar }: { plan: Plan | null; onCerrar: () =>
         <Campo etiqueta="Descripción">
           <input value={p.descripcion} onChange={(e) => setP({ ...p, descripcion: e.target.value })} />
         </Campo>
+        <div className="campo">
+          <label className="campo-etiqueta" htmlFor="precio-plan">
+            Precio al mes
+          </label>
+          <div className="entrada-euros">
+            <input id="precio-plan" inputMode="decimal" value={precio} onChange={(e) => setPrecio(e.target.value)} placeholder="Sin precio" />
+            <span>€</span>
+          </div>
+          <span className="campo-ayuda">
+            {usan === 0
+              ? 'Lo que paga cada cliente con este plan. Sale solo en Cobros.'
+              : centimos !== antes && antes !== null
+                ? `Al guardar, os preguntará qué hacer con ${usan === 1 ? 'el cliente que' : `los ${usan} clientes que`} ya lo ${usan === 1 ? 'paga' : 'pagan'}.`
+                : `Lo pagan ${usan === 1 ? '1 cliente' : `${usan} clientes`}. Sale solo en Cobros.`}
+          </span>
+        </div>
         {plan?.periodo === 'mes' && (
         <div className="campo campo-completo">
           <span className="campo-etiqueta">Las cantidades son</span>

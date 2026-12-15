@@ -16,6 +16,8 @@ import { ahora, normalizar, nuevoId } from '../logica/util';
 import { conTecladoFisico } from '../componentes/useMedia';
 import { CampoResponsable } from '../componentes/Equipo';
 import { AltaCliente } from '../componentes/AltaCliente';
+import { useRevisarCuotas } from '../cobros/EstadoCobros';
+import { cobradoDe, formatoEuros } from '../logica/cobros';
 
 export function PantallaClientes() {
   const { datos, acciones, datosCompletos } = useDatos();
@@ -24,6 +26,7 @@ export function PantallaClientes() {
   const confirmar = useConfirmar();
   const aviso = useAviso();
   const ir = useIr();
+  const revisarCuotas = useRevisarCuotas();
   const [editando, setEditando] = useState<Cliente | null>(null);
   const [alta, setAlta] = useState<Cliente | null>(null);
   const [verArchivados, setVerArchivados] = usePorSesion('clientes:archivados', false);
@@ -55,6 +58,8 @@ export function PantallaClientes() {
     const todo = await datosCompletos();
     const n = todo.piezas.filter((p) => p.clienteId === c.id).length;
     const t = todo.eventos.filter((e) => e.clienteId === c.id).length;
+    const cobros = datos.cobros.filter((x) => x.parte === 'redes' && x.clienteId === c.id);
+    const cobrado = cobros.reduce((n, x) => n + x.plazos.reduce((m, p) => m + cobradoDe(p), 0), 0);
     const ok = await confirmar({
       titulo: `¿Eliminar ${c.nombreComercial}?`,
       mensaje: (
@@ -63,6 +68,12 @@ export function PantallaClientes() {
           {t > 0 && (
             <>
               , <b>{t === 1 ? 'su grabación o tarea' : `sus ${t} grabaciones y tareas`}</b>
+            </>
+          )}
+          {cobros.length > 0 && (
+            <>
+              , <b>sus cobros</b>
+              {cobrado > 0 && <> (con {formatoEuros(cobrado)} cobrados apuntados)</>}
             </>
           )}{' '}
           y las notas de todos los meses. Esta acción no se puede deshacer.
@@ -81,9 +92,12 @@ export function PantallaClientes() {
 
   function archivar(c: Cliente) {
     acciones.guardarCliente({ ...c, activo: !c.activo });
-    aviso(c.activo ? `${c.nombreComercial} archivado` : `${c.nombreComercial} reactivado`, 'ok', () =>
-      acciones.guardarCliente(c),
-    );
+    // Si pagaba cuota (o vuelve), se pregunta qué hacer con ella.
+    revisarCuotas([c.id]);
+    aviso(c.activo ? `${c.nombreComercial} archivado` : `${c.nombreComercial} reactivado`, 'ok', () => {
+      acciones.guardarCliente(c);
+      revisarCuotas([c.id]);
+    });
   }
 
   return (
@@ -197,6 +211,7 @@ export function FormularioCliente({
   onCreado?: (c: Cliente) => void;
 }) {
   const { datos, acciones } = useDatos();
+  const revisarCuotas = useRevisarCuotas();
   const [c, setC] = useState<Cliente | null>(cliente);
   const [previo, setPrevio] = useState(cliente);
   if (cliente !== previo) {
@@ -213,6 +228,8 @@ export function FormularioCliente({
     if (!c || !c.nombreComercial.trim()) return;
     const guardado = { ...c, nombreComercial: c.nombreComercial.trim() };
     acciones.guardarCliente(guardado);
+    // Cuota mensual según su plan: nueva desde este mes, o se pregunta si cambia.
+    revisarCuotas([guardado.id]);
     onCerrar();
     if (esNuevo) onCreado?.(guardado);
   }
