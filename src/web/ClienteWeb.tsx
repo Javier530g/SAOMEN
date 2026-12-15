@@ -25,6 +25,8 @@ import {
 } from './comunesWeb';
 import { Bateria, Monograma } from './visual';
 import { FormularioClienteWeb, FormularioPack, FormularioProyecto, nuevoPack, nuevoProyecto } from './Formularios';
+import { BloqueCobrosCliente } from '../cobros/Bloques';
+import { cobradoDe, formatoEuros, idCobroPack } from '../logica/cobros';
 import { useAccionesClienteWeb } from './ClientesWeb';
 import { ORDEN_ESTADO_PROYECTO } from './catalogoWeb';
 
@@ -89,9 +91,15 @@ function Cliente({ cliente: c }: { cliente: ClienteWeb }) {
 
   async function borrarPack(k: PackHoras) {
     const usados = suma(datos.tiempos.filter((t) => t.packId === k.id));
+    const cobro = datos.cobros.find((x) => x.id === idCobroPack(k.id));
+    const cobrado = cobro ? cobro.plazos.reduce((n, x) => n + cobradoDe(x), 0) : 0;
+    const textos = [
+      usados && `El tiempo descontado (${formatoMinutos(usados)}) se queda apuntado, sin pack.`,
+      cobro && (cobrado > 0 ? `Lo cobrado (${formatoEuros(cobrado)}) se queda en Cobros, como cobro suelto.` : 'También se quita su cobro.'),
+    ].filter(Boolean);
     const ok = await confirmar({
       titulo: `¿Eliminar ${k.nombre}?`,
-      mensaje: usados ? `El tiempo descontado (${formatoMinutos(usados)}) se queda apuntado, sin pack.` : undefined,
+      mensaje: textos.length ? textos.join(' ') : undefined,
       aceptar: 'Eliminar pack',
       peligro: true,
     });
@@ -175,6 +183,8 @@ function Cliente({ cliente: c }: { cliente: ClienteWeb }) {
             </>
           )}
         </section>
+
+        <BloqueCobrosCliente parte="web" clienteId={c.id} />
 
         <section className="tarjeta web-bloque">
           <header className="web-bloque-cabecera">

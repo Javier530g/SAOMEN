@@ -13,6 +13,7 @@ import { formatoMinutos, ordenarFechas, packPorDefecto, proyectoAbierto, suma } 
 import { ChipFecha, colorDe, TextoBateria, useEstadosPacks, useProyectosPorId } from './comunesWeb';
 import { Bateria, Monograma } from './visual';
 import { FormularioClienteWeb, nuevoClienteWeb } from './Formularios';
+import { cobradoDe, formatoEuros } from '../logica/cobros';
 
 /** Clientes de la parte web. */
 export function PantallaClientesWeb() {
@@ -152,11 +153,14 @@ export function useAccionesClienteWeb() {
     const proyectos = n(datos.proyectos);
     const packs = n(datos.packs);
     const minutos = suma(datos.tiempos.filter((t) => t.clienteId === c.id));
+    const cobros = datos.cobros.filter((x) => x.parte === 'web' && x.clienteId === c.id);
+    const cobrado = cobros.reduce((n, x) => n + x.plazos.reduce((m, p) => m + cobradoDe(p), 0), 0);
     const partes = [
       proyectos > 0 && (proyectos === 1 ? 'su proyecto' : `sus ${proyectos} proyectos`),
       n(datos.fechasWeb) > 0 && 'sus fechas',
       packs > 0 && (packs === 1 ? 'su pack de horas' : `sus ${packs} packs de horas`),
       minutos > 0 && `todo el tiempo apuntado (${formatoMinutos(minutos)})`,
+      cobros.length > 0 && `sus cobros${cobrado > 0 ? ` (con ${formatoEuros(cobrado)} cobrados apuntados)` : ''}`,
     ].filter(Boolean);
     const ok = await confirmar({
       titulo: `¿Eliminar ${c.nombre}?`,

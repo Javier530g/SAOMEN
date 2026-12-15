@@ -11,7 +11,18 @@ import { EnlacesDelTexto } from '../componentes/Enlaces';
 import { conTecladoFisico } from '../componentes/useMedia';
 import { ahora, nuevoId } from '../logica/util';
 import { hoyISO } from '../logica/fechas';
-import { formatoMinutos, minutosDeHoras } from '../logica/web';
+import { entregaDe, formatoMinutos, minutosDeHoras } from '../logica/web';
+import {
+  alAceptarProyecto,
+  alEntregarProyecto,
+  cobroPuntual,
+  formatoEuros,
+  idCobroPack,
+  idCobroProyecto,
+  textoDeCentimos,
+} from '../logica/cobros';
+import { EditorPrecio, estadoPrecioInicial, validarPrecio, type EstadoPrecio } from '../cobros/Formularios';
+import type { Cobro, Plazo } from '../modelo/tipos';
 import { ETIQUETA_ESTADO_PROYECTO, ETIQUETA_TIPO_PROYECTO, ICONO_PROYECTO } from './catalogoWeb';
 
 /**
@@ -203,25 +214,49 @@ export function FormularioProyecto({
   const [previo, setPrevio] = useState(proyecto);
   const [entrega, setEntrega] = useState<FechaISO>('');
   const [horasTexto, setHorasTexto] = useState('');
+  const guardarCobroDe = useGuardarCobroDe();
+  const cobroDe = (x: ProyectoWeb | null) => (x ? datos.cobros.find((c) => c.id === idCobroProyecto(x.id)) : undefined);
+  const [precio, setPrecio] = useState<EstadoPrecio>(() => estadoPrecioInicial(cobroDe(proyecto)?.plazos ?? [], 'mitad'));
   if (proyecto !== previo) {
     setPrevio(proyecto);
     setP(proyecto);
     setEntrega('');
     setHorasTexto(proyecto?.horasPrevistas == null ? '' : String(proyecto.horasPrevistas).replace('.', ','));
+    setPrecio(estadoPrecioInicial(cobroDe(proyecto)?.plazos ?? [], 'mitad'));
   }
   if (!p) return null;
   const esNuevo = !datos.proyectos.some((x) => x.id === p.id);
+  const cobro = cobroDe(p);
+  const fechaEntrega = esNuevo ? entrega || null : (entregaDe(p.id, datos.fechasWeb)?.fecha ?? null);
+  const vPrecio = validarPrecio(precio, fechaEntrega);
+  const referencia = datos.ajustes.tarifasWeb.proyecto[p.tipo];
   const set = (cambios: Partial<ProyectoWeb>) => setP({ ...p, ...cambios });
   const clientes = datos.clientesWeb
     .filter((c) => c.activo || c.id === p.clienteId)
     .sort((a, b) => a.nombre.localeCompare(b.nombre, 'es'));
-  const valido = !!p.clienteId && !!p.nombre.trim();
+  const valido = !!p.clienteId && !!p.nombre.trim() && !vPrecio.error;
 
   function guardar(e: FormEvent) {
     e.preventDefault();
     if (!p || !valido) return;
     const guardado = { ...p, nombre: p.nombre.trim(), horasPrevistas: horasDeTexto(horasTexto) };
     acciones.guardarWeb('proyectos', guardado);
+    // Su cobro: después del proyecto, para que mande lo de aquí (con lo de aceptar o entregar ya aplicado).
+    const antes = datos.proyectos.find((x) => x.id === guardado.id);
+    guardarCobroDe(cobro, vPrecio.plazos, {
+      id: idCobroProyecto(guardado.id),
+      parte: 'web',
+      clienteId: guardado.clienteId,
+      origen: 'proyecto',
+      refId: guardado.id,
+      concepto: guardado.nombre,
+    }, (c) => {
+      if (!antes || antes.estado === guardado.estado) return c;
+      let r = c;
+      if (antes.estado === 'propuesta') r = alAceptarProyecto(r, hoyISO());
+      if (guardado.estado === 'entregado' && !fechaEntrega) r = alEntregarProyecto(r, hoyISO());
+      return r;
+    });
     if (esNuevo && entrega) {
       acciones.guardarWeb('fechasWeb', {
         id: nuevoId(),
@@ -251,6 +286,7 @@ export function FormularioProyecto({
           <button className="boton" onClick={onCerrar}>
             Cancelar
           </button>
+          {vPrecio.error && <span className="pie-error">{vPrecio.error}</span>}
           <button className="boton boton-primario" form="form-proyecto" type="submit" disabled={!valido}>
             {esNuevo ? 'Crear proyecto' : 'Guardar'}
           </button>
@@ -309,6 +345,18 @@ export function FormularioProyecto({
           </Campo>
         )}
         <CampoResponsable valor={p.responsable} onCambiar={(responsable) => set({ responsable })} />
+        <EditorPrecio valor={precio} onCambiar={setPrecio} conEntrega entrega={fechaEntrega} />
+        {referencia !== null && !precio.total.trim() && precio.filas.length === 0 && (
+          <p className="campo-completo tenue pequeno">
+            Precio de referencia de {ETIQUETA_TIPO_PROYECTO[p.tipo].toLowerCase()}: {formatoEuros(referencia)}.{' '}
+            <button type="button" className="boton boton-suave boton-pequeno" onClick={() => setPrecio({ ...precio, total: textoDeCentimos(referencia) })}>
+              Usar
+            </button>
+          </p>
+        )}
+        {p.estado === 'propuesta' && (precio.total.trim() || precio.filas.length > 0) && (
+          <p className="campo-completo tenue pequeno">Mientras sea propuesta, es un presupuesto: no cuenta como deuda hasta que paséis el proyecto a «En curso».</p>
+        )}
         <div className="campo campo-completo">
           <label className="campo-etiqueta" htmlFor="enlaces-proyecto">
             Enlaces
@@ -343,25 +391,48 @@ export function FormularioPack({ pack, onCerrar }: { pack: PackHoras | null; onC
   const [k, setK] = useState<PackHoras | null>(pack);
   const [previo, setPrevio] = useState(pack);
   const [horasTexto, setHorasTexto] = useState('');
+  const guardarCobroDe = useGuardarCobroDe();
+  const inicial = (x: PackHoras | null): EstadoPrecio => ({
+    ...estadoPrecioInicial((x && datos.cobros.find((c) => c.id === idCobroPack(x.id))?.plazos) || [], 'unico'),
+    ...(x && !datos.cobros.some((c) => c.id === idCobroPack(x.id)) ? { inicio: x.compradoEn } : {}),
+  });
+  const [precio, setPrecio] = useState<EstadoPrecio>(() => inicial(pack));
   if (pack !== previo) {
     setPrevio(pack);
     setK(pack);
     setHorasTexto(pack ? String(pack.horas).replace('.', ',') : '');
+    setPrecio(inicial(pack));
   }
   if (!k) return null;
   const esNuevo = !datos.packs.some((x) => x.id === k.id);
-  const set = (cambios: Partial<PackHoras>) => setK({ ...k, ...cambios });
+  const cobro = datos.cobros.find((c) => c.id === idCobroPack(k.id));
+  const vPrecio = validarPrecio(precio, null);
+  const tarifa = datos.ajustes.tarifasWeb.hora;
+  const set = (cambios: Partial<PackHoras>) => {
+    setK({ ...k, ...cambios });
+    // El pago va el día que se contrata (si no se ha cambiado a mano).
+    if (cambios.compradoEn && precio.forma !== 'medida' && precio.inicio === k.compradoEn) setPrecio({ ...precio, inicio: cambios.compradoEn });
+  };
   const horas = horasDeTexto(horasTexto);
   const nombreAuto = horas ? `Pack de ${String(horas).replace('.', ',')} h` : 'Pack de horas';
   const clientes = datos.clientesWeb
     .filter((c) => c.activo || c.id === k.clienteId)
     .sort((a, b) => a.nombre.localeCompare(b.nombre, 'es'));
-  const valido = !!k.clienteId && !!horas;
+  const valido = !!k.clienteId && !!horas && !vPrecio.error;
 
   function guardar(e: FormEvent) {
     e.preventDefault();
     if (!k || !valido || !horas) return;
-    acciones.guardarWeb('packs', { ...k, horas, nombre: k.nombre.trim() || nombreAuto });
+    const guardado = { ...k, horas, nombre: k.nombre.trim() || nombreAuto };
+    acciones.guardarWeb('packs', guardado);
+    guardarCobroDe(cobro, vPrecio.plazos, {
+      id: idCobroPack(guardado.id),
+      parte: 'web',
+      clienteId: guardado.clienteId,
+      origen: 'pack',
+      refId: guardado.id,
+      concepto: guardado.nombre,
+    });
     onCerrar();
   }
 
@@ -376,6 +447,7 @@ export function FormularioPack({ pack, onCerrar }: { pack: PackHoras | null; onC
           <button className="boton" onClick={onCerrar}>
             Cancelar
           </button>
+          {vPrecio.error && <span className="pie-error">{vPrecio.error}</span>}
           <button className="boton boton-primario" form="form-pack" type="submit" disabled={!valido}>
             {esNuevo ? 'Crear pack' : 'Guardar'}
           </button>
@@ -415,10 +487,43 @@ export function FormularioPack({ pack, onCerrar }: { pack: PackHoras | null; onC
         <Campo etiqueta="Caduca el" ayuda="Déjalo vacío si no caduca">
           <input type="date" value={k.caducaEn ?? ''} onChange={(e) => set({ caducaEn: e.target.value || null })} />
         </Campo>
+        <EditorPrecio valor={precio} onCambiar={setPrecio} />
+        {tarifa !== null && horas !== null && horas > 0 && !precio.total.trim() && precio.filas.length === 0 && (
+          <p className="campo-completo tenue pequeno">
+            A {formatoEuros(tarifa)} la hora: {formatoEuros(Math.round(tarifa * horas))}.{' '}
+            <button type="button" className="boton boton-suave boton-pequeno" onClick={() => setPrecio({ ...precio, total: textoDeCentimos(Math.round(tarifa * horas)) })}>
+              Usar
+            </button>
+          </p>
+        )}
         <Campo etiqueta="Notas" ancho="completo">
           <TextoAuto value={k.notas} onChange={(e) => set({ notas: e.target.value })} placeholder="Qué entra en el pack…" />
         </Campo>
       </form>
     </Modal>
   );
+}
+
+// ---------- Su cobro ----------
+
+/**
+ * Guarda el cobro de un proyecto o un pack con los plazos del formulario.
+ * Sin precio, se quita (si no se ha cobrado nada: con algo cobrado, el
+ * formulario no deja quitarlo).
+ */
+function useGuardarCobroDe() {
+  const { acciones } = useDatos();
+  return (
+    previo: Cobro | undefined,
+    plazos: Plazo[] | null,
+    datos: Pick<Cobro, 'id' | 'parte' | 'clienteId' | 'origen' | 'refId' | 'concepto'>,
+    ajustar: (c: Cobro) => Cobro = (c) => c,
+  ) => {
+    if (!plazos) {
+      if (previo && !previo.plazos.some((p) => p.pagos.length > 0)) acciones.eliminarCobro(previo.id);
+      return;
+    }
+    const base = previo ? { ...previo, ...datos, mensual: false, tramos: [], plazos } : cobroPuntual(datos, plazos);
+    acciones.guardarCobro(ajustar(base));
+  };
 }

@@ -14,6 +14,8 @@ import { Inicial } from '../componentes/Equipo';
 import { useWeb } from './EstadoWeb';
 import { colorDe, diaConMes, EnlaceClienteWeb, FilaTiempo, LineaFechas, useClientesWebPorId, useMiembrosPorId, useProyectosPorId } from './comunesWeb';
 import { FormularioProyecto } from './Formularios';
+import { BloqueCobroProyecto } from '../cobros/Bloques';
+import { cobradoDe, formatoEuros, idCobroProyecto } from '../logica/cobros';
 import { ETIQUETA_ESTADO_PROYECTO, ETIQUETA_TIPO_PROYECTO } from './catalogoWeb';
 import { AnilloHoras, IconoProyecto, SelectorEstadoProyecto } from './visual';
 
@@ -71,13 +73,16 @@ function Proyecto({ proyecto: p }: { proyecto: ProyectoWeb }) {
   }
 
   async function eliminar() {
+    const cobro = datos.cobros.find((x) => x.id === idCobroProyecto(p.id));
+    const cobrado = cobro ? cobro.plazos.reduce((n, x) => n + cobradoDe(x), 0) : 0;
     const ok = await confirmar({
       titulo: `¿Eliminar ${p.nombre}?`,
       mensaje: (
         <>
           Se borrarán el proyecto y <b>{fechas.length === 1 ? 'su fecha' : `sus ${fechas.length} fechas`}</b>.
-          {tiempos.length > 0 && <> El tiempo apuntado ({formatoMinutos(usados)}) se queda en el cliente, sin proyecto.</>} Esta acción no se
-          puede deshacer.
+          {tiempos.length > 0 && <> El tiempo apuntado ({formatoMinutos(usados)}) se queda en el cliente, sin proyecto.</>}
+          {cobro && (cobrado > 0 ? <> Lo cobrado ({formatoEuros(cobrado)}) se queda en Cobros, como cobro suelto.</> : <> También se quita su cobro.</>)} Esta
+          acción no se puede deshacer.
         </>
       ),
       aceptar: 'Eliminar proyecto',
@@ -218,6 +223,8 @@ function Proyecto({ proyecto: p }: { proyecto: ProyectoWeb }) {
             </div>
           )}
         </section>
+
+        <BloqueCobroProyecto proyectoId={p.id} onPonerPrecio={() => setEditando(p)} />
 
         <section className="tarjeta web-bloque web-bloque-ancho">
           <header className="web-bloque-cabecera">
