@@ -2,6 +2,7 @@ import type {
   Ajustes,
   Cliente,
   ClienteWeb,
+  Cobro,
   DatosApp,
   Evento,
   FechaWeb,
@@ -29,6 +30,7 @@ export const COLECCIONES = [
   'fechasWeb',
   'packs',
   'tiempos',
+  'cobros',
 ] as const satisfies readonly Exclude<keyof DatosApp, 'ajustes'>[];
 export type NombreColeccion = (typeof COLECCIONES)[number];
 
@@ -60,6 +62,7 @@ export interface Repositorio {
   fechasWeb: Coleccion<FechaWeb>;
   packs: Coleccion<PackHoras>;
   tiempos: Coleccion<RegistroTiempo>;
+  cobros: Coleccion<Cobro>;
   obtenerAjustes(): Promise<Ajustes>;
   guardarAjustes(ajustes: Ajustes): Promise<void>;
   /**

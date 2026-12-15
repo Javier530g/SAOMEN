@@ -219,6 +219,7 @@ export class RepositorioSupabase implements Repositorio {
   fechasWeb: Coleccion<DatosApp['fechasWeb'][number]>;
   packs: Coleccion<DatosApp['packs'][number]>;
   tiempos: Coleccion<DatosApp['tiempos'][number]>;
+  cobros: Coleccion<DatosApp['cobros'][number]>;
 
   private cache = Object.fromEntries(COLECCIONES.map((c) => [c, new Map<Id, unknown>()])) as Record<
     NombreColeccion,
@@ -288,6 +289,7 @@ export class RepositorioSupabase implements Repositorio {
     this.fechasWeb = this.coleccion('fechasWeb');
     this.packs = this.coleccion('packs');
     this.tiempos = this.coleccion('tiempos');
+    this.cobros = this.coleccion('cobros');
 
     // Primero se escucha y luego se descarga, para no perder cambios que
     // lleguen mientras tanto. Los que llegan durante la descarga mandan.

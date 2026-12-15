@@ -85,6 +85,7 @@ export class RepositorioLocal implements Repositorio {
   fechasWeb;
   packs;
   tiempos;
+  cobros;
 
   constructor(private almacen: Almacen = window.localStorage) {
     this.planes = new ColeccionLocal<DatosApp['planes'][number]>(almacen, `${PREFIJO}planes`);
@@ -98,6 +99,7 @@ export class RepositorioLocal implements Repositorio {
     this.fechasWeb = new ColeccionLocal<DatosApp['fechasWeb'][number]>(almacen, `${PREFIJO}fechasWeb`);
     this.packs = new ColeccionLocal<DatosApp['packs'][number]>(almacen, `${PREFIJO}packs`);
     this.tiempos = new ColeccionLocal<DatosApp['tiempos'][number]>(almacen, `${PREFIJO}tiempos`);
+    this.cobros = new ColeccionLocal<DatosApp['cobros'][number]>(almacen, `${PREFIJO}cobros`);
     this.inicializarSiHaceFalta();
   }
 

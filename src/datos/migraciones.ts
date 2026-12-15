@@ -3,6 +3,7 @@ import type {
   CampoOpcional,
   Cliente,
   ClienteWeb,
+  Cobro,
   CopiaSeguridad,
   DatosApp,
   EstadoMes,
@@ -13,13 +14,19 @@ import type {
   FechaWeb,
   MiembroEquipo,
   MesCliente,
+  MetodoPago,
   Nota,
   PackHoras,
+  Pago,
   Pieza,
+  OrigenCobro,
   Plan,
+  Plazo,
   ProyectoWeb,
   RegistroTiempo,
   Relevancia,
+  TarifasWeb,
+  TramoCuota,
   TipoEvento,
   TipoFechaWeb,
   TipoPieza,
@@ -30,6 +37,8 @@ import {
   ESTADOS_MES,
   ESTADOS_PIEZA,
   ESTADOS_PROYECTO,
+  METODOS_PAGO,
+  ORIGENES_COBRO,
   RELEVANCIAS,
   TIPOS_EVENTO,
   TIPOS_FECHA_WEB,
@@ -62,6 +71,10 @@ function enumerado<T extends string>(v: unknown, opciones: readonly T[], d: T): 
 const lista = (v: unknown): unknown[] => (Array.isArray(v) ? v : []);
 
 const cantidad = (v: unknown) => Math.max(0, Math.round(num(v)));
+/** Importe en céntimos: entero y no negativo. */
+const centimos = (v: unknown) => Math.max(0, Math.round(num(v)));
+/** Precio en céntimos o null (sin precio). */
+const precio = (v: unknown) => (typeof v === 'number' && Number.isFinite(v) && v >= 0 ? Math.round(v) : null);
 
 function plan(v: unknown): Plan | null {
   if (!esObj(v)) return null;
@@ -77,6 +90,7 @@ function plan(v: unknown): Plan | null {
       publicaciones: cantidad(inc.publicaciones ?? cantidad(inc.reel) + cantidad(inc.carrusel) + cantidad(inc.post)),
       historias: cantidad(inc.historias ?? inc.historia),
     },
+    precio: precio(v.precio),
   };
 }
 
@@ -274,6 +288,68 @@ function tiempo(v: unknown): RegistroTiempo | null {
   };
 }
 
+function pago(v: unknown): Pago | null {
+  if (!esObj(v)) return null;
+  const fecha = fechaONull(v.fecha);
+  const importe = centimos(v.importe);
+  if (!fecha || !importe) return null;
+  return { fecha, importe, metodo: METODOS_PAGO.includes(v.metodo as MetodoPago) ? (v.metodo as MetodoPago) : null };
+}
+
+function plazo(v: unknown): Plazo | null {
+  if (!esObj(v)) return null;
+  const fecha = fechaONull(v.fecha);
+  if (!fecha) return null;
+  return {
+    id: txt(v.id) || nuevoId(),
+    fecha,
+    importe: centimos(v.importe),
+    pagos: limpiar(v.pagos, pago),
+    facturado: bool(v.facturado),
+    alEntregar: bool(v.alEntregar),
+  };
+}
+
+function tramo(v: unknown): TramoCuota | null {
+  if (!esObj(v)) return null;
+  const desde = mes(v.desde);
+  return desde ? { desde, cuota: centimos(v.cuota) } : null;
+}
+
+function cobro(v: unknown): Cobro | null {
+  if (!esObj(v)) return null;
+  const c = txt(v.clienteId);
+  if (!c) return null;
+  // Un tramo por mes: si se repite, manda el último.
+  const tramos = new Map(limpiar(v.tramos, tramo).map((t) => [t.desde, t]));
+  const visto = esObj(v.planVisto) ? v.planVisto : null;
+  return {
+    id: txt(v.id) || nuevoId(),
+    parte: v.parte === 'web' ? 'web' : 'redes',
+    clienteId: c,
+    origen: enumerado<OrigenCobro>(v.origen, ORIGENES_COBRO, 'manual'),
+    refId: txt(v.refId) || null,
+    concepto: txt(v.concepto),
+    mensual: bool(v.mensual),
+    plazos: limpiar(v.plazos, plazo),
+    tramos: [...tramos.values()].sort((a, b) => a.desde.localeCompare(b.desde)),
+    dia: Math.min(31, Math.max(1, Math.round(num(v.dia, 1)))),
+    planVisto: visto ? { planId: txt(visto.planId) || null, precio: precio(visto.precio), activo: bool(visto.activo, true) } : null,
+    notas: txt(v.notas),
+    creadoEn: txt(v.creadoEn) || ahora(),
+    actualizadoEn: txt(v.actualizadoEn) || ahora(),
+  };
+}
+
+function tarifasWeb(v: unknown): TarifasWeb {
+  const t = esObj(v) ? v : {};
+  const p = esObj(t.proyecto) ? t.proyecto : {};
+  return {
+    hora: precio(t.hora),
+    proyecto: Object.fromEntries(TIPOS_PROYECTO.map((tipo) => [tipo, precio(p[tipo])])) as TarifasWeb['proyecto'],
+  };
+}
+
 function ajustes(v: unknown): Ajustes {
   const base = structuredClone(AJUSTES_INICIALES);
   if (!esObj(v)) return base;
@@ -298,6 +374,7 @@ function ajustes(v: unknown): Ajustes {
       };
     })
     .filter((f): f is FechaSenalada => f !== null);
+  base.tarifasWeb = tarifasWeb(v.tarifasWeb);
   base.equipo = lista(v.equipo)
     .map((m): MiembroEquipo | null => (esObj(m) && txt(m.nombre).trim() ? { id: txt(m.id) || nuevoId(), nombre: txt(m.nombre).trim() } : null))
     .filter((m): m is MiembroEquipo => m !== null);
@@ -322,6 +399,7 @@ export function normalizarDatos(d: Partial<Record<keyof DatosApp, unknown>>): Da
     fechasWeb: limpiar(d.fechasWeb, fechaWeb),
     packs: limpiar(d.packs, pack),
     tiempos: limpiar(d.tiempos, tiempo),
+    cobros: limpiar(d.cobros, cobro),
     ajustes: ajustes(d.ajustes),
   };
 }

@@ -46,6 +46,12 @@ export interface Plan {
   /** Si las cantidades son por semana o por mes. */
   periodo: PeriodoPlan;
   incluye: CantidadesPlan;
+  /**
+   * Lo que cuesta al mes, en céntimos; null = sin precio. Cada cliente con el
+   * plan paga su cuota (ver Cobro): si el precio cambia, se decide cliente
+   * por cliente si se le cambia o se le mantiene.
+   */
+  precio: number | null;
 }
 
 export interface Cliente {
@@ -180,6 +186,19 @@ export interface Ajustes {
   /** Fechas propias (festivos locales, aniversarios de clientes…). */
   fechasPropias: FechaSenalada[];
   equipo: MiembroEquipo[];
+  tarifasWeb: TarifasWeb;
+}
+
+/**
+ * Precios de referencia de la parte web, en céntimos. Solo sirven para
+ * rellenar el precio de lo nuevo (un proyecto o un pack); cambiarlos no
+ * cambia lo que ya tiene precio.
+ */
+export interface TarifasWeb {
+  /** Precio de una hora (packs de horas). */
+  hora: number | null;
+  /** Precio orientativo de cada tipo de proyecto. */
+  proyecto: Record<TipoProyecto, number | null>;
 }
 
 export const RELEVANCIAS = ['alta', 'media', 'baja'] as const;
@@ -293,6 +312,94 @@ export interface RegistroTiempo {
   creadoEn: string;
 }
 
+// ---------- Cobros: lo que pagan los clientes (de redes y de web) ----------
+
+/** De qué parte es el cliente de un cobro. */
+export type ParteCliente = 'redes' | 'web';
+
+export const METODOS_PAGO = ['transferencia', 'bizum', 'tarjeta', 'efectivo', 'otro'] as const;
+export type MetodoPago = (typeof METODOS_PAGO)[number];
+
+/**
+ * Dinero que ha llegado. Los importes van siempre en céntimos (enteros) para
+ * que las sumas cuadren. Sin datos bancarios: solo cuánto, cuándo y cómo.
+ */
+export interface Pago {
+  fecha: FechaISO;
+  importe: number;
+  metodo: MetodoPago | null;
+}
+
+/** Un pago previsto (o la cuota de un mes) y lo que ya se ha cobrado de él. */
+export interface Plazo {
+  id: Id;
+  /** Cuándo toca cobrarlo. */
+  fecha: FechaISO;
+  /** En céntimos. */
+  importe: number;
+  /** Lo que ha llegado de este plazo (puede ser en varias veces). */
+  pagos: Pago[];
+  /** Ya se le ha enviado la factura. */
+  facturado: boolean;
+  /**
+   * Proyectos: se cobra al entregar. La fecha es la de la entrega del
+   * proyecto; mientras no tenga, cuenta `fecha`.
+   */
+  alEntregar: boolean;
+}
+
+/**
+ * De dónde sale un cobro: la cuota del plan de redes de un cliente, el precio
+ * de un proyecto web o de un pack de horas, o uno suelto añadido a mano.
+ */
+export const ORIGENES_COBRO = ['plan', 'proyecto', 'pack', 'manual'] as const;
+export type OrigenCobro = (typeof ORIGENES_COBRO)[number];
+
+/** Desde ese mes (incluido) la cuota es esa; 0 = no se cobra. */
+export interface TramoCuota {
+  desde: Mes;
+  cuota: number;
+}
+
+/** Cómo estaba el cliente la última vez que se decidió su cuota: si cambia algo, se pregunta. */
+export interface PlanVisto {
+  planId: Id | null;
+  precio: number | null;
+  activo: boolean;
+}
+
+/**
+ * Lo que un cliente nos tiene que pagar por algo.
+ * - Puntual: uno o varios plazos con su fecha y su importe.
+ * - Mensual: una cuota cada mes, con su historial de precios (`tramos`).
+ *   Los meses no se guardan uno a uno: en `plazos` solo están los que tienen
+ *   algo (un pago, la factura enviada); el resto se calcula.
+ * Los que salen de un plan, un proyecto o un pack tienen un id fijo
+ * (`plan-<cliente>`, `proyecto-<id>`, `pack-<id>`): así dos dispositivos que
+ * lo creen a la vez crean el mismo.
+ */
+export interface Cobro {
+  id: Id;
+  parte: ParteCliente;
+  clienteId: Id;
+  origen: OrigenCobro;
+  /** El proyecto o el pack del que sale (origen «proyecto» o «pack»). */
+  refId: Id | null;
+  /** Solo en los añadidos a mano: en los demás se usa el nombre del plan, proyecto o pack. */
+  concepto: string;
+  mensual: boolean;
+  plazos: Plazo[];
+  /** Mensual: precio de cada época, por fecha. */
+  tramos: TramoCuota[];
+  /** Mensual: día del mes en que se cobra (si el mes es más corto, el último). */
+  dia: number;
+  /** Cuotas de un plan: lo que se tuvo en cuenta la última vez. */
+  planVisto: PlanVisto | null;
+  notas: string;
+  creadoEn: string;
+  actualizadoEn: string;
+}
+
 export interface DatosApp {
   planes: Plan[];
   clientes: Cliente[];
@@ -305,6 +412,7 @@ export interface DatosApp {
   fechasWeb: FechaWeb[];
   packs: PackHoras[];
   tiempos: RegistroTiempo[];
+  cobros: Cobro[];
   ajustes: Ajustes;
 }
 

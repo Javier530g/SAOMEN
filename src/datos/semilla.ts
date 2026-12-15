@@ -12,6 +12,7 @@ export const PLANES_INICIALES: Plan[] = [
     descripcion: '1 publicación y 2 historias a la semana',
     periodo: 'semana',
     incluye: { publicaciones: 1, historias: 2 },
+    precio: null,
   },
   {
     id: 'plan-crecimiento',
@@ -19,6 +20,7 @@ export const PLANES_INICIALES: Plan[] = [
     descripcion: '2 publicaciones y 2 historias a la semana',
     periodo: 'semana',
     incluye: { publicaciones: 2, historias: 2 },
+    precio: null,
   },
   {
     id: 'plan-referente',
@@ -26,6 +28,7 @@ export const PLANES_INICIALES: Plan[] = [
     descripcion: '3 publicaciones y 2 historias a la semana',
     periodo: 'semana',
     incluye: { publicaciones: 3, historias: 2 },
+    precio: null,
   },
 ];
 
@@ -44,6 +47,7 @@ export const AJUSTES_INICIALES: Ajustes = {
   mostrarFechasSenaladas: true,
   fechasPropias: [],
   equipo: [],
+  tarifasWeb: { hora: null, proyecto: { web: null, ecommerce: null, landing: null, otro: null } },
 };
 
 export function datosIniciales(): DatosApp {
@@ -59,6 +63,7 @@ export function datosIniciales(): DatosApp {
     fechasWeb: [],
     packs: [],
     tiempos: [],
+    cobros: [],
     ajustes: structuredClone(AJUSTES_INICIALES),
   };
 }

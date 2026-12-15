@@ -31,6 +31,7 @@ export function PantallaPlanes() {
     descripcion: '',
     periodo: 'semana',
     incluye: { publicaciones: 1, historias: 2 },
+    precio: null,
   });
 
   async function eliminar(p: Plan) {

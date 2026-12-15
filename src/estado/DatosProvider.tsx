@@ -1,11 +1,13 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import type { Ajustes, Cliente, DatosApp, Evento, Id, Mes, MesCliente, Nota, Pieza, Plan } from '../modelo/tipos';
+import type { Ajustes, Cliente, Cobro, DatosApp, Evento, Id, Mes, MesCliente, Nota, Pieza, Plan, ProyectoWeb } from '../modelo/tipos';
 import { crearRepositorio, type Repositorio } from '../datos';
 import { COLECCIONES } from '../datos/Repositorio';
 import { queFalta, totalFaltan } from '../datos/combinar';
 import { ahora, upsert, upsertVarios } from '../logica/util';
 import { useAviso } from '../componentes/Avisos';
-import { sumarMeses } from '../logica/fechas';
+import { hoyISO, sumarMeses } from '../logica/fechas';
+import { alAceptarProyecto, alBorrarOrigen, alEntregarProyecto, idCobroPack, idCobroProyecto } from '../logica/cobros';
+import { entregaDe } from '../logica/web';
 
 /**
  * Estado global de la app. Carga lo reciente al arrancar (los meses antiguos,
@@ -34,6 +36,8 @@ interface Acciones {
   eliminarClienteWeb(id: Id): void;
   /** Borra un proyecto con sus fechas; el tiempo apuntado se queda en el cliente, sin proyecto. */
   eliminarProyecto(id: Id): void;
+  guardarCobro(c: Cobro): void;
+  eliminarCobro(id: Id): void;
   reemplazarTodo(d: DatosApp): Promise<void>;
   /** Añade lo de `d` que no exista aún, sin borrar ni pisar nada. Devuelve cuánto ha añadido. */
   anadirQueFalte(d: DatosApp): Promise<number>;
@@ -106,6 +110,26 @@ export function DatosProvider({ children, repositorio }: { children: ReactNode; 
         aviso('No se ha podido guardar. Revisa el espacio del navegador.', 'error');
       });
     const cambiar = (f: (d: DatosApp) => DatosApp) => setDatos((d) => (d ? f(d) : d));
+    /**
+     * El cobro de un proyecto que cambia de estado. Al aceptar la propuesta,
+     * lo que tocaba cobrar antes pasa a hoy (no se había retrasado: no estaba
+     * aceptado). Al entregarlo sin fecha de entrega, lo de «al entregar» pasa a hoy.
+     * Se llama antes de que la pantalla tenga el cambio: `datosRef` aún tiene el estado anterior.
+     */
+    const alCambiarProyecto = (p: ProyectoWeb) => {
+      const d = datosRef.current;
+      const antes = d?.proyectos.find((x) => x.id === p.id);
+      const cobro = d?.cobros.find((c) => c.id === idCobroProyecto(p.id));
+      if (!d || !antes || !cobro || antes.estado === p.estado) return;
+      const hoy = hoyISO();
+      let nuevo = cobro;
+      if (antes.estado === 'propuesta') nuevo = alAceptarProyecto(nuevo, hoy);
+      if (p.estado === 'entregado' && !entregaDe(p.id, d.fechasWeb)) nuevo = alEntregarProyecto(nuevo, hoy);
+      if (nuevo === cobro) return;
+      const q = { ...nuevo, actualizadoEn: ahora() };
+      cambiar((d) => ({ ...d, cobros: upsert(d.cobros, q) }));
+      persistir(repo.cobros.guardar(q));
+    };
     const mesExistente = (clienteId: Id, mes: Mes): MesCliente =>
       datosRef.current?.meses.find((m) => m.clienteId === clienteId && m.mes === mes) ?? {
         id: `${clienteId}_${mes}`,
@@ -139,12 +163,15 @@ export function DatosProvider({ children, repositorio }: { children: ReactNode; 
         const piezas = d.piezas.filter((p) => p.clienteId === id).map((p) => p.id);
         const meses = d.meses.filter((m) => m.clienteId === id).map((m) => m.id);
         const eventos = d.eventos.filter((e) => e.clienteId === id).map((e) => e.id);
+        const deCliente = (c: Cobro) => c.parte === 'redes' && c.clienteId === id;
+        const cobros = d.cobros.filter(deCliente).map((c) => c.id);
         cambiar((d) => ({
           ...d,
           clientes: d.clientes.filter((c) => c.id !== id),
           piezas: d.piezas.filter((p) => p.clienteId !== id),
           meses: d.meses.filter((m) => m.clienteId !== id),
           eventos: d.eventos.filter((e) => e.clienteId !== id),
+          cobros: d.cobros.filter((c) => !deCliente(c)),
         }));
         persistir(
           Promise.all([
@@ -152,6 +179,7 @@ export function DatosProvider({ children, repositorio }: { children: ReactNode; 
             repo.piezas.eliminarVarios(piezas),
             repo.meses.eliminarVarios(meses),
             repo.eventos.eliminarVarios(eventos),
+            repo.cobros.eliminarVarios(cobros),
           ]),
         );
       },
@@ -204,17 +232,38 @@ export function DatosProvider({ children, repositorio }: { children: ReactNode; 
         const it = coleccion === 'proyectos' ? { ...item, actualizadoEn: ahora() } : item;
         cambiar((d) => ({ ...d, [coleccion]: upsert<Registro>(d[coleccion], it) }));
         persistir((repo[coleccion] as Repositorio['tiempos']).guardar(it as never));
+        if (coleccion === 'proyectos') alCambiarProyecto(item as DatosApp['proyectos'][number]);
       },
       eliminarWeb(coleccion, ids) {
         const fuera = new Set(ids);
-        cambiar((d) => ({ ...d, [coleccion]: (d[coleccion] as Registro[]).filter((x) => !fuera.has(x.id)) }));
-        persistir(repo[coleccion].eliminarVarios(ids));
+        // Lo que se cobra por un pack que se borra: como con los proyectos.
+        const d = datosRef.current;
+        const cobros = coleccion === 'packs' && d ? d.cobros.filter((c) => ids.some((k) => c.id === idCobroPack(k))) : [];
+        const quedan = cobros
+          .map((c) => alBorrarOrigen(c, d?.packs.find((k) => idCobroPack(k.id) === c.id)?.nombre ?? 'Pack de horas'))
+          .filter((c) => c !== null)
+          .map((c) => ({ ...c, actualizadoEn: ahora() }));
+        const borrar = cobros.filter((c) => !quedan.some((q) => q.id === c.id)).map((c) => c.id);
+        cambiar((d) => ({
+          ...d,
+          [coleccion]: (d[coleccion] as Registro[]).filter((x) => !fuera.has(x.id)),
+          ...(cobros.length ? { cobros: upsertVarios(d.cobros.filter((c) => !borrar.includes(c.id)), quedan) } : {}),
+        }));
+        persistir(
+          Promise.all([
+            repo[coleccion].eliminarVarios(ids),
+            cobros.length ? repo.cobros.eliminarVarios(borrar) : null,
+            quedan.length ? repo.cobros.guardarVarios(quedan) : null,
+          ]),
+        );
       },
       eliminarClienteWeb(id) {
         const d = datosRef.current;
         if (!d) return;
         const de = <T extends Registro & { clienteId: Id }>(xs: T[]) => xs.filter((x) => x.clienteId === id).map((x) => x.id);
+        const deCliente = (c: Cobro) => c.parte === 'web' && c.clienteId === id;
         const ids = { proyectos: de(d.proyectos), fechasWeb: de(d.fechasWeb), packs: de(d.packs), tiempos: de(d.tiempos) };
+        const cobros = d.cobros.filter(deCliente).map((c) => c.id);
         cambiar((d) => ({
           ...d,
           clientesWeb: d.clientesWeb.filter((c) => c.id !== id),
@@ -222,6 +271,7 @@ export function DatosProvider({ children, repositorio }: { children: ReactNode; 
           fechasWeb: d.fechasWeb.filter((x) => x.clienteId !== id),
           packs: d.packs.filter((x) => x.clienteId !== id),
           tiempos: d.tiempos.filter((x) => x.clienteId !== id),
+          cobros: d.cobros.filter((c) => !deCliente(c)),
         }));
         persistir(
           Promise.all([
@@ -230,6 +280,7 @@ export function DatosProvider({ children, repositorio }: { children: ReactNode; 
             repo.fechasWeb.eliminarVarios(ids.fechasWeb),
             repo.packs.eliminarVarios(ids.packs),
             repo.tiempos.eliminarVarios(ids.tiempos),
+            repo.cobros.eliminarVarios(cobros),
           ]),
         );
       },
@@ -238,15 +289,36 @@ export function DatosProvider({ children, repositorio }: { children: ReactNode; 
         if (!d) return;
         const fechas = d.fechasWeb.filter((f) => f.proyectoId === id).map((f) => f.id);
         const tiempos = d.tiempos.filter((t) => t.proyectoId === id).map((t) => ({ ...t, proyectoId: null }));
+        // Lo que se cobra por el proyecto: si ya se ha cobrado algo, se queda
+        // como cobro suelto del cliente (para no perder lo cobrado); si no, se borra.
+        const cobro = d.cobros.find((c) => c.id === idCobroProyecto(id));
+        const nombre = d.proyectos.find((p) => p.id === id)?.nombre ?? 'Proyecto';
+        const queda = cobro ? alBorrarOrigen(cobro, nombre) : null;
+        const sigue = queda ? { ...queda, actualizadoEn: ahora() } : null;
         cambiar((d) => ({
           ...d,
           proyectos: d.proyectos.filter((p) => p.id !== id),
           fechasWeb: d.fechasWeb.filter((f) => f.proyectoId !== id),
           tiempos: upsertVarios(d.tiempos, tiempos),
+          cobros: sigue ? upsert(d.cobros, sigue) : d.cobros.filter((c) => c.id !== cobro?.id),
         }));
         persistir(
-          Promise.all([repo.proyectos.eliminar(id), repo.fechasWeb.eliminarVarios(fechas), repo.tiempos.guardarVarios(tiempos)]),
+          Promise.all([
+            repo.proyectos.eliminar(id),
+            repo.fechasWeb.eliminarVarios(fechas),
+            repo.tiempos.guardarVarios(tiempos),
+            sigue ? repo.cobros.guardar(sigue) : cobro ? repo.cobros.eliminar(cobro.id) : null,
+          ]),
         );
+      },
+      guardarCobro(c) {
+        const q = { ...c, actualizadoEn: ahora() };
+        cambiar((d) => ({ ...d, cobros: upsert(d.cobros, q) }));
+        persistir(repo.cobros.guardar(q));
+      },
+      eliminarCobro(id) {
+        cambiar((d) => ({ ...d, cobros: d.cobros.filter((c) => c.id !== id) }));
+        persistir(repo.cobros.eliminar(id));
       },
       async reemplazarTodo(nuevos) {
         await repo.reemplazarTodo(nuevos);
