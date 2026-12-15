@@ -11,6 +11,7 @@ import './estilos/base.css';
 import './estilos/componentes.css';
 import './estilos/pantallas.css';
 import './estilos/web.css';
+import './estilos/cobros.css';
 import { aplicarNavidad } from './logica/navidad';
 import { aplicarZonaDeInicio } from './estado/Zona';
 

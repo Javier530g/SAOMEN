@@ -1,13 +1,16 @@
 import { useMemo } from 'react';
 import { useDatos } from '../estado/DatosProvider';
 import { useCambiarZona, useZona, type Zona } from '../estado/Zona';
-import { hoyISO } from '../logica/fechas';
+import { hoyISO, mesDeFecha } from '../logica/fechas';
+import { estaCobrado, todosLosPlazos } from '../logica/cobros';
+import { useCobros } from '../cobros/EstadoCobros';
 
 /**
- * «Redes | Web»: para pasar de una parte de la app a la otra. En pantallas
- * anchas va en la barra de arriba, junto al logo; en el móvil, en la cabecera
- * de la primera pestaña (Hoy y Resumen). Si en Web hay fechas de hoy o
- * retrasadas sin hacer, se avisa con su número desde Redes.
+ * «Redes | Web | Cobros»: para pasar de una parte de la app a otra. En
+ * pantallas anchas va en la barra de arriba, junto al logo; en el móvil, en la
+ * cabecera de la primera pestaña. Desde las otras partes se avisa con un
+ * número si en Web hay fechas de hoy o retrasadas sin hacer, y si en Cobros
+ * hay plazos con retraso o cuotas por revisar.
  */
 export function SelectorZona({ className = '' }: { className?: string }) {
   const zona = useZona();
@@ -19,7 +22,12 @@ export function SelectorZona({ className = '' }: { className?: string }) {
     () => datos.fechasWeb.filter((f) => !f.hecho && f.fecha <= hoy && activos.has(f.clienteId)).length,
     [datos.fechasWeb, hoy, activos],
   );
-  const opcion = (z: Zona, texto: string, aviso = 0) => (
+  const c = useCobros();
+  const avisosCobros = useMemo(
+    () => todosLosPlazos(c.vivos, mesDeFecha(hoy)).filter((i) => i.plazo.fecha < hoy && !estaCobrado(i.plazo)).length + c.porRevisar.length,
+    [c, hoy],
+  );
+  const opcion = (z: Zona, texto: string, aviso = 0, que = '') => (
     <button
       type="button"
       role="radio"
@@ -29,7 +37,7 @@ export function SelectorZona({ className = '' }: { className?: string }) {
     >
       {texto}
       {aviso > 0 && zona !== z && (
-        <span className="zona-aviso" aria-label={`${aviso} ${aviso === 1 ? 'fecha' : 'fechas'} de hoy o retrasadas`}>
+        <span className="zona-aviso" aria-label={`${aviso} ${que}`}>
           {aviso}
         </span>
       )}
@@ -38,7 +46,8 @@ export function SelectorZona({ className = '' }: { className?: string }) {
   return (
     <div className={`segmentado selector-zona ${className}`} role="radiogroup" aria-label="Parte de la app">
       {opcion('redes', 'Redes')}
-      {opcion('web', 'Web', pendientesWeb)}
+      {opcion('web', 'Web', pendientesWeb, pendientesWeb === 1 ? 'fecha de hoy o retrasada' : 'fechas de hoy o retrasadas')}
+      {opcion('cobros', 'Cobros', avisosCobros, avisosCobros === 1 ? 'cobro con retraso o por revisar' : 'cobros con retraso o por revisar')}
     </div>
   );
 }

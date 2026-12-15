@@ -1,0 +1,451 @@
+/* ---------- Cobros ---------- */
+
+:root {
+  --cobrado: #2e8b4e;
+  --cobrado-suave: #e3f4e8;
+  --falta: #cfc8bf;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --cobrado: #5cc98a;
+    --cobrado-suave: #1d3326;
+    --falta: #4a4541;
+  }
+}
+
+.ok-texto { color: var(--cobrado); }
+.peligro-texto { color: var(--peligro); }
+.ok-texto > svg, .peligro-texto > svg { vertical-align: -2px; }
+
+/* Error de un formulario, a la izquierda de los botones. */
+.pie-error { order: -1; margin-right: auto; align-self: center; color: var(--peligro); font-size: 0.85rem; font-weight: 550; }
+@media (max-width: 559px) {
+  .pie-error { flex-basis: 100%; }
+}
+
+/* Aviso de cuotas por revisar */
+.aviso-revisar {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+  margin-bottom: 14px;
+  padding: 12px 14px;
+  border: 1px solid color-mix(in srgb, var(--aviso) 40%, transparent);
+  border-radius: var(--radio);
+  background: color-mix(in srgb, var(--aviso) 10%, var(--superficie));
+  font-size: 0.9rem;
+}
+.aviso-revisar > svg { flex: none; color: var(--aviso); }
+.aviso-revisar > span { flex: 1 1 220px; min-width: 0; color: var(--texto-2); }
+.aviso-revisar b { color: var(--texto); }
+
+.aviso-suave {
+  margin-bottom: 14px;
+  padding: 10px 14px;
+  border-radius: var(--radio);
+  background: var(--marca-suave);
+  color: var(--texto-2);
+  font-size: 0.9rem;
+}
+.aviso-suave b { color: var(--texto); }
+
+.vacio-botones { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin-top: 12px; }
+
+/* ---------- Gráfico mes a mes ---------- */
+
+.tarjeta-grafico-cobros { margin-bottom: 16px; }
+.grafico-cobros-cabecera { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 6px 12px; margin-bottom: 10px; }
+.grafico-cobros-cabecera h2 { font-size: 1rem; }
+.leyenda-cobros { display: flex; flex-wrap: wrap; gap: 4px 12px; color: var(--texto-2); font-size: 0.78rem; }
+.leyenda-cobros > span { display: inline-flex; align-items: center; gap: 5px; }
+.leyenda-cobros > span::before { content: ''; width: 9px; height: 9px; border-radius: 3px; }
+.leyenda-cobrado::before { background: var(--cobrado); }
+.leyenda-falta::before { background: var(--falta); }
+.leyenda-retraso::before { background: color-mix(in srgb, var(--peligro) 55%, transparent); }
+
+.grafico-cobros { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: 4px; height: 170px; }
+.grafico-cobros-mes {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 4px;
+  min-width: 0;
+  padding: 4px 0 2px;
+  border: none;
+  border-radius: 8px;
+  background: none;
+  color: var(--texto-2);
+  font: inherit;
+  cursor: pointer;
+}
+@media (hover: hover) { .grafico-cobros-mes:hover { background: var(--superficie-2); } }
+.grafico-cobros-cifra { height: 1.1em; overflow: hidden; font-size: 0.66rem; font-weight: 650; text-align: center; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.grafico-cobros-barra { position: relative; flex: 1; margin: 0 22%; }
+.grafico-cobros-barra > span { position: absolute; inset: 0; border-radius: 5px 5px 2px 2px; transform-origin: bottom; }
+.grafico-cobros-falta { background: var(--falta); }
+.grafico-cobros-falta.retraso { background: color-mix(in srgb, var(--peligro) 55%, transparent); }
+.grafico-cobros-cobrado { background: var(--cobrado); }
+.grafico-cobros-nombre { font-size: 0.72rem; text-align: center; text-transform: capitalize; }
+.grafico-cobros-mes.actual .grafico-cobros-nombre { color: var(--texto); font-weight: 750; }
+.grafico-cobros-mes.actual { background: var(--superficie-2); }
+@media (max-width: 479px) {
+  .grafico-cobros { gap: 1px; height: 150px; }
+  .grafico-cobros-barra { margin: 0 16%; }
+  .grafico-cobros-cifra { font-size: 0.58rem; letter-spacing: -0.02em; }
+}
+
+/* ---------- Secciones del resumen ---------- */
+
+.cobros-secciones { display: grid; grid-template-columns: minmax(0, 1fr); gap: 18px 20px; }
+.cobros-secciones > * { min-width: 0; }
+@media (min-width: 1000px) {
+  .cobros-secciones { grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; }
+}
+
+/* ---------- Un plazo en una lista ---------- */
+
+.fila-plazo {
+  display: flex;
+  align-items: stretch;
+  min-height: 60px;
+  overflow: hidden;
+  border: 1px solid var(--borde);
+  border-left: 5px solid var(--color-cliente);
+  border-radius: var(--radio);
+  background: var(--superficie);
+  transition: transform 0.12s;
+}
+.fila-plazo:has(> .fila-plazo-cuerpo:active) { transform: scale(0.985); }
+.plazo-check { flex: none; display: grid; place-items: center; width: 52px; border: none; background: none; cursor: pointer; }
+.plazo-circulo {
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  box-shadow: inset 0 0 0 2px var(--borde-fuerte);
+  color: var(--texto-3);
+  transition: background 0.15s, color 0.15s, box-shadow 0.15s, transform 0.12s;
+}
+.plazo-check:active .plazo-circulo { transform: scale(0.86); }
+@media (hover: hover) {
+  .plazo-check:hover .plazo-circulo { box-shadow: inset 0 0 0 2px var(--cobrado); color: var(--cobrado); }
+}
+.estado-retrasado .plazo-circulo { box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--peligro) 70%, transparent); color: var(--peligro); }
+.estado-hoy .plazo-circulo { box-shadow: inset 0 0 0 2px var(--marca); color: var(--marca); }
+.estado-cobrado .plazo-circulo,
+.estado-cobrado .plazo-check:hover .plazo-circulo { background: var(--cobrado); box-shadow: none; color: #fff; }
+
+.fila-plazo-cuerpo {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 12px 8px 0;
+  border: none;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+@media (hover: hover) { .fila-plazo-cuerpo:hover { background: var(--superficie-2); } }
+.fila-plazo-textos { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px; }
+.fila-plazo-titulo, .fila-plazo-detalle, .fila-plazo-cuando { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.fila-plazo-titulo { font-weight: 650; }
+.fila-plazo-detalle { color: var(--texto-2); font-size: 0.82rem; }
+.fila-plazo-cuando { color: var(--texto-2); font-size: 0.8rem; }
+.fila-plazo-cuando::first-letter { text-transform: uppercase; }
+.fila-plazo-cuando.retrasado { color: var(--peligro); font-weight: 600; }
+.fila-plazo-cuando.hoy { color: var(--marca); font-weight: 650; }
+.fila-plazo-cuando.cobrado { color: var(--cobrado); }
+.fila-plazo-importe { flex: none; display: flex; flex-direction: column; align-items: flex-end; gap: 1px; text-align: right; }
+.fila-plazo-importe b { font-size: 1rem; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.fila-plazo-importe > span { color: var(--texto-3); font-size: 0.75rem; white-space: nowrap; }
+.estado-retrasado .fila-plazo-importe b { color: var(--peligro); }
+.estado-cobrado .fila-plazo-importe b { color: var(--cobrado); }
+.fila-plazo-importe > .fila-plazo-factura { display: inline-flex; align-items: center; gap: 3px; color: var(--texto-2); }
+.estado-cobrado .fila-plazo-titulo { color: var(--texto-2); }
+
+/* ---------- Anillo y barra de lo cobrado ---------- */
+
+.anillo-cobro { position: relative; flex: none; display: inline-grid; place-items: center; }
+.anillo-cobro > svg { position: absolute; inset: 0; }
+.anillo-cobro circle { fill: none; stroke-linecap: round; }
+.anillo-cobro-pista { stroke: var(--superficie-2); }
+.anillo-cobro-relleno { stroke: var(--cobrado); }
+.anillo-cobro-retraso { stroke: color-mix(in srgb, var(--peligro) 70%, transparent); }
+.anillo-cobro > b { position: relative; font-size: 1.05rem; font-variant-numeric: tabular-nums; }
+
+.barra-cobro { position: relative; display: block; height: 6px; overflow: hidden; border-radius: 99px; background: var(--superficie-2); }
+.barra-cobro > span { position: absolute; top: 0; bottom: 0; transform-origin: left; }
+.barra-cobro-cobrado { left: 0; width: 100%; background: var(--cobrado); }
+.barra-cobro-retraso { background: color-mix(in srgb, var(--peligro) 60%, transparent); }
+
+/* ---------- Tarjeta de un cobro ---------- */
+
+.tarjeta-cobro {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  width: 100%;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: transform 0.15s ease-out, box-shadow 0.15s ease-out;
+}
+.tarjeta-cobro:active { transform: scale(0.985); }
+@media (hover: hover) { .tarjeta-cobro:hover { transform: translateY(-2px); box-shadow: var(--sombra-alta); } }
+.tarjeta-cobro.con-retraso { border-color: color-mix(in srgb, var(--peligro) 45%, var(--borde)); }
+.tarjeta-cobro-cabecera { display: flex; align-items: center; gap: 12px; min-width: 0; }
+.tarjeta-cobro-icono {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--color-cliente, var(--marca)) 14%, transparent);
+  color: var(--color-cliente, var(--marca));
+}
+.tarjeta-cobro-nombre { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.tarjeta-cobro-nombre b, .tarjeta-cobro-nombre .tenue { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tarjeta-cobro-nombre .tenue { font-size: 0.82rem; }
+.tarjeta-cobro-total { flex: none; display: flex; flex-direction: column; align-items: flex-end; }
+.tarjeta-cobro-total b { font-size: 1.1rem; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.tarjeta-cobro-total .tenue { font-size: 0.75rem; }
+.tarjeta-cobro-pie { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 12px; font-size: 0.85rem; }
+.tarjeta-cobro-pie > .tenue { font-size: 0.8rem; }
+
+/* ---------- Meses ---------- */
+
+.resumen-mes-cobros { display: flex; flex-direction: column; gap: 12px; margin-bottom: 14px; }
+.resumen-mes-cifras { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.resumen-mes-cifras > span { display: flex; flex-direction: column; min-width: 0; }
+.resumen-mes-cifras b { font-size: 1.3rem; font-variant-numeric: tabular-nums; letter-spacing: -0.01em; white-space: nowrap; }
+.resumen-mes-cifras .tenue { font-size: 0.8rem; }
+.filtro-cobros { margin-bottom: 14px; }
+
+.lista-pagos { display: flex; flex-direction: column; gap: 6px; margin: 0; padding: 0; list-style: none; }
+.fila-pago {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  min-height: 52px;
+  padding: 8px 12px;
+  border: 1px solid var(--borde);
+  border-radius: var(--radio);
+  background: var(--superficie);
+  color: inherit;
+  font: inherit;
+  text-align: left;
+}
+button.fila-pago { cursor: pointer; }
+@media (hover: hover) { button.fila-pago:hover { background: var(--superficie-2); } }
+.fila-pago-icono { flex: none; display: grid; place-items: center; width: 26px; height: 26px; border-radius: 50%; background: var(--cobrado); color: #fff; }
+.fila-pago-textos { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.fila-pago-textos > * { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.fila-pago-textos .tenue { font-size: 0.82rem; }
+.fila-pago-importe { flex: none; display: flex; flex-direction: column; align-items: flex-end; text-align: right; }
+.fila-pago-importe b { color: var(--cobrado); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.fila-pago-importe .tenue { font-size: 0.78rem; white-space: nowrap; }
+.fila-pago > .boton-icono { flex: none; }
+
+/* ---------- Clientes ---------- */
+
+.tarjeta-cliente-cobro {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  width: 100%;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: transform 0.15s ease-out, box-shadow 0.15s ease-out;
+}
+.tarjeta-cliente-cobro:active { transform: scale(0.985); }
+@media (hover: hover) { .tarjeta-cliente-cobro:hover { transform: translateY(-2px); box-shadow: var(--sombra-alta); } }
+.tarjeta-cliente-cobro .tarjeta-cliente-web-nombre > b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 1.05rem; }
+.tarjeta-cliente-cobro-debe { flex: none; display: flex; flex-direction: column; align-items: flex-end; text-align: right; }
+.tarjeta-cliente-cobro-debe b { font-size: 1.1rem; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.tarjeta-cliente-cobro-debe .tenue { font-size: 0.75rem; }
+.tarjeta-cliente-cobro-debe.peligro-texto b { color: var(--peligro); }
+.tarjeta-cliente-cobro-debe.peligro-texto .tenue { color: var(--peligro); }
+
+.partes-cliente { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 2px; }
+.chip-parte {
+  display: inline-flex;
+  align-items: center;
+  padding: 1px 8px;
+  border-radius: 99px;
+  background: var(--marca-suave);
+  color: var(--marca);
+  font-size: 0.7rem;
+  font-weight: 650;
+}
+.chip-parte-web { background: color-mix(in srgb, #7e57c2 14%, transparent); color: color-mix(in srgb, #7e57c2 75%, var(--texto)); }
+.chip-parte-archivado { background: var(--superficie-2); color: var(--texto-2); }
+
+.cifras-cliente-cobros { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin-bottom: 16px; }
+.cifras-cliente-cobros > span {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  padding: 12px;
+  border: 1px solid var(--borde);
+  border-radius: 14px;
+  background: var(--superficie);
+  box-shadow: var(--sombra);
+}
+.cifras-cliente-cobros b { font-size: 1.25rem; font-variant-numeric: tabular-nums; letter-spacing: -0.01em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.cifras-cliente-cobros .tenue { font-size: 0.78rem; line-height: 1.3; }
+.cifras-cliente-cobros > .peligro-texto .tenue { color: var(--peligro); }
+@media (max-width: 479px) {
+  .cifras-cliente-cobros { gap: 6px; }
+  .cifras-cliente-cobros > span { padding: 10px; }
+  .cifras-cliente-cobros b { font-size: 1.02rem; }
+}
+
+.enlaces-partes { display: flex; flex-wrap: wrap; gap: 4px 12px; }
+.seccion-cobros { margin-top: 20px; }
+.seccion-cobros > h2 { margin-bottom: 8px; font-size: 1rem; }
+.seccion-cobros-cabecera { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 8px; }
+.seccion-cobros-cabecera h2 { font-size: 1rem; }
+
+/* ---------- Un cobro ---------- */
+
+.panel-cobro { display: flex; align-items: center; gap: 16px; margin-bottom: 8px; }
+.panel-cobro-cifras { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
+.panel-cobro-cifras > b { font-size: 1.6rem; line-height: 1.15; font-variant-numeric: tabular-nums; letter-spacing: -0.01em; }
+.panel-cobro-cifras > b .tenue { font-size: 0.9rem; font-weight: 500; letter-spacing: 0; }
+.panel-cobro-cifras > .tenue { font-size: 0.88rem; }
+.panel-cobro-estado { display: flex; flex-wrap: wrap; gap: 2px 14px; margin-top: 4px; font-size: 0.9rem; font-weight: 600; }
+.panel-cobro .sin-corte { white-space: nowrap; }
+.nota-cobro { margin: 4px 2px 0; }
+.lista-tramos { display: flex; flex-direction: column; margin: 0; padding: 4px 14px; list-style: none; }
+.lista-tramos > li { display: flex; justify-content: space-between; gap: 12px; padding: 10px 0; border-bottom: 1px solid var(--borde); }
+.lista-tramos > li:last-child { border-bottom: none; }
+.lista-tramos > li > span { color: var(--texto-2); }
+.lista-tramos > li > b { font-variant-numeric: tabular-nums; text-align: right; }
+.lista-tramos > li.actual > b { color: var(--cobrado); }
+.lista-tramos > li.pasado { opacity: 0.6; }
+.lista-tramos > li.futuro > span::after { content: ' · próximo'; color: var(--marca); font-weight: 600; }
+.ver-mas-cuotas { margin-top: 8px; }
+.notas-cobro { white-space: pre-wrap; overflow-wrap: anywhere; }
+
+/* Ficha de un plazo */
+.ficha-plazo { display: flex; flex-direction: column; gap: 12px; }
+.ficha-plazo-cabecera { display: flex; flex-direction: column; gap: 2px; }
+.ficha-plazo-cabecera > b { font-size: 1.6rem; font-variant-numeric: tabular-nums; }
+.ficha-plazo-cabecera > .tenue::first-letter { text-transform: uppercase; }
+.ficha-plazo-titulo { margin-top: 4px; font-size: 0.9rem; color: var(--texto-2); }
+.ficha-plazo-factura { padding-top: 10px; border-top: 1px solid var(--borde); }
+.ficha-plazo-factura svg { vertical-align: -3px; margin-right: 2px; color: var(--texto-2); }
+.nuevo-pago { display: flex; flex-direction: column; gap: 10px; padding: 12px; border: 1px dashed var(--borde-fuerte); border-radius: var(--radio); }
+.nuevo-pago-fila { display: flex; flex-wrap: wrap; gap: 8px; }
+.nuevo-pago-fila > * { flex: 1 1 140px; }
+.nuevo-pago-botones { display: flex; justify-content: flex-end; gap: 8px; }
+
+.reparto-pago ul { display: flex; flex-direction: column; margin: 0; padding: 4px 12px; border-radius: var(--radio); background: var(--superficie-2); list-style: none; }
+.reparto-pago li { display: flex; justify-content: space-between; gap: 12px; padding: 6px 0; font-size: 0.9rem; }
+.reparto-pago li + li { border-top: 1px solid var(--borde); }
+.reparto-pago b { font-variant-numeric: tabular-nums; text-align: right; }
+.reparto-pago b .tenue { font-weight: 500; }
+
+/* ---------- Formularios: euros y plazos ---------- */
+
+.entrada-euros { position: relative; display: flex; align-items: center; }
+.entrada-euros > input { width: 100%; padding-right: 30px; font-variant-numeric: tabular-nums; }
+.entrada-euros > span { position: absolute; right: 12px; color: var(--texto-3); pointer-events: none; }
+.entrada-euros-pequena { flex: 0 0 120px; }
+
+.editor-precio, .editor-tramos { display: flex; flex-direction: column; gap: 12px; }
+.editor-precio > .campo { max-width: 260px; }
+.editor-precio-opciones { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 12px; }
+.campo-linea { display: flex; flex-direction: column; gap: 5px; }
+.campo-linea > span { font-size: 0.82rem; font-weight: 600; color: var(--texto-2); }
+
+.lista-filas-plazo { display: flex; flex-direction: column; gap: 8px; margin: 0; padding: 0; list-style: none; }
+.fila-editar-plazo {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 10px;
+  border: 1px solid var(--borde);
+  border-radius: var(--radio);
+  background: var(--superficie);
+}
+.fila-editar-plazo > input[type='date'], .fila-editar-plazo > select { flex: 1 1 150px; width: auto; min-width: 0; }
+.fila-editar-plazo > .boton-icono { margin-left: auto; }
+.fila-editar-plazo-n {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  background: var(--superficie-2);
+  color: var(--texto-2);
+  font-size: 0.78rem;
+  font-weight: 700;
+}
+.fila-editar-plazo-fecha { flex: 1 1 150px; }
+.fila-editar-plazo-cobrado { margin-left: auto; color: var(--cobrado); font-size: 0.8rem; font-weight: 600; white-space: nowrap; }
+.fila-editar-plazo-pie { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.interruptor.interruptor-pequeno { min-height: 32px; gap: 6px; font-size: 0.82rem; font-weight: 550; color: var(--texto-2); }
+
+.vista-plazos { display: flex; flex-direction: column; margin: 0; padding: 4px 12px; border-radius: var(--radio); background: var(--superficie-2); list-style: none; }
+.vista-plazos > li { display: flex; align-items: baseline; gap: 10px; padding: 7px 0; font-size: 0.9rem; }
+.vista-plazos > li + li { border-top: 1px solid var(--borde); }
+.vista-plazos > li > span:first-child { flex: none; min-width: 4.5em; }
+.vista-plazos > li > span:nth-child(2) { flex: 1; min-width: 0; }
+.vista-plazos > li > b { font-variant-numeric: tabular-nums; white-space: nowrap; }
+.vista-plazos > li.vista-plazos-nota { display: block; font-size: 0.8rem; }
+
+/* ---------- ¿Qué hacemos con las cuotas? ---------- */
+
+.decidir-cuotas { display: flex; flex-direction: column; gap: 12px; }
+.decidir-todos { display: flex; flex-wrap: wrap; gap: 8px; }
+.lista-decidir { display: flex; flex-direction: column; gap: 10px; margin: 0; padding: 0; list-style: none; }
+.fila-decidir { display: flex; flex-direction: column; gap: 10px; padding: 12px; border: 1px solid var(--borde); border-radius: var(--radio); background: var(--superficie); }
+.fila-decidir-cliente { display: flex; align-items: center; gap: 10px; }
+.fila-decidir-cliente > div { min-width: 0; display: flex; flex-direction: column; }
+.segmentado.segmentado-decidir { display: flex; width: 100%; }
+.segmentado-decidir button { flex: 1 1 0; justify-content: center; min-width: 0; white-space: normal; text-align: center; line-height: 1.2; padding: 6px 8px; }
+.decidir-desde { display: flex; align-items: center; gap: 8px; font-size: 0.88rem; color: var(--texto-2); }
+.decidir-desde select { flex: 1; max-width: 240px; }
+
+/* Precio de los planes y de los packs */
+.precio-plan { color: var(--texto); font-weight: 700; font-variant-numeric: tabular-nums; }
+.sin-precio { color: var(--aviso); font-weight: 600; }
+.formulario-tarifas { margin-top: 10px; }
+@media (min-width: 560px) { .formulario-tarifas { grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); } }
+
+/* Bloques de Cobros en las páginas de un proyecto y de un cliente web */
+.bloque-cobro-cuerpo { display: flex; flex-direction: column; gap: 8px; }
+.bloque-cobro-cifras { display: flex; align-items: baseline; flex-wrap: wrap; gap: 4px 8px; }
+.bloque-cobro-cifras b { font-size: 1.4rem; font-variant-numeric: tabular-nums; }
+.bloque-cobro-estado { display: flex; flex-wrap: wrap; gap: 4px 14px; font-weight: 550; }
+.bloque-cobro-estado b { font-variant-numeric: tabular-nums; }
+.cabecera-cliente-nombre .enlaces-partes { display: flex; }
+
+.grafico-cobros-cifra .cifra-corta { display: none; }
+@media (max-width: 719px) {
+  .grafico-cobros-cifra .cifra-larga { display: none; }
+  .grafico-cobros-cifra .cifra-corta { display: inline; }
+  .cifras-web.cifras-cobros { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .cifras-cobros .cifra { flex-direction: row; flex-wrap: wrap; align-items: center; column-gap: 8px; }
+  .cifras-cobros .cifra-icono { margin: 0; }
+  .cifras-cobros .cifra-texto { flex-basis: 100%; }
+}
+
+/* Con la pregunta de las cuotas abierta, los avisos van arriba para no tapar los botones. */
+body:has(.decidir-cuotas) .avisos { top: calc(12px + var(--zona-hora)); bottom: auto; }
+.editor-tramos .fila-editar-plazo > select { flex: 1 1 100px; }
+.editor-tramos .entrada-euros-pequena { flex-basis: 100px; }

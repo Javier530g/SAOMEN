@@ -33,6 +33,11 @@ import { PantallaProyecto } from './web/Proyecto';
 import { PantallaClientesWeb } from './web/ClientesWeb';
 import { PantallaClienteWeb } from './web/ClienteWeb';
 import { PantallaTiempo } from './web/Tiempo';
+import { EstadoCobrosProvider } from './cobros/EstadoCobros';
+import { PantallaCobros } from './cobros/Resumen';
+import { PantallaMesesCobros } from './cobros/Meses';
+import { PantallaClientesCobros, PantallaClienteCobros } from './cobros/Clientes';
+import { PantallaCobro } from './cobros/Cobro';
 
 type Pestana = { a: string; texto: string; icono: NombreIcono };
 
@@ -54,10 +59,17 @@ const NAV: Record<Zona, Pestana[]> = {
     { a: '/notas', texto: 'Notas', icono: 'notas' },
     { a: '/ajustes', texto: 'Ajustes', icono: 'ajustes' },
   ],
+  cobros: [
+    { a: '/cobros', texto: 'Resumen', icono: 'hoy' },
+    { a: '/cobros/meses', texto: 'Meses', icono: 'calendario' },
+    { a: '/cobros/clientes', texto: 'Clientes', icono: 'clientes' },
+    { a: '/notas', texto: 'Notas', icono: 'notas' },
+    { a: '/ajustes', texto: 'Ajustes', icono: 'ajustes' },
+  ],
 };
 
 /** Las primeras pestañas solo se marcan en su ruta exacta (las demás, también en sus subpáginas). */
-const EXACTA = new Set(['/', '/web']);
+const EXACTA = new Set(['/', '/web', '/cobros']);
 
 /** La pestaña en la que se está (-1 si ninguna). */
 function pestanaDe(nav: Pestana[], ruta: string) {
@@ -82,57 +94,64 @@ export default function App() {
   return (
     <TrabajoProvider>
       <EstadoWebProvider>
-        <MemoriaNavegacion />
-        <AvisoDePantallaNueva />
-        <div className="app">
-          <nav className="nav" aria-label="Principal">
-            {/* Móvil: la píldora detrás del icono de la pestaña activa, que se desliza al cambiar. */}
-            {actual >= 0 && <span className="nav-indicador" aria-hidden="true" style={{ '--i': actual } as CSSProperties} />}
-            <div className="nav-marca">
-              <span className="marca">
-                <Isotipo />
-              </span>
-              <SelectorZona />
-            </div>
-            {NAV_ZONA.map((n, i) => (
-              <NavLink key={n.a} to={n.a} end={EXACTA.has(n.a)} className="nav-enlace" onClick={(e) => alPulsarPestana(e, i)}>
-                <span className="nav-icono">
-                  <Icono nombre={n.icono} tam={22} />
-                  {n.a === '/notas' && <NotasNuevas />}
+        <EstadoCobrosProvider>
+          <MemoriaNavegacion />
+          <AvisoDePantallaNueva />
+          <div className="app">
+            <nav className="nav" aria-label="Principal">
+              {/* Móvil: la píldora detrás del icono de la pestaña activa, que se desliza al cambiar. */}
+              {actual >= 0 && <span className="nav-indicador" aria-hidden="true" style={{ '--i': actual } as CSSProperties} />}
+              <div className="nav-marca">
+                <span className="marca">
+                  <Isotipo />
                 </span>
-                <span>{n.texto}</span>
-              </NavLink>
-            ))}
-          </nav>
-          <main className="contenido">
-            <BandaConexion />
-            <BandaCronometro />
-            <Routes>
-              <Route path="/" element={<PantallaHoy />} />
-              <Route path="/calendario" element={<PantallaCalendario />} />
-              <Route path="/clientes" element={<PantallaClientes />} />
-              <Route path="/clientes/:id" element={<PantallaClienteMes />} />
-              <Route path="/planes" element={<PantallaPlanes />} />
-              <Route path="/notas" element={<PantallaNotas />} />
-              <Route path="/notas/:id" element={<PantallaNotas />} />
-              <Route path="/ajustes" element={<PantallaAjustes />} />
-              <Route path="/web" element={<PantallaResumenWeb />} />
-              <Route path="/web/calendario" element={<PantallaCalendarioWeb />} />
-              <Route path="/web/proyectos" element={<PantallaProyectos />} />
-              <Route path="/web/proyectos/:id" element={<PantallaProyecto />} />
-              <Route path="/web/clientes" element={<PantallaClientesWeb />} />
-              <Route path="/web/clientes/:id" element={<PantallaClienteWeb />} />
-              <Route path="/web/tiempo" element={<PantallaTiempo />} />
-              <Route path="*" element={<Navigate to="/" replace />} />
-            </Routes>
-          </main>
-          <FichaPieza />
-          <FichaEvento />
-          <MoverPieza />
-          <GrabacionHecha />
-          <FichaFechaWeb />
-          <ApuntarTiempo />
-        </div>
+                <SelectorZona />
+              </div>
+              {NAV_ZONA.map((n, i) => (
+                <NavLink key={n.a} to={n.a} end={EXACTA.has(n.a)} className="nav-enlace" onClick={(e) => alPulsarPestana(e, i)}>
+                  <span className="nav-icono">
+                    <Icono nombre={n.icono} tam={22} />
+                    {n.a === '/notas' && <NotasNuevas />}
+                  </span>
+                  <span>{n.texto}</span>
+                </NavLink>
+              ))}
+            </nav>
+            <main className="contenido">
+              <BandaConexion />
+              <BandaCronometro />
+              <Routes>
+                <Route path="/" element={<PantallaHoy />} />
+                <Route path="/calendario" element={<PantallaCalendario />} />
+                <Route path="/clientes" element={<PantallaClientes />} />
+                <Route path="/clientes/:id" element={<PantallaClienteMes />} />
+                <Route path="/planes" element={<PantallaPlanes />} />
+                <Route path="/notas" element={<PantallaNotas />} />
+                <Route path="/notas/:id" element={<PantallaNotas />} />
+                <Route path="/ajustes" element={<PantallaAjustes />} />
+                <Route path="/web" element={<PantallaResumenWeb />} />
+                <Route path="/web/calendario" element={<PantallaCalendarioWeb />} />
+                <Route path="/web/proyectos" element={<PantallaProyectos />} />
+                <Route path="/web/proyectos/:id" element={<PantallaProyecto />} />
+                <Route path="/web/clientes" element={<PantallaClientesWeb />} />
+                <Route path="/web/clientes/:id" element={<PantallaClienteWeb />} />
+                <Route path="/web/tiempo" element={<PantallaTiempo />} />
+                <Route path="/cobros" element={<PantallaCobros />} />
+                <Route path="/cobros/meses" element={<PantallaMesesCobros />} />
+                <Route path="/cobros/clientes" element={<PantallaClientesCobros />} />
+                <Route path="/cobros/clientes/:clave" element={<PantallaClienteCobros />} />
+                <Route path="/cobros/:id" element={<PantallaCobro />} />
+                <Route path="*" element={<Navigate to="/" replace />} />
+              </Routes>
+            </main>
+            <FichaPieza />
+            <FichaEvento />
+            <MoverPieza />
+            <GrabacionHecha />
+            <FichaFechaWeb />
+            <ApuntarTiempo />
+          </div>
+        </EstadoCobrosProvider>
       </EstadoWebProvider>
     </TrabajoProvider>
   );

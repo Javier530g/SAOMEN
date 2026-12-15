@@ -3,21 +3,27 @@ import { useLocation, useNavigate } from 'react-router-dom';
 import { conTransicion } from './transiciones';
 
 /**
- * La app tiene dos partes: Redes (lo de siempre) y Web (clientes que
- * contratan una página web, una tienda online o una landing). Cada una tiene
- * su barra de pestañas; Notas y Ajustes son comunes y se ven con la barra de
- * la parte en la que se estaba.
+ * La app tiene tres partes: Redes (lo de siempre), Web (clientes que
+ * contratan una página web, una tienda online o una landing) y Cobros (lo que
+ * pagan los clientes de las dos). Cada una tiene su barra de pestañas; Notas
+ * y Ajustes son comunes y se ven con la barra de la parte en la que se estaba.
  *
  * Al abrir la app se empieza en Redes, salvo que en Ajustes se haya elegido
- * Web en ese dispositivo.
+ * otra parte en ese dispositivo.
  */
-export type Zona = 'redes' | 'web';
+export type Zona = 'redes' | 'web' | 'cobros';
 
-export const INICIO_ZONA: Record<Zona, string> = { redes: '/', web: '/web' };
+/** En el orden en que salen (para saber hacia qué lado se desliza la pantalla). */
+export const ZONAS: Zona[] = ['redes', 'web', 'cobros'];
+
+export const INICIO_ZONA: Record<Zona, string> = { redes: '/', web: '/web', cobros: '/cobros' };
+
+const esZona = (v: string | null): v is Zona => ZONAS.includes(v as Zona);
 
 /** En qué parte está una ruta; null si es común (Notas, Ajustes). */
 export function zonaDeRuta(ruta: string): Zona | null {
   if (ruta === '/web' || ruta.startsWith('/web/')) return 'web';
+  if (ruta === '/cobros' || ruta.startsWith('/cobros/')) return 'cobros';
   if (/^\/(notas|ajustes)(\/|$)/.test(ruta)) return null;
   return 'redes';
 }
@@ -50,12 +56,16 @@ export function aplicarZonaDeInicio() {
   if (leer(sessionStorage, CLAVE_ARRANCADA)) return;
   escribir(sessionStorage, CLAVE_ARRANCADA, '1');
   const enInicio = ['', '#', '#/'].includes(location.hash);
-  if (enInicio && leer(localStorage, CLAVE_INICIO) === 'web') location.replace('#/web');
+  const inicio = leer(localStorage, CLAVE_INICIO);
+  if (enInicio && esZona(inicio) && inicio !== 'redes') location.replace(`#${INICIO_ZONA[inicio]}`);
 }
 
 /** Dónde se empieza al abrir la app en este dispositivo (Ajustes). */
 export function useZonaDeInicio(): [Zona, (z: Zona) => void] {
-  const [zona, setZona] = useState<Zona>(() => (leer(localStorage, CLAVE_INICIO) === 'web' ? 'web' : 'redes'));
+  const [zona, setZona] = useState<Zona>(() => {
+    const v = leer(localStorage, CLAVE_INICIO);
+    return esZona(v) ? v : 'redes';
+  });
   const cambiar = useCallback((z: Zona) => {
     escribir(localStorage, CLAVE_INICIO, z);
     setZona(z);
@@ -67,7 +77,10 @@ export function useZonaDeInicio(): [Zona, (z: Zona) => void] {
 export function useZona(): Zona {
   const { pathname } = useLocation();
   const deRuta = zonaDeRuta(pathname);
-  const [ultima, setUltima] = useState<Zona>(() => (leer(sessionStorage, CLAVE_ULTIMA) === 'web' ? 'web' : 'redes'));
+  const [ultima, setUltima] = useState<Zona>(() => {
+    const v = leer(sessionStorage, CLAVE_ULTIMA);
+    return esZona(v) ? v : 'redes';
+  });
   if (deRuta && deRuta !== ultima) setUltima(deRuta);
   useEffect(() => {
     if (deRuta) escribir(sessionStorage, CLAVE_ULTIMA, deRuta);
@@ -75,11 +88,12 @@ export function useZona(): Zona {
   return deRuta ?? ultima;
 }
 
-/** Pasar a la otra parte: a su primera pestaña, deslizando la pantalla hacia su lado. */
+/** Pasar a otra parte: a su primera pestaña, deslizando la pantalla hacia su lado. */
 export function useCambiarZona() {
   const navigate = useNavigate();
+  const actual = useZona();
   return useCallback(
-    (z: Zona) => conTransicion(() => navigate(INICIO_ZONA[z]), z === 'web' ? 'adelante' : 'atras'),
-    [navigate],
+    (z: Zona) => conTransicion(() => navigate(INICIO_ZONA[z]), ZONAS.indexOf(z) > ZONAS.indexOf(actual) ? 'adelante' : 'atras'),
+    [navigate, actual],
   );
 }

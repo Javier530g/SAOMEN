@@ -12,7 +12,7 @@ import { ETIQUETA_ESTADO_PROYECTO, ETIQUETA_TIPO_PROYECTO, ICONO_PROYECTO } from
  */
 
 /** Círculo con las iniciales del cliente, en su color. */
-export function Monograma({ cliente, tam = 44 }: { cliente?: ClienteWeb; tam?: number }) {
+export function Monograma({ cliente, tam = 44 }: { cliente?: Pick<ClienteWeb, 'nombre' | 'color'>; tam?: number }) {
   const color = cliente?.color ?? '#9a9189';
   return (
     <span

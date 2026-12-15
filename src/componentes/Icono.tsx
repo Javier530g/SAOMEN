@@ -60,6 +60,9 @@ const TRAZOS = {
   landing: 'M5 3h14v18H5zM8 7h8M8 10.5h5M8 15h8v3H8z',
   ojo: 'M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12zM12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6z',
   bateria: 'M3 7.5h15.5v9H3zM21 10.5v3M6 10.5v3M9.5 10.5v3',
+  euro: 'M18 6.6A7 7 0 1 0 18 17.4M4 10h9M4 14h9',
+  cartera: 'M3 7h16a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H3zM3 7V5.5A1.5 1.5 0 0 1 4.5 4H17v3M16.5 13.5h.01',
+  factura: 'M6 3h9l4 4v14H6zM15 3v4h4M9 11h7M9 15h7M9 18h4',
 } as const;
 
 export type NombreIcono = keyof typeof TRAZOS;

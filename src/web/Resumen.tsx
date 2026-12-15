@@ -1,5 +1,4 @@
-import { useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react';
-import type { NombreIcono } from '../componentes/Icono';
+import { useMemo, useState, type CSSProperties, type ReactNode } from 'react';
 import { Atras, useIr } from '../estado/Navegacion';
 import type { ClienteWeb, FechaISO, FechaWeb, Id, ProyectoWeb } from '../modelo/tipos';
 import { useDatos } from '../estado/DatosProvider';
@@ -9,7 +8,6 @@ import { Vacio } from '../componentes/comunes';
 import { SelectorZona } from '../componentes/SelectorZona';
 import { useAviso } from '../componentes/Avisos';
 import { Inicial, useFiltroPersona } from '../componentes/Equipo';
-import { useSaltoAlCambiar } from '../componentes/animaciones';
 import { DIAS_SEMANA_CORTOS, fechaLarga, hoyISO, MESES, mesDeFecha, partesFecha, sumarDias } from '../logica/fechas';
 import {
   agendaWeb,
@@ -40,6 +38,7 @@ import {
   useProyectosPorId,
 } from './comunesWeb';
 import { Bateria, GraficoSemana, Monograma, type DiaGrafico } from './visual';
+import { Cifra, Seccion } from '../componentes/Resumenes';
 import { FormularioClienteWeb, FormularioPack, FormularioProyecto, nuevoClienteWeb, nuevoPack, nuevoProyecto } from './Formularios';
 import { ICONO_FECHA, ORDEN_ESTADO_PROYECTO } from './catalogoWeb';
 
@@ -364,56 +363,6 @@ function Cabecera({ acciones }: { acciones?: ReactNode }) {
       <SelectorZona className="solo-movil" />
       {acciones && <div className="cabecera-acciones">{acciones}</div>}
     </header>
-  );
-}
-
-function Seccion({
-  titulo,
-  cuenta,
-  clase = '',
-  pie,
-  siempre = false,
-  children,
-}: {
-  titulo: string;
-  cuenta: number | string;
-  clase?: string;
-  pie?: ReactNode;
-  /** Se ve aunque la cuenta sea 0 (el gráfico de la semana). */
-  siempre?: boolean;
-  children: ReactNode;
-}) {
-  const vacia = cuenta === 0 && !siempre;
-  const cuentaRef = useRef<HTMLSpanElement>(null);
-  useSaltoAlCambiar(cuentaRef, cuenta);
-  return (
-    <section className={`hoy-seccion ${vacia ? 'hoy-seccion-vacia' : ''} ${clase}`}>
-      <h2>
-        {titulo}
-        <span ref={cuentaRef} className="hoy-cuenta">
-          {cuenta === 0 ? 'Nada' : cuenta}
-        </span>
-      </h2>
-      {!vacia && <div className="hoy-lista">{children}</div>}
-      {pie}
-    </section>
-  );
-}
-
-type Tono = 'marca' | 'azul' | 'morado' | 'ok' | 'aviso' | 'peligro';
-
-/** Una cifra grande que se toca para ir a donde se ve entera. */
-function Cifra({ icono, valor, texto, tono, onPulsar }: { icono: NombreIcono; valor: number | string; texto: string; tono: Tono; onPulsar: () => void }) {
-  const ref = useRef<HTMLElement>(null);
-  useSaltoAlCambiar(ref, valor);
-  return (
-    <button className={`cifra tono-${tono}`} onClick={onPulsar}>
-      <span className="cifra-icono">
-        <Icono nombre={icono} tam={18} />
-      </span>
-      <b ref={ref}>{valor}</b>
-      <span className="cifra-texto">{texto}</span>
-    </button>
   );
 }
 
