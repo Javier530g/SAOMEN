@@ -5,13 +5,17 @@ import { useIr } from '../estado/Navegacion';
 import { useAviso } from '../componentes/Avisos';
 import { Icono } from '../componentes/Icono';
 import { Modal } from '../componentes/Modal';
-import { fechaLarga, hoyISO, mesActual, nombreMes } from '../logica/fechas';
+import { fechaLarga, hoyISO, mesActual, nombreMes, nombreMesCapital, sumarMeses } from '../logica/fechas';
 import {
   centimosDeTexto,
+  cobradoDe,
   conPlazo,
   cuotaEn,
   formatoEuros,
   mesDeCuota,
+  moverPago,
+  noSeCobra,
+  pendienteDe,
   plazosDe,
   sumaPagos,
   textoDeCentimos,
@@ -106,11 +110,14 @@ function Hoja({
   const [facturado, setFacturado] = useState(base.facturado);
   const [otro, setOtro] = useState<string | null>(mes && !saltado && base.importe !== cuota ? textoDeCentimos(base.importe) : null);
   const [nuevo, setNuevo] = useState<{ importe: string; fecha: FechaISO; metodo: MetodoPago | null } | null>(null);
+  /** El pago que se está cambiando (su posición) y cómo va quedando. */
+  const [cambiando, setCambiando] = useState<{ i: number; importe: string; fecha: FechaISO; metodo: MetodoPago | null; mes: string } | null>(null);
 
   const cobrado = sumaPagos(pagos);
   const otroImporte = otro === null ? null : centimosDeTexto(otro);
   // Lo que vale el plazo con lo que se está cambiando (lo que se guardaría).
-  const importe = otro !== null ? (otroImporte ?? base.importe) : !mes ? base.importe : saltado ? 0 : cuota;
+  // Un mes que ya no tiene cuota (se cambió el primer mes) vale lo que tenga pagado.
+  const importe = otro !== null ? (otroImporte ?? base.importe) : mes ? (saltado ? 0 : cuota) : mesCuota ? Math.min(base.importe, cobrado) : base.importe;
   const falta = Math.max(0, importe - cobrado);
   const actual: Plazo = { ...visto, importe, pagos };
   const e = estadoVisual(actual, hoy);
@@ -134,7 +141,28 @@ function Hoja({
       : importeNuevo > falta
         ? `Solo faltan ${formatoEuros(falta)}.`
         : null;
+  const importeCambiando = cambiando ? centimosDeTexto(cambiando.importe) : null;
+  const maxCambiando = cambiando ? importe - (cobrado - pagos[cambiando.i].importe) : 0;
+  const errorCambiando = !cambiando
+    ? null
+    : importeCambiando === null || importeCambiando <= 0
+      ? 'Escribe un importe.'
+      : importeCambiando > maxCambiando
+        ? `No puede pasar de ${formatoEuros(maxCambiando)}.`
+        : null;
   const cambiado = pagos !== base.pagos || facturado !== base.facturado || importe !== base.importe;
+
+  // Meses a los que se puede pasar un pago (cuotas): los que tienen cuota y les falta al menos lo que es.
+  const conCambios = (): Cobro => conPlazo(guardado, { ...base, pagos, facturado, importe });
+  const mesesDestino = (i: number): { mes: string; texto: string }[] => {
+    if (!guardado.mensual || !mesCuota) return [];
+    const cobro = conCambios();
+    const pago = pagos[i];
+    return plazosDe(cobro, sumarMeses(mesActual(), 12))
+      .map((p) => ({ p, m: mesDeCuota(p.id) }))
+      .filter(({ p, m }) => m && m !== mesCuota && cuotaEn(cobro, m) > 0 && (noSeCobra(p) ? cuotaEn(cobro, m) : pendienteDe(p)) >= pago.importe)
+      .map(({ p, m }) => ({ mes: m!, texto: `${nombreMesCapital(m!)} · ${noSeCobra(p) ? 'estaba como «no se cobra»' : cobradoDe(p) > 0 ? `faltan ${formatoEuros(pendienteDe(p))}` : 'sin cobrar'}` }));
+  };
 
   /** Los botones grandes: guardan al momento (con lo que se haya cambiado) y se puede deshacer. */
   const guardarCon = (p: Partial<Plazo>, texto: string) => {
@@ -144,9 +172,26 @@ function Hoja({
   };
 
   function guardar() {
-    if (errorOtro || nuevo || !cambiado) return;
+    if (errorOtro || nuevo || cambiando || !cambiado) return;
     acciones.guardarCobro(conPlazo(guardado, { ...base, pagos, facturado, importe }));
     onCerrar();
+  }
+
+  /** Pasa el pago a la cuota de otro mes: se guarda al momento (con lo que se haya cambiado aquí) y se puede deshacer. */
+  function pasarDeMes(i: number, aMes: string) {
+    const res = moverPago(conCambios(), { ...base, pagos, facturado, importe }, i, aMes);
+    if (!res) return;
+    acciones.guardarCobro(res);
+    onCerrar();
+    aviso(`Pago pasado a ${nombreMes(aMes, false)}`, 'ok', () => acciones.guardarCobro(guardado));
+  }
+
+  function aplicarCambio() {
+    if (!cambiando || errorCambiando || importeCambiando === null) return;
+    const i = cambiando.i;
+    const pago: Pago = { fecha: cambiando.fecha, importe: importeCambiando, metodo: cambiando.metodo };
+    setPagos(pagos.map((x, j) => (j === i ? pago : x)).sort((a, b) => a.fecha.localeCompare(b.fecha)));
+    setCambiando(null);
   }
 
   function anadir() {
@@ -176,11 +221,13 @@ function Hoja({
       ancho={460}
       pie={
         <>
-          {(errorOtro || nuevo) && <span className="pie-error">{nuevo ? 'Añade el pago o cancélalo antes de guardar.' : errorOtro}</span>}
+          {(errorOtro || nuevo || cambiando) && (
+            <span className="pie-error">{nuevo ? 'Añade el pago o cancélalo antes de guardar.' : cambiando ? 'Termina de cambiar el pago antes de guardar.' : errorOtro}</span>
+          )}
           <button className="boton" onClick={onCerrar}>
             Cancelar
           </button>
-          <button className="boton boton-primario" onClick={guardar} disabled={!cambiado || !!nuevo || !!errorOtro}>
+          <button className="boton boton-primario" onClick={guardar} disabled={!cambiado || !!nuevo || !!cambiando || !!errorOtro}>
             Guardar
           </button>
         </>
@@ -215,7 +262,7 @@ function Hoja({
         {!presupuesto && (
           <div className="hoja-plazo-acciones">
             {nada ? (
-              <button className="boton boton-primario boton-grande" onClick={() => guardarCon({ importe: cuota }, `${nombreDelMes}: vuelve a cobrarse`)}>
+              mes && <button className="boton boton-primario boton-grande" onClick={() => guardarCon({ importe: cuota }, `${nombreDelMes}: vuelve a cobrarse`)}>
                 <Icono nombre="sincronizar" /> Volver a cobrarlo
               </button>
             ) : (
@@ -223,12 +270,12 @@ function Hoja({
                 <>
                   <button
                     className="boton boton-primario boton-grande boton-cobrado"
-                    disabled={!!errorOtro || !!nuevo}
+                    disabled={!!errorOtro || !!nuevo || !!cambiando}
                     onClick={() => guardarCon({ pagos: [...pagos, { fecha: hoy, importe: falta, metodo: null }] }, `Cobrado: ${formatoEuros(falta)}`)}
                   >
                     <Icono nombre="check" /> Cobrado{cobrado > 0 ? ` (faltan ${formatoEuros(falta)})` : ''}
                   </button>
-                  {mes && pagos.length === 0 && !nuevo && (
+                  {mes && pagos.length === 0 && !nuevo && !cambiando && (
                     <button className="boton boton-grande" onClick={() => guardarCon({ importe: 0, facturado: false }, `${nombreDelMes}: no se cobra`)}>
                       <Icono nombre="cerrar" /> No se cobra este mes
                     </button>
@@ -241,7 +288,7 @@ function Hoja({
 
         {nada ? (
           <p className="tenue pequeno">
-            La cuota normal es de {formatoEuros(cuota)}. Este mes no cuenta como deuda ni sale en «Con retraso».
+            {mes ? `La cuota normal es de ${formatoEuros(cuota)}. Este mes no cuenta como deuda ni sale en «Con retraso».` : 'Este mes ya no tiene cuota.'}
           </p>
         ) : (
           <>
@@ -249,27 +296,89 @@ function Hoja({
             {pagos.length === 0 && !nuevo && <p className="tenue pequeno">Aún no ha llegado nada.</p>}
             {pagos.length > 0 && (
               <ul className="lista-pagos">
-                {pagos.map((x, i) => (
-                  <li key={`${x.fecha}-${i}`} className="fila-pago">
-                    <span className="fila-pago-icono">
-                      <Icono nombre="check" tam={14} />
-                    </span>
-                    <span className="fila-pago-textos">
-                      <b>{formatoEuros(x.importe)}</b>
-                      <span className="tenue pequeno">
-                        {diaConMes(x.fecha)}
-                        {x.metodo && ` · ${ETIQUETA_METODO[x.metodo]}`}
-                      </span>
-                    </span>
-                    <button className="boton-icono" aria-label={`Quitar el pago de ${formatoEuros(x.importe)}`} onClick={() => setPagos(pagos.filter((_, j) => j !== i))}>
-                      <Icono nombre="papelera" tam={16} />
-                    </button>
-                  </li>
-                ))}
+                {pagos.map((x, i) =>
+                  cambiando?.i === i ? (
+                    <li key={`${x.fecha}-${i}`} className="nuevo-pago cambiar-pago">
+                      <div className="nuevo-pago-fila">
+                        <div className="entrada-euros">
+                          <input
+                            inputMode="decimal"
+                            aria-label="Importe del pago"
+                            value={cambiando.importe}
+                            onChange={(ev) => setCambiando({ ...cambiando, importe: ev.target.value })}
+                            autoFocus
+                          />
+                          <span>€</span>
+                        </div>
+                        <input
+                          type="date"
+                          aria-label="Fecha del pago"
+                          value={cambiando.fecha}
+                          max={hoy}
+                          onChange={(ev) => ev.target.value && setCambiando({ ...cambiando, fecha: ev.target.value })}
+                        />
+                      </div>
+                      <ChipsMetodo valor={cambiando.metodo} onCambiar={(metodo) => setCambiando({ ...cambiando, metodo })} />
+                      {errorCambiando && <span className="peligro-texto pequeno">{errorCambiando}</span>}
+                      {mesCuota && (
+                        <PasarDeMes
+                          mesActualDelPago={mesCuota}
+                          opciones={mesesDestino(i)}
+                          valor={cambiando.mes}
+                          onCambiar={(m) => setCambiando({ ...cambiando, mes: m })}
+                        />
+                      )}
+                      <div className="nuevo-pago-botones">
+                        <button
+                          className="boton boton-pequeno boton-peligro-suave"
+                          onClick={() => (setPagos(pagos.filter((_, j) => j !== i)), setCambiando(null))}
+                        >
+                          <Icono nombre="papelera" tam={16} /> Quitar
+                        </button>
+                        <span className="nuevo-pago-hueco" />
+                        <button className="boton boton-pequeno" onClick={() => setCambiando(null)}>
+                          Cancelar
+                        </button>
+                        {mesCuota && cambiando.mes !== mesCuota ? (
+                          <button className="boton boton-primario boton-pequeno" onClick={() => pasarDeMes(i, cambiando.mes)}>
+                            Pasar a {nombreMes(cambiando.mes, false)}
+                          </button>
+                        ) : (
+                          <button className="boton boton-primario boton-pequeno" onClick={aplicarCambio} disabled={!!errorCambiando}>
+                            Listo
+                          </button>
+                        )}
+                      </div>
+                    </li>
+                  ) : (
+                    <li key={`${x.fecha}-${i}`}>
+                      <button
+                        className="fila-pago"
+                        disabled={!!cambiando || !!nuevo}
+                        onClick={() => setCambiando({ i, importe: textoDeCentimos(x.importe), fecha: x.fecha, metodo: x.metodo, mes: mesCuota ?? '' })}
+                        aria-label={`Cambiar el pago de ${formatoEuros(x.importe)}`}
+                      >
+                        <span className="fila-pago-icono">
+                          <Icono nombre="check" tam={14} />
+                        </span>
+                        <span className="fila-pago-textos">
+                          <b>{formatoEuros(x.importe)}</b>
+                          <span className="tenue pequeno">
+                            {diaConMes(x.fecha)}
+                            {x.metodo && ` · ${ETIQUETA_METODO[x.metodo]}`}
+                          </span>
+                        </span>
+                        <span className="fila-pago-cambiar">
+                          <Icono nombre="editar" tam={15} /> Cambiar
+                        </span>
+                      </button>
+                    </li>
+                  ),
+                )}
               </ul>
             )}
 
-            {nuevo ? (
+            {cambiando ? null : nuevo ? (
               <div className="nuevo-pago">
                 <div className="nuevo-pago-fila">
                   <div className="entrada-euros">
@@ -333,5 +442,36 @@ function Hoja({
         )}
       </div>
     </Modal>
+  );
+}
+
+/**
+ * Para un pago apuntado en la cuota que no era: a qué mes pasa. Solo salen
+ * los meses en los que cabe.
+ */
+function PasarDeMes({
+  mesActualDelPago,
+  opciones,
+  valor,
+  onCambiar,
+}: {
+  mesActualDelPago: string;
+  opciones: { mes: string; texto: string }[];
+  valor: string;
+  onCambiar: (m: string) => void;
+}) {
+  if (opciones.length === 0) return null;
+  return (
+    <label className="campo pasar-de-mes">
+      <span className="campo-etiqueta">¿De qué mes es este pago?</span>
+      <select value={valor} onChange={(e) => onCambiar(e.target.value)}>
+        <option value={mesActualDelPago}>{nombreMesCapital(mesActualDelPago)} (donde está ahora)</option>
+        {opciones.map((o) => (
+          <option key={o.mes} value={o.mes}>
+            {o.texto}
+          </option>
+        ))}
+      </select>
+    </label>
   );
 }
