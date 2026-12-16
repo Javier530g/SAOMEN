@@ -887,3 +887,63 @@ button.casilla-mes:active { transform: scale(0.93); }
   .pantalla-cobro .cabecera-acciones > .boton { flex: 1; }
   .pantalla-cobro .cabecera-acciones .texto-boton { display: inline; }
 }
+
+/* ---------- Las dos fechas: de qué mes es y cuándo llegó ---------- */
+
+.etiqueta-pista { color: var(--texto-3); font-weight: 500; }
+.vista-cuotas .leyenda-cuotas { margin-top: 10px; }
+/* Meses ya pasados por decidir al crear una cuota. */
+.pista-marcar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  margin-top: 10px;
+  padding: 10px 12px;
+  border-radius: 14px;
+  background: color-mix(in srgb, var(--peligro) 8%, var(--superficie));
+}
+.pista-marcar-texto { flex: 1 1 220px; display: flex; align-items: flex-start; gap: 8px; color: var(--texto); font-size: 0.85rem; line-height: 1.35; }
+.pista-marcar-texto > svg { flex: none; margin-top: 1px; color: var(--peligro); }
+/* Un cobro de una vez: «Es de noviembre» y «Llegó el 15 nov». */
+.dos-fechas { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+.dos-fechas-una {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 12px;
+  border-radius: 99px;
+  background: var(--superficie-2);
+  color: var(--texto-2);
+  font-size: 0.85rem;
+}
+.dos-fechas-una b { color: var(--texto); }
+.dos-fechas-una.ec-cobrado, .dos-fechas-una.ec-cobrado b { color: var(--cobrado); }
+.dos-fechas-una.ec-cobrado { background: var(--cobrado-suave); }
+.paso-plazo:disabled { cursor: default; }
+.paso-plazo:disabled:active { transform: none; }
+.cambiar-pago .aviso-suave { display: flex; align-items: center; gap: 6px; margin: 0; padding: 8px 12px; }
+
+/* En la hoja de un plazo: la fecha con su nombre y, si ya pasó, ¿cuándo llegó? */
+.hoja-plazo-fecha { display: inline-flex; align-items: center; justify-content: center; gap: 5px; }
+.hoja-plazo-fecha > svg { flex: none; }
+.llegada-pago { grid-column: 1 / -1; display: flex; flex-direction: column; gap: 10px; padding: 12px; border-radius: 16px; background: var(--cobrado-suave); }
+.llegada-pago-pregunta { display: inline-flex; align-items: center; gap: 6px; color: var(--cobrado); font-weight: 700; }
+.llegada-pago-botones { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.llegada-pago-botones > .boton { flex-direction: column; gap: 0; }
+.llegada-pago-botones small { font-size: 0.75rem; font-weight: 500; opacity: 0.85; }
+.llegada-pago ~ .boton { grid-column: 1 / -1; }
+.boton.boton-cobrado-suave { border-color: color-mix(in srgb, var(--cobrado) 45%, transparent); background: var(--superficie); color: var(--cobrado); font-weight: 650; }
+@media (hover: hover) {
+  .boton.boton-cobrado-suave:hover { background: var(--cobrado-suave); }
+}
+
+/* En las fichas: el segundo toque pregunta cuándo llegó (hoy o el día que tocaba). */
+.baldosa-confirmar.baldosa-confirmar-llegada { flex-direction: column; align-items: stretch; gap: 4px; padding: 4px 4px 5px; }
+.baldosa-confirmar-pregunta { display: flex; align-items: center; justify-content: space-between; gap: 4px; padding-left: 6px; color: var(--texto-2); font-size: 0.78rem; font-weight: 700; }
+.baldosa-confirmar-pregunta > .boton-icono { width: 30px; height: 30px; }
+.baldosa-confirmar-fechas { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px; }
+.baldosa-confirmar-fechas > .boton { min-width: 0; padding-inline: 4px; white-space: nowrap; }
+.cambiar-pago .aviso-suave > svg { flex: none; }
+/* Mientras pregunta cuándo llegó, lo que queda tapado a medias no se ve. */
+.baldosa-plazo:has(.baldosa-confirmar-llegada) :is(.baldosa-nombre, .baldosa-concepto, .baldosa-cuando) { visibility: hidden; }

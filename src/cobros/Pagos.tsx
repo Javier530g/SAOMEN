@@ -12,7 +12,7 @@ import { eurosCortos, formatoEuros, mesDeCuota, todosLosPlazos, type ItemPlazo, 
 import { diaConMes } from '../web/comunesWeb';
 import { Monograma } from '../web/visual';
 import { useCobros } from './EstadoCobros';
-import { colorCliente, ETIQUETA_METODO, GraficoCobros } from './comunes';
+import { colorCliente, ETIQUETA_METODO, GraficoCobros, mesCorto } from './comunes';
 import { HojaPlazo } from './HojaPlazo';
 import { plazoCorto } from './visual';
 
@@ -123,7 +123,9 @@ export function PantallaPagos() {
               <h2>Lo que ha llegado cada mes</h2>
             </header>
             <GraficoCobros meses={grafico} onElegir={irAlMes} />
-            <p className="tenue pequeno centrado">Toca un mes para ver sus pagos.</p>
+            <p className="tenue pequeno grafico-cobros-pista">
+              <Icono nombre="check" tam={14} /> Cada pago cuenta el día que llegó el dinero. Toca un mes para ver sus pagos.
+            </p>
           </section>
 
           <div className="barra-herramientas barra-pagos">
@@ -174,6 +176,7 @@ export function PantallaPagos() {
                           <b>{cliente?.nombre ?? 'Cliente borrado'}</b>
                           <span className="tenue">
                             {c.concepto(x.item.cobro)} · {plazoCorto(x.item)}
+                            {!x.item.cobro.mensual && mesDeFecha(x.item.plazo.fecha) !== mesDeFecha(x.pago.fecha) && `, de ${mesCorto(mesDeFecha(x.item.plazo.fecha))}`}
                           </span>
                         </span>
                         <span className="pago-llegado-importe">

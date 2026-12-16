@@ -124,6 +124,8 @@ export function EditorPrecio({
   conEntrega = false,
   entrega = null,
   etiqueta = 'Precio',
+  fechaPagada = false,
+  sinVista = false,
 }: {
   valor: EstadoPrecio;
   onCambiar: (e: EstadoPrecio) => void;
@@ -132,6 +134,10 @@ export function EditorPrecio({
   /** Fecha de entrega del proyecto, si tiene. */
   entrega?: FechaISO | null;
   etiqueta?: string;
+  /** En un pago que ya está cobrado: la fecha es la del pago (no puede ser después de hoy). */
+  fechaPagada?: boolean;
+  /** Sin la lista de cómo quedan los plazos (quien lo usa ya los enseña). */
+  sinVista?: boolean;
 }) {
   const e = valor;
   const conPagos = hayPagos(e);
@@ -196,8 +202,13 @@ export function EditorPrecio({
             <div className="editor-precio-opciones">
               {e.forma !== 'entrega' && (
                 <label className="campo-linea">
-                  <span>{e.forma === 'unico' ? 'Fecha del pago' : e.forma === 'mitad' ? 'Primera mitad' : 'Primer plazo'}</span>
-                  <input type="date" value={e.inicio} onChange={(ev) => ev.target.value && onCambiar({ ...e, inicio: ev.target.value })} />
+                  <span>{e.forma === 'unico' ? (fechaPagada ? 'Qué día os lo pagaron' : 'Cuándo toca cobrarlo') : e.forma === 'mitad' ? 'Primera mitad' : 'Primer plazo'}</span>
+                  <input
+                    type="date"
+                    value={e.inicio}
+                    max={fechaPagada && e.forma === 'unico' ? hoyISO() : undefined}
+                    onChange={(ev) => ev.target.value && onCambiar({ ...e, inicio: ev.target.value })}
+                  />
                 </label>
               )}
               {e.forma === 'plazos' && <NumeroPasos etiqueta="Plazos" valor={e.n} min={2} max={24} onCambiar={(n) => onCambiar({ ...e, n })} />}
@@ -274,6 +285,14 @@ export function EditorPrecio({
                 )}
               </li>
             </ul>
+          ) : sinVista ? (
+            e.forma !== 'unico' &&
+            generadas.some((f) => f.alEntregar) &&
+            !entrega && (
+              <p className="tenue pequeno">
+                Aún no tiene fecha de entrega: mientras tanto cuenta el {diaConMes(fechaMasMeses(e.inicio, 1)).toLowerCase()}. Al ponerle fecha de entrega, se mueve sola.
+              </p>
+            )
           ) : (
             total !== null &&
             total > 0 && (

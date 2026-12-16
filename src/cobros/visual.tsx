@@ -55,6 +55,9 @@ export function cuandoCorto(p: Plazo, hoy: FechaISO): string {
   return diaConMes(p.fecha);
 }
 
+/** «15 nov». */
+export const diaYMes = (f: FechaISO) => diaConMes(f).replace(/^\S+ /, '');
+
 export const ICONO_ESTADO: Record<EstadoVisual, 'check' | 'alerta' | 'euro' | 'cerrar' | 'reloj'> = {
   cobrado: 'check',
   parcial: 'reloj',
@@ -83,7 +86,8 @@ export function BaldosaPlazo({
   cliente?: ClienteCobro;
   concepto: string;
   hoy: FechaISO;
-  onMarcar: () => void;
+  /** Con el día en que llegó el dinero (si se marca cobrado). */
+  onMarcar: (llego: FechaISO) => void;
   onAbrir: () => void;
 }) {
   const p = item.plazo;
@@ -121,13 +125,46 @@ export function BaldosaPlazo({
           <span className="plazo-circulo">{e === 'cobrado' ? <Icono nombre="check" tam={16} /> : <Icono nombre="euro" tam={15} />}</span>
         </button>
       )}
-      {confirmando && (
+      {confirmando && e !== 'cobrado' && p.fecha < hoy && (
+        <div className="baldosa-confirmar baldosa-confirmar-llegada" role="group" aria-label="Cobrado: ¿cuándo llegó?">
+          <span className="baldosa-confirmar-pregunta">
+            ¿Cuándo llegó?
+            <button className="boton-icono" onClick={() => setConfirmando(false)} aria-label="Cancelar">
+              <Icono nombre="cerrar" tam={15} />
+            </button>
+          </span>
+          <span className="baldosa-confirmar-fechas">
+            <button
+              className="boton boton-pequeno boton-primario boton-cobrado"
+              onClick={() => {
+                setConfirmando(false);
+                onMarcar(hoy);
+              }}
+              aria-label="Cobrado, llegó hoy"
+              autoFocus
+            >
+              Hoy
+            </button>
+            <button
+              className="boton boton-pequeno boton-cobrado-suave"
+              onClick={() => {
+                setConfirmando(false);
+                onMarcar(p.fecha);
+              }}
+              aria-label={`Cobrado, llegó el ${diaYMes(p.fecha)}, cuando tocaba`}
+            >
+              {diaYMes(p.fecha)}
+            </button>
+          </span>
+        </div>
+      )}
+      {confirmando && (e === 'cobrado' || p.fecha >= hoy) && (
         <div className="baldosa-confirmar" role="group" aria-label={marcar}>
           <button
             className={`boton boton-pequeno ${e === 'cobrado' ? '' : 'boton-primario boton-cobrado'}`}
             onClick={() => {
               setConfirmando(false);
-              onMarcar();
+              onMarcar(hoy);
             }}
             autoFocus
           >

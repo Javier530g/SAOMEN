@@ -1,29 +1,33 @@
 import { useMemo, useState, type FormEvent } from 'react';
-import type { Cobro, Id, Mes, TramoCuota } from '../modelo/tipos';
+import type { Cobro, Id, Mes, MetodoPago, Plazo, TramoCuota } from '../modelo/tipos';
 import { useDatos } from '../estado/DatosProvider';
 import { useAviso } from '../componentes/Avisos';
 import { Modal } from '../componentes/Modal';
 import { Campo, NumeroPasos, TextoAuto } from '../componentes/comunes';
 import { Icono } from '../componentes/Icono';
 import { conTecladoFisico } from '../componentes/useMedia';
-import { hoyISO, mesActual, nombreMes, nombreMesCapital, sumarMeses } from '../logica/fechas';
+import { hoyISO, mesActual, mesDeFecha, nombreMes, nombreMesCapital, sumarMeses } from '../logica/fechas';
 import { nuevoId } from '../logica/util';
 import {
   centimosDeTexto,
   cobroPuntual,
   conCuotas,
+  conMarcas,
   cuotaEn,
   fechaCuota,
   formatoEuros,
   mesDeCuota,
   plazosDe,
   textoDeCentimos,
+  ultimoPago,
   type ClienteCobro,
+  type Marca,
 } from '../logica/cobros';
+import { diaConMes } from '../web/comunesWeb';
 import { useCobros } from './EstadoCobros';
 import { EditorPrecio, EditorTramos, estadoPrecioInicial, tramosAFilas, validarPrecio, validarTramos, type EstadoPrecio, type FilaTramo } from './Formularios';
-import { mesCorto } from './comunes';
-import { estadoVisual, ICONO_ESTADO } from './visual';
+import { ChipsMetodo, mesCorto } from './comunes';
+import { diaYMes, estadoVisual, ICONO_ESTADO, LeyendaCuotas, type EstadoVisual } from './visual';
 
 export type TipoCobro = 'mensual' | 'puntual';
 
@@ -148,6 +152,36 @@ export function NuevoCobro({
   const [filasTramo, setFilasTramo] = useState<FilaTramo[]>(() => (cobro?.mensual ? tramosAFilas(cobro.tramos) : []));
   const [precio, setPrecio] = useState<EstadoPrecio>(() => estadoPrecioInicial(cobro && !cobro.mensual ? cobro.plazos : [], cobro?.origen === 'proyecto' ? 'mitad' : 'unico'));
   const [notas, setNotas] = useState(cobro?.notas ?? '');
+  // Lo que se toca en «Así quedará»: meses o plazos ya cobrados, meses que no se cobran.
+  const [marcas, setMarcas] = useState<ReadonlyMap<string, Marca>>(new Map());
+  const [metodo, setMetodo] = useState<MetodoPago | null>(null);
+  const marcar = (clave: string, m: Marca | null) =>
+    setMarcas((antes) => {
+      const n = new Map(antes);
+      if (m) n.set(clave, m);
+      else n.delete(clave);
+      return n;
+    });
+  const cambiarTipo = (t: TipoCobro) => {
+    setTipo(t);
+    setMarcas(new Map());
+  };
+  /** Los plazos se marcan por su posición: si se quita uno, los de después se corren. */
+  const cambiarPrecio = (nuevo: EstadoPrecio) => {
+    if (marcas.size && nuevo.filas.length < precio.filas.length) {
+      const quitada = precio.filas.findIndex((f) => !nuevo.filas.some((x) => x.id === f.id));
+      if (quitada >= 0) {
+        const n = new Map<string, Marca>();
+        for (const [k, v] of marcas) {
+          const i = Number(k);
+          if (i < quitada) n.set(k, v);
+          else if (i > quitada) n.set(String(i - 1), v);
+        }
+        setMarcas(n);
+      }
+    }
+    setPrecio(nuevo);
+  };
   const meses = useMemo(() => mesesInicio(sencilla?.inicio ?? null), [sencilla?.inicio]);
   const base = useMemo(() => cobro ?? cobroPuntual({ id: nuevoId(), parte: 'web', clienteId: '', origen: 'manual', refId: null, concepto: '' }, []), [cobro]);
 
@@ -160,6 +194,8 @@ export function NuevoCobro({
         .find((f) => !f.hecho)?.fecha ?? null)
     : null;
 
+  // Un proyecto que aún es propuesta no se cobra: no se marca nada como cobrado.
+  const esPresupuesto = !!cobro && c.presupuestos.some((x) => x.id === cobro.id);
   const elegido = c.porClave.get(clave);
   const opciones = c.clientes.filter((x) => x.activo || x.clave === clave);
   const centimos = centimosDeTexto(cuota);
@@ -189,21 +225,23 @@ export function NuevoCobro({
       : tipo === 'puntual' && vPrecio?.plazos
         ? { ...base, mensual: false, plazos: vPrecio.plazos, tramos: [] }
         : null;
+  // Y con lo marcado (lo que ya estaba cobrado, los meses que no se cobran).
+  const final: Cobro | null = resultado && !esPresupuesto ? conMarcas(resultado, marcas, hoy, metodo) : resultado;
 
   function guardar(e: FormEvent) {
     e.preventDefault();
-    if (error || !resultado) return;
+    if (error || !final) return;
     const otroCliente = manual && elegido && elegido.clave !== claveOriginal;
-    const final: Cobro = {
-      ...resultado,
+    const listo: Cobro = {
+      ...final,
       ...(otroCliente ? { parte: elegido.redesId ? ('redes' as const) : ('web' as const), clienteId: (elegido.redesId ?? elegido.webId)! } : {}),
-      concepto: manual ? concepto.trim() : resultado.concepto,
+      concepto: manual ? concepto.trim() : final.concepto,
       notas,
     };
-    acciones.guardarCobro(final);
+    acciones.guardarCobro(listo);
     onCerrar();
     if (cobro) aviso('Cambios guardados', 'ok', () => acciones.guardarCobro(cobro));
-    else onCreado?.(final.id);
+    else onCreado?.(listo.id);
   }
 
   // ---------- Paso 1: cómo se cobra ----------
@@ -222,7 +260,7 @@ export function NuevoCobro({
       >
         <div className="elegir-tipo-cobro">
           <p className="elegir-tipo-pregunta">¿Cómo os lo van a pagar?</p>
-          <TiposCobro onElegir={setTipo} />
+          <TiposCobro onElegir={cambiarTipo} />
           <p className="tenue pequeno">
             Las cuotas de los planes de redes y los precios de los proyectos y packs web salen solos: no hace falta crearlos aquí.
           </p>
@@ -232,19 +270,28 @@ export function NuevoCobro({
   }
 
   // ---------- Paso 2: los datos ----------
-  const n = conFin ? nMeses : 12;
   const fin = sumarMeses(inicio, nMeses - 1);
-  const vista = Array.from({ length: Math.min(n, 12) }, (_, i) => sumarMeses(inicio, i));
-  const casillas = new Map(resultado?.mensual ? plazosDe(resultado, sumarMeses(inicio, 11)).map((p) => [mesDeCuota(p.id), p]) : []);
+  // Al menos un año y, si empieza antes, todos los meses hasta hoy (para marcar los ya pasados).
+  let hastaHoy = 0;
+  for (let m = inicio; m <= actual && hastaHoy < 120; m = sumarMeses(m, 1)) hastaHoy++;
+  const largo = Math.max(12, hastaHoy + 2);
+  const vista = Array.from({ length: conFin ? Math.min(nMeses, largo) : largo }, (_, i) => sumarMeses(inicio, i));
+  const ultimoVisto = vista[vista.length - 1];
+  const porMes = (x: Cobro | null) => new Map(x?.mensual ? plazosDe(x, ultimoVisto).map((p) => [mesDeCuota(p.id) ?? '', p]) : []);
+  const casillas = porMes(final);
+  const sinMarcas = porMes(resultado);
+  // Los meses con pagos de antes no se tocan aquí (se cambian en su calendario).
+  const tocable = (m: Mes) => !esPresupuesto && !!casillas.get(m) && !sinMarcas.get(m)?.pagos.length;
+  const siguiente = (e: EstadoVisual): Marca => (e === 'cobrado' ? 'nada' : e === 'nada' ? 'pendiente' : 'cobrado');
+  // Al crearlo: meses ya pasados que siguen por cobrar (¿ya están pagados?).
+  const porDecidir = editando ? [] : vista.filter((m) => tocable(m) && estadoVisual(casillas.get(m)!, hoy) === 'retrasado');
+  const hayCobradas = [...marcas.values()].includes('cobrado');
 
-  // Meses ya pasados que se quedan por cobrar: al crearlo, todos los vencidos;
-  // al cambiarlo, los que salen de más.
+  // Meses ya pasados que, con el cambio, salen por cobrar.
   const vencidos = (x: Cobro) => plazosDe(x, actual).filter((p) => estadoVisual(p, hoy) === 'retrasado').length;
-  let pasados = 0;
-  if (!editando) while ((!conFin || pasados < nMeses) && fechaCuota(sumarMeses(inicio, pasados), dia) < hoy) pasados++;
-  const deMas = editando && resultado?.mensual ? vencidos(resultado) - vencidos(cobro.mensual ? cobro : { ...cobro, mensual: true, plazos: [] }) : 0;
+  const deMas = editando && final?.mensual ? vencidos(final) - vencidos(cobro.mensual ? cobro : { ...cobro, mensual: true, plazos: [] }) : 0;
   // Lo cobrado de meses que, con el cambio, se quedan fuera.
-  const fuera = resultado?.mensual ? resultado.plazos.filter((p) => p.pagos.length > 0 && cuotaEn(resultado, mesDeCuota(p.id) ?? '') <= 0).map((p) => mesDeCuota(p.id)!) : [];
+  const fuera = final?.mensual ? final.plazos.filter((p) => p.pagos.length > 0 && cuotaEn(final, mesDeCuota(p.id) ?? '') <= 0).map((p) => mesDeCuota(p.id)!) : [];
   const cambiaCuotaCobrada = editando && cobro.mensual && !!sencilla && !porTramos && conPagos && centimos !== null && centimos > 0 && centimos !== sencilla.cuota;
 
   const titulo = editando ? 'Editar cobro' : tipo === 'mensual' ? 'Cobro cada mes' : 'Cobro de una vez';
@@ -254,7 +301,7 @@ export function NuevoCobro({
       abierto
       titulo={titulo}
       onCerrar={onCerrar}
-      onAtras={editando || tipoInicial ? undefined : () => setTipo(null)}
+      onAtras={editando || tipoInicial ? undefined : () => (setTipo(null), setMarcas(new Map()))}
       ancho={600}
       pie={
         <>
@@ -302,10 +349,10 @@ export function NuevoCobro({
           <div className="campo campo-completo">
             <span className="campo-etiqueta">Se cobra</span>
             <div className="segmentado" role="radiogroup" aria-label="Cómo se cobra">
-              <button type="button" role="radio" aria-checked={tipo === 'mensual'} className={tipo === 'mensual' ? 'activo' : ''} onClick={() => setTipo('mensual')}>
+              <button type="button" role="radio" aria-checked={tipo === 'mensual'} className={tipo === 'mensual' ? 'activo' : ''} onClick={() => cambiarTipo('mensual')}>
                 Cada mes
               </button>
-              <button type="button" role="radio" aria-checked={tipo === 'puntual'} className={tipo === 'puntual' ? 'activo' : ''} onClick={() => setTipo('puntual')}>
+              <button type="button" role="radio" aria-checked={tipo === 'puntual'} className={tipo === 'puntual' ? 'activo' : ''} onClick={() => cambiarTipo('puntual')}>
                 Una vez
               </button>
             </div>
@@ -355,24 +402,64 @@ export function NuevoCobro({
             {conFin && <NumeroPasos etiqueta="meses" valor={nMeses} min={1} max={60} onCambiar={setNMeses} />}
 
             <div className="campo-completo vista-cuotas">
-              <span className="campo-etiqueta">Así quedará</span>
+              <span className="campo-etiqueta">
+                Así quedará {final && <span className="etiqueta-pista">· toca un mes para cambiarlo</span>}
+              </span>
               <div className="calendario-cuotas-meses">
                 {vista.map((m) => {
                   const p = casillas.get(m);
                   const fecha = fechaCuota(m, dia);
                   const e = p ? estadoVisual(p, hoy) : fecha < hoy ? 'retrasado' : fecha === hoy ? 'hoy' : 'pendiente';
                   const importe = p ? p.importe : centimos;
-                  return (
-                    <span key={m} className={`casilla-mes ec-${e} ${m === actual ? 'actual' : ''}`}>
+                  const dentro = (
+                    <>
                       <span className="casilla-mes-nombre">{mesCorto(m)}</span>
                       <span className="casilla-mes-icono">
                         <Icono nombre={ICONO_ESTADO[e]} tam={15} />
                       </span>
                       <span className="casilla-mes-importe">{e === 'nada' ? 'no' : importe ? formatoEuros(importe).replace(/ €$/, '') : '—'}</span>
+                    </>
+                  );
+                  const clase = `casilla-mes ec-${e} ${m === actual ? 'actual' : ''}`;
+                  return tocable(m) ? (
+                    <button
+                      key={m}
+                      type="button"
+                      className={clase}
+                      onClick={() => marcar(m, siguiente(e))}
+                      aria-label={`${nombreMesCapital(m)}: ${TEXTO_ESTADO[e]}. Tocar para ${siguiente(e) === 'cobrado' ? 'marcarlo cobrado' : siguiente(e) === 'nada' ? 'que no se cobre' : 'dejarlo por cobrar'}`}
+                    >
+                      {dentro}
+                    </button>
+                  ) : (
+                    <span key={m} className={clase}>
+                      {dentro}
                     </span>
                   );
                 })}
               </div>
+              {final && <LeyendaCuotas />}
+              {porDecidir.length > 0 && (
+                <div className="pista-marcar">
+                  <span className="pista-marcar-texto">
+                    <Icono nombre="alerta" tam={16} />
+                    <span>
+                      {porDecidir.length === 1
+                        ? 'Un mes ya ha pasado y sale por cobrar. Tócalo si ya os lo han pagado o si no se cobra.'
+                        : `${porDecidir.length} meses ya han pasado y salen por cobrar. Tócalos si ya os los han pagado o si no se cobran.`}
+                    </span>
+                  </span>
+                  {porDecidir.length > 1 && (
+                    <button
+                      type="button"
+                      className="boton boton-suave boton-pequeno"
+                      onClick={() => setMarcas(new Map([...marcas, ...porDecidir.map((m) => [m, 'cobrado'] as const)]))}
+                    >
+                      <Icono nombre="check" tam={16} /> Todos cobrados
+                    </button>
+                  )}
+                </div>
+              )}
               <p className="vista-cuotas-frase">
                 {centimos ? <b>{formatoEuros(centimos)}</b> : 'La cuota'} {dia === 31 ? 'el último día' : `el día ${dia}`} de cada mes, desde {nombreMes(inicio)}
                 {conFin ? (
@@ -389,18 +476,12 @@ export function NuevoCobro({
           </>
         )}
 
-        {tipo === 'mensual' && (pasados > 0 || deMas > 0 || fuera.length > 0 || cambiaCuotaCobrada) && (
+        {tipo === 'mensual' && (deMas > 0 || fuera.length > 0 || cambiaCuotaCobrada) && (
           <div className="campo-completo avisos-editar-cobro">
-            {pasados > 0 && (
-              <p className="aviso-suave">
-                {pasados === 1 ? 'El primer mes ya ha pasado y saldrá' : `Los ${pasados} primeros meses ya han pasado y saldrán`} por cobrar. Si ya está pagado o no se
-                cobra, tócalo después en su calendario.
-              </p>
-            )}
             {deMas > 0 && (
               <p className="aviso-suave">
-                Con este cambio, {deMas === 1 ? 'un mes ya pasado sale' : `${deMas} meses ya pasados salen`} por cobrar. Si ya está pagado o no se cobra, tócalo después
-                en su calendario.
+                Con este cambio, {deMas === 1 ? 'un mes ya pasado sale' : `${deMas} meses ya pasados salen`} por cobrar. Si ya está pagado o no se cobra, tócalo
+                arriba, en «Así quedará».
               </p>
             )}
             {fuera.length > 0 && (
@@ -418,7 +499,32 @@ export function NuevoCobro({
         )}
 
         {tipo === 'puntual' && (
-          <EditorPrecio valor={precio} onCambiar={setPrecio} conEntrega={!!proyecto} entrega={entrega} etiqueta="Precio *" />
+          <EditorPrecio
+            valor={precio}
+            onCambiar={cambiarPrecio}
+            conEntrega={!!proyecto}
+            entrega={entrega}
+            etiqueta="Precio *"
+            fechaPagada={!esPresupuesto && marcas.get('0') === 'cobrado' && !resultado?.plazos[0]?.pagos.length}
+            sinVista
+          />
+        )}
+
+        {tipo === 'puntual' && final && !final.mensual && resultado && (
+          <VistaPlazos
+            plazos={final.plazos}
+            fijos={resultado.plazos.map((p) => esPresupuesto || p.pagos.length > 0)}
+            hoy={hoy}
+            presupuesto={esPresupuesto}
+            onTocar={(i) => marcar(String(i), marcas.get(String(i)) === 'cobrado' ? null : 'cobrado')}
+          />
+        )}
+
+        {hayCobradas && (
+          <div className="campo campo-completo">
+            <span className="campo-etiqueta">¿Cómo os lo pagaron? (lo ya cobrado)</span>
+            <ChipsMetodo valor={metodo} onCambiar={setMetodo} />
+          </div>
         )}
 
         <Campo etiqueta="Notas" ancho="completo">
@@ -440,5 +546,89 @@ function CampoDia({ dia, onCambiar }: { dia: number; onCambiar: (d: number) => v
         ))}
       </select>
     </Campo>
+  );
+}
+
+const TEXTO_ESTADO: Record<EstadoVisual, string> = {
+  cobrado: 'cobrado',
+  parcial: 'cobrado en parte',
+  retrasado: 'por cobrar, ya ha pasado',
+  hoy: 'se cobra hoy',
+  pendiente: 'por cobrar',
+  nada: 'no se cobra',
+};
+
+/**
+ * Cómo quedan los plazos de un cobro de una vez: cada uno se toca para
+ * marcarlo como ya cobrado. Con un solo pago, además, las dos fechas que
+ * cuentan: de qué mes es y cuándo llegó el dinero.
+ */
+function VistaPlazos({
+  plazos,
+  fijos,
+  hoy,
+  presupuesto,
+  onTocar,
+}: {
+  plazos: Plazo[];
+  /** Los que no se pueden tocar aquí (ya tenían pagos, o es un presupuesto). */
+  fijos: boolean[];
+  hoy: string;
+  presupuesto: boolean;
+  onTocar: (i: number) => void;
+}) {
+  const solo = plazos.length === 1 ? plazos[0] : null;
+  const llego = solo ? ultimoPago(solo) : null;
+  const nombre = (p: Plazo, i: number) => (plazos.length === 1 ? (p.alEntregar ? 'Al entregar' : 'Pago único') : `Plazo ${i + 1}`);
+  return (
+    <div className="campo-completo vista-cuotas">
+      <span className="campo-etiqueta">
+        Así quedará {!presupuesto && fijos.some((f) => !f) && <span className="etiqueta-pista">· toca lo que ya esté cobrado</span>}
+      </span>
+      <div className="tira-plazos-pasos">
+        {plazos.map((p, i) => {
+          const e = presupuesto ? 'pendiente' : estadoVisual(p, hoy);
+          const u = ultimoPago(p);
+          return (
+            <button
+              key={p.id}
+              type="button"
+              className={`paso-plazo ec-${e} ${fijos[i] ? 'fijo' : ''}`}
+              disabled={fijos[i]}
+              aria-pressed={fijos[i] ? undefined : e === 'cobrado'}
+              aria-label={`${nombre(p, i)}, ${formatoEuros(p.importe)}: ${e === 'cobrado' ? 'cobrado' : 'por cobrar'}`}
+              onClick={() => onTocar(i)}
+            >
+              <span className="paso-plazo-cabeza">
+                <span className="paso-plazo-icono">
+                  <Icono nombre={ICONO_ESTADO[e]} tam={13} />
+                </span>
+                {nombre(p, i)}
+              </span>
+              <b>{formatoEuros(p.importe)}</b>
+              <span className="paso-plazo-cuando">
+                {u && (e === 'cobrado' || e === 'parcial') ? `Llegó el ${diaYMes(u.fecha)}` : `${p.alEntregar ? 'Al entregar · ' : ''}${diaConMes(p.fecha)}`}
+              </span>
+            </button>
+          );
+        })}
+      </div>
+      {solo && !presupuesto && (
+        <div className="dos-fechas">
+          <span className="dos-fechas-una">
+            <Icono nombre="calendario" tam={15} /> Es de <b>{nombreMes(mesDeFecha(solo.fecha), false)}</b>
+          </span>
+          {llego ? (
+            <span className="dos-fechas-una ec-cobrado">
+              <Icono nombre="check" tam={15} /> Llegó el <b>{diaYMes(llego.fecha)}</b>
+            </span>
+          ) : (
+            <span className="dos-fechas-una ec-pendiente">
+              <Icono nombre="euro" tam={15} /> Aún sin cobrar
+            </span>
+          )}
+        </div>
+      )}
+    </div>
   );
 }

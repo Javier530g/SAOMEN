@@ -5,7 +5,7 @@ import { useIr } from '../estado/Navegacion';
 import { useAviso } from '../componentes/Avisos';
 import { Icono } from '../componentes/Icono';
 import { Modal } from '../componentes/Modal';
-import { fechaLarga, hoyISO, mesActual, nombreMes, nombreMesCapital, sumarMeses } from '../logica/fechas';
+import { fechaLarga, hoyISO, mesActual, mesDeFecha, nombreMes, nombreMesCapital, sumarMeses } from '../logica/fechas';
 import {
   centimosDeTexto,
   cobradoDe,
@@ -26,7 +26,7 @@ import { diaConMes } from '../web/comunesWeb';
 import { Monograma } from '../web/visual';
 import { useCobros } from './EstadoCobros';
 import { ChipsMetodo, colorCliente, ETIQUETA_METODO, textoPlazo } from './comunes';
-import { estadoVisual } from './visual';
+import { diaYMes, estadoVisual } from './visual';
 
 /**
  * Un plazo o la cuota de un mes, en grande, con lo que se suele hacer a un
@@ -107,6 +107,9 @@ function Hoja({
   const saltado = !!mes && base.importe === 0 && base.pagos.length === 0;
 
   const [pagos, setPagos] = useState<Pago[]>(base.pagos);
+  // Cuándo tocaba cobrarlo (de qué mes es). En un cobro de una vez con un solo
+  // pago del mismo día, van juntos: si se cambia el día del pago, cambia también.
+  const [fecha, setFecha] = useState(base.fecha);
   const [facturado, setFacturado] = useState(base.facturado);
   const [otro, setOtro] = useState<string | null>(mes && !saltado && base.importe !== cuota ? textoDeCentimos(base.importe) : null);
   const [nuevo, setNuevo] = useState<{ importe: string; fecha: FechaISO; metodo: MetodoPago | null } | null>(null);
@@ -119,7 +122,8 @@ function Hoja({
   // Un mes que ya no tiene cuota (se cambió el primer mes) vale lo que tenga pagado.
   const importe = otro !== null ? (otroImporte ?? base.importe) : mes ? (saltado ? 0 : cuota) : mesCuota ? Math.min(base.importe, cobrado) : base.importe;
   const falta = Math.max(0, importe - cobrado);
-  const actual: Plazo = { ...visto, importe, pagos };
+  const actual: Plazo = { ...visto, fecha: fecha !== base.fecha ? fecha : visto.fecha, importe, pagos };
+  const enlazada = !mesCuota && !base.alEntregar && pagos.length === 1 && pagos[0].fecha === fecha;
   const e = estadoVisual(actual, hoy);
   const nada = e === 'nada';
 
@@ -150,10 +154,10 @@ function Hoja({
       : importeCambiando > maxCambiando
         ? `No puede pasar de ${formatoEuros(maxCambiando)}.`
         : null;
-  const cambiado = pagos !== base.pagos || facturado !== base.facturado || importe !== base.importe;
+  const cambiado = pagos !== base.pagos || facturado !== base.facturado || importe !== base.importe || fecha !== base.fecha;
 
   // Meses a los que se puede pasar un pago (cuotas): los que tienen cuota y les falta al menos lo que es.
-  const conCambios = (): Cobro => conPlazo(guardado, { ...base, pagos, facturado, importe });
+  const conCambios = (): Cobro => conPlazo(guardado, { ...base, fecha, pagos, facturado, importe });
   const mesesDestino = (i: number): { mes: string; texto: string }[] => {
     if (!guardado.mensual || !mesCuota) return [];
     const cobro = conCambios();
@@ -166,20 +170,23 @@ function Hoja({
 
   /** Los botones grandes: guardan al momento (con lo que se haya cambiado) y se puede deshacer. */
   const guardarCon = (p: Partial<Plazo>, texto: string) => {
-    acciones.guardarCobro(conPlazo(guardado, { ...base, pagos, facturado, importe, ...p }));
+    acciones.guardarCobro(conPlazo(guardado, { ...base, fecha, pagos, facturado, importe, ...p }));
     onCerrar();
     aviso(texto, 'ok', () => acciones.guardarCobro(guardado));
   };
+  /** Cobrado lo que falta, con el día en que llegó. */
+  const cobradoEl = (dia: FechaISO) =>
+    guardarCon({ pagos: [...pagos, { fecha: dia, importe: falta, metodo: null }] }, `Cobrado: ${formatoEuros(falta)}${dia !== hoy ? ` · llegó el ${diaYMes(dia)}` : ''}`);
 
   function guardar() {
     if (errorOtro || nuevo || cambiando || !cambiado) return;
-    acciones.guardarCobro(conPlazo(guardado, { ...base, pagos, facturado, importe }));
+    acciones.guardarCobro(conPlazo(guardado, { ...base, fecha, pagos, facturado, importe }));
     onCerrar();
   }
 
   /** Pasa el pago a la cuota de otro mes: se guarda al momento (con lo que se haya cambiado aquí) y se puede deshacer. */
   function pasarDeMes(i: number, aMes: string) {
-    const res = moverPago(conCambios(), { ...base, pagos, facturado, importe }, i, aMes);
+    const res = moverPago(conCambios(), { ...base, fecha, pagos, facturado, importe }, i, aMes);
     if (!res) return;
     acciones.guardarCobro(res);
     onCerrar();
@@ -191,6 +198,7 @@ function Hoja({
     const i = cambiando.i;
     const pago: Pago = { fecha: cambiando.fecha, importe: importeCambiando, metodo: cambiando.metodo };
     setPagos(pagos.map((x, j) => (j === i ? pago : x)).sort((a, b) => a.fecha.localeCompare(b.fecha)));
+    if (enlazada) setFecha(cambiando.fecha);
     setCambiando(null);
   }
 
@@ -254,8 +262,9 @@ function Hoja({
           <b>{nada ? formatoEuros(cuota) : formatoEuros(importe)}</b>
           <span className="hoja-plazo-estado">{presupuesto ? 'Presupuesto: aún es una propuesta' : estadoTexto}</span>
           <span className="tenue hoja-plazo-fecha">
+            <Icono nombre="calendario" tam={14} />
             {visto.alEntregar && !presupuesto ? 'Al entregar · ' : ''}
-            {fechaLarga(visto.fecha)}
+            {e === 'cobrado' ? 'Era del' : actual.fecha < hoy ? 'Tocaba el' : 'Toca el'} {fechaLarga(actual.fecha).toLowerCase()}
           </span>
         </div>
 
@@ -268,13 +277,26 @@ function Hoja({
             ) : (
               falta > 0 && (
                 <>
-                  <button
-                    className="boton boton-primario boton-grande boton-cobrado"
-                    disabled={!!errorOtro || !!nuevo || !!cambiando}
-                    onClick={() => guardarCon({ pagos: [...pagos, { fecha: hoy, importe: falta, metodo: null }] }, `Cobrado: ${formatoEuros(falta)}`)}
-                  >
-                    <Icono nombre="check" /> Cobrado{cobrado > 0 ? ` (faltan ${formatoEuros(falta)})` : ''}
-                  </button>
+                  {actual.fecha < hoy ? (
+                    <div className="llegada-pago" role="group" aria-label="¿Cuándo llegó el dinero?">
+                      <span className="llegada-pago-pregunta">
+                        <Icono nombre="check" tam={16} /> Cobrado{cobrado > 0 ? ` (faltan ${formatoEuros(falta)})` : ''}: ¿cuándo llegó?
+                      </span>
+                      <div className="llegada-pago-botones">
+                        <button className="boton boton-primario boton-grande boton-cobrado" disabled={!!errorOtro || !!nuevo || !!cambiando} onClick={() => cobradoEl(hoy)}>
+                          Hoy
+                        </button>
+                        <button className="boton boton-grande boton-cobrado-suave" disabled={!!errorOtro || !!nuevo || !!cambiando} onClick={() => cobradoEl(actual.fecha)}>
+                          El {diaYMes(actual.fecha)}
+                          <small>cuando tocaba</small>
+                        </button>
+                      </div>
+                    </div>
+                  ) : (
+                    <button className="boton boton-primario boton-grande boton-cobrado" disabled={!!errorOtro || !!nuevo || !!cambiando} onClick={() => cobradoEl(hoy)}>
+                      <Icono nombre="check" /> Cobrado{cobrado > 0 ? ` (faltan ${formatoEuros(falta)})` : ''}
+                    </button>
+                  )}
                   {mes && pagos.length === 0 && !nuevo && !cambiando && (
                     <button className="boton boton-grande" onClick={() => guardarCon({ importe: 0, facturado: false }, `${nombreDelMes}: no se cobra`)}>
                       <Icono nombre="cerrar" /> No se cobra este mes
@@ -320,6 +342,11 @@ function Hoja({
                       </div>
                       <ChipsMetodo valor={cambiando.metodo} onCambiar={(metodo) => setCambiando({ ...cambiando, metodo })} />
                       {errorCambiando && <span className="peligro-texto pequeno">{errorCambiando}</span>}
+                      {enlazada && mesDeFecha(cambiando.fecha) !== mesDeFecha(fecha) && (
+                        <span className="aviso-suave pequeno">
+                          <Icono nombre="calendario" tam={14} /> El cobro pasa también a {nombreMes(mesDeFecha(cambiando.fecha), false)}: contará en ese mes.
+                        </span>
+                      )}
                       {mesCuota && (
                         <PasarDeMes
                           mesActualDelPago={mesCuota}
@@ -364,7 +391,7 @@ function Hoja({
                         <span className="fila-pago-textos">
                           <b>{formatoEuros(x.importe)}</b>
                           <span className="tenue pequeno">
-                            {diaConMes(x.fecha)}
+                            Llegó el {diaConMes(x.fecha).toLowerCase()}
                             {x.metodo && ` · ${ETIQUETA_METODO[x.metodo]}`}
                           </span>
                         </span>

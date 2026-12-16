@@ -293,6 +293,47 @@ export function marcarCobrado(c: Cobro, p: Plazo, fecha: FechaISO, metodo: Metod
 /** Lo contrario: el plazo vuelve a estar sin cobrar. */
 export const desmarcarCobrado = (c: Cobro, p: Plazo): Cobro => conPlazo(c, { ...p, pagos: [] });
 
+/** Lo que se toca en «Así quedará» al crear o cambiar un cobro. */
+export type Marca = 'cobrado' | 'pendiente' | 'nada';
+
+/**
+ * El cobro con lo marcado en «Así quedará»: meses o plazos que ya estaban
+ * cobrados y, en las cuotas, meses que no se cobran. Lo cobrado se apunta con
+ * la fecha en que tocaba (o con la de hoy, si aún no tocaba): es cuando suele
+ * haber llegado, y luego se puede cambiar. Las claves son el mes (cuotas) o
+ * la posición del plazo. Lo que ya tiene pagos no se toca.
+ */
+export function conMarcas(c: Cobro, marcas: ReadonlyMap<string, Marca>, hoy: FechaISO, metodo: MetodoPago | null = null): Cobro {
+  if (marcas.size === 0) return c;
+  const llego = (p: Plazo) => (p.fecha < hoy ? p.fecha : hoy);
+  if (!c.mensual) {
+    return {
+      ...c,
+      plazos: c.plazos.map((p, i) =>
+        marcas.get(String(i)) === 'cobrado' && p.pagos.length === 0 && p.importe > 0 ? { ...p, pagos: [{ fecha: llego(p), importe: p.importe, metodo }] } : p,
+      ),
+    };
+  }
+  let res = c;
+  for (const [mes, marca] of marcas) {
+    if (!/^\d{4}-\d{2}$/.test(mes)) continue;
+    const cuota = cuotaEn(res, mes);
+    if (cuota <= 0) continue;
+    const p = plazosDe(res, mes).find((x) => x.id === idCuota(mes));
+    if (!p || p.pagos.length > 0) continue;
+    const importe = p.importe > 0 ? p.importe : cuota;
+    res = conPlazo(
+      res,
+      marca === 'cobrado'
+        ? { ...p, importe, pagos: [{ fecha: llego(p), importe, metodo }] }
+        : marca === 'nada'
+          ? { ...p, importe: 0, facturado: false }
+          : { ...p, importe },
+    );
+  }
+  return res;
+}
+
 /** Hasta dónde se reparte un pago en un cobro mensual: dos años por delante. */
 const MESES_ADELANTO = 24;
 

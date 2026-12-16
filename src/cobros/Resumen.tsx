@@ -85,7 +85,7 @@ export function PantallaCobros() {
       cliente={c.clienteDe(i.cobro)}
       concepto={c.concepto(i.cobro)}
       hoy={hoy}
-      onMarcar={() => marcar(i.cobro.id, i.plazo.id)}
+      onMarcar={(llego) => marcar(i.cobro.id, i.plazo.id, llego)}
       onAbrir={() => setAbierto({ cobroId: i.cobro.id, plazoId: i.plazo.id })}
     />
   );
@@ -191,7 +191,9 @@ export function PantallaCobros() {
               </span>
             </header>
             <GraficoCobros meses={meses} elegido={elegido} onElegir={verMes} />
-            <p className="tenue pequeno grafico-cobros-pista">Toca un mes para ver qué toca cobrar.</p>
+            <p className="tenue pequeno grafico-cobros-pista">
+              <Icono nombre="calendario" tam={14} /> Cada cobro cuenta en el mes que le toca, aunque el dinero llegue otro día. Toca un mes para verlo.
+            </p>
           </section>
 
           <section id="cobros-mes" className="seccion-baldosas panel-mes-cobros">

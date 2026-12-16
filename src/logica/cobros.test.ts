@@ -16,6 +16,7 @@ import {
   aniosDeCuotas,
   conCuotas,
   conImporteDelMes,
+  conMarcas,
   conPlazo,
   cuotaEn,
   cuotaFinal,
@@ -375,6 +376,45 @@ describe('cuotas mensuales', () => {
     const movido = moverPago(despues, oct, 0, '2026-11')!;
     expect(movido.plazos.map((p) => p.id)).toEqual(['mes-2026-11']);
     expect(plazosDe(movido, '2026-11').map((p) => [p.id, pendienteDe(p)])).toEqual([['mes-2026-11', 0]]);
+  });
+});
+
+describe('marcar al crear (lo que ya estaba cobrado)', () => {
+  const hoy = '2026-12-16';
+
+  it('cuotas: un mes cobrado con la fecha en que tocaba, otro que no se cobra; lo demás, igual', () => {
+    const c = conMarcas(mensual(), new Map([['2026-10', 'cobrado'], ['2026-11', 'nada']]), hoy, 'bizum');
+    const ps = plazosDe(c, '2026-12');
+    expect(ps.map((p) => estadoPlazo(p, hoy))).toEqual(['cobrado', 'nada', 'retrasado']);
+    expect(ps[0].pagos).toEqual([{ fecha: '2026-10-05', importe: 30000, metodo: 'bizum' }]);
+    // Cuenta en octubre, que es su mes, y lo que llegó también.
+    expect(porMeses([c], '2026-10', '2026-12').map((m) => m.cobrado)).toEqual([30000, 0, 0]);
+  });
+
+  it('cuotas: un mes que aún no toca, cobrado hoy (por adelantado); volver a «por cobrar» quita el «no se cobra»', () => {
+    const c = conMarcas(mensual(), new Map([['2027-01', 'cobrado']]), hoy);
+    expect(plazosDe(c, '2027-01').at(-1)!.pagos).toEqual([{ fecha: hoy, importe: 30000, metodo: null }]);
+    const saltado = conImporteDelMes(mensual(), '2026-11', 0);
+    expect(noSeCobra(plazosDe(saltado, '2026-11')[1])).toBe(true);
+    const otraVez = conMarcas(saltado, new Map([['2026-11', 'pendiente']]), hoy);
+    expect(plazosDe(otraVez, '2026-11')[1].importe).toBe(30000);
+    // Sin tocar, no se guarda nada de más.
+    expect(otraVez.plazos).toEqual([]);
+  });
+
+  it('cuotas: lo que ya tiene pagos, los meses sin cuota y las claves raras no se tocan', () => {
+    const conPago = marcarCobrado(mensual(), plazosDe(mensual(), '2026-10')[0], '2026-10-20');
+    const c = conMarcas(conPago, new Map([['2026-10', 'nada'], ['2026-08', 'cobrado'], ['0', 'cobrado']]), hoy);
+    expect(c).toEqual(conPago);
+  });
+
+  it('plazos: por posición; lo cobrado, con la fecha del plazo (o hoy si es más tarde)', () => {
+    const c = cobro({ plazos: [plazo('a', '2026-11-15', 400), plazo('b', '2027-01-15', 400), plazo('c', '2027-02-15', 400, 100)] });
+    const m = conMarcas(c, new Map([['0', 'cobrado'], ['1', 'cobrado'], ['2', 'cobrado']]), hoy, 'efectivo');
+    expect(m.plazos[0].pagos).toEqual([{ fecha: '2026-11-15', importe: 40000, metodo: 'efectivo' }]);
+    expect(m.plazos[1].pagos).toEqual([{ fecha: hoy, importe: 40000, metodo: 'efectivo' }]);
+    expect(m.plazos[2]).toEqual(c.plazos[2]);
+    expect(conMarcas(c, new Map(), hoy)).toBe(c);
   });
 });
 

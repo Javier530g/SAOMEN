@@ -1,9 +1,10 @@
 import { useCallback, type CSSProperties } from 'react';
-import type { Mes, MetodoPago } from '../modelo/tipos';
+import type { FechaISO, Mes, MetodoPago } from '../modelo/tipos';
 import { METODOS_PAGO } from '../modelo/tipos';
 import { useDatos } from '../estado/DatosProvider';
 import { useAviso } from '../componentes/Avisos';
 import { hoyISO, mesActual, MESES, nombreMes, partesMes } from '../logica/fechas';
+import { diaConMes } from '../web/comunesWeb';
 import {
   desmarcarCobrado,
   estaCobrado,
@@ -67,14 +68,17 @@ export function useMarcarPlazo() {
   const { datos, acciones } = useDatos();
   const aviso = useAviso();
   return useCallback(
-    (cobroId: string, plazoId: string) => {
+    (cobroId: string, plazoId: string, llego: FechaISO = hoyISO()) => {
       const c = datos.cobros.find((x) => x.id === cobroId);
       if (!c) return;
       const p = plazosDe(c, mesDeCuota(plazoId) ?? mesActual()).find((x) => x.id === plazoId);
       if (!p || noSeCobra(p)) return;
       const ya = estaCobrado(p);
-      acciones.guardarCobro(ya ? desmarcarCobrado(c, p) : marcarCobrado(c, p, hoyISO()));
-      aviso(ya ? 'Vuelve a estar sin cobrar' : `Cobrado: ${formatoEuros(pendienteDe(p))}`, 'ok', () => acciones.guardarCobro(c));
+      // El dinero no puede haber llegado mañana.
+      const dia = llego > hoyISO() ? hoyISO() : llego;
+      acciones.guardarCobro(ya ? desmarcarCobrado(c, p) : marcarCobrado(c, p, dia));
+      const cuando = dia === hoyISO() ? '' : ` · llegó el ${diaConMes(dia).replace(/^\S+ /, '')}`;
+      aviso(ya ? 'Vuelve a estar sin cobrar' : `Cobrado: ${formatoEuros(pendienteDe(p))}${cuando}`, 'ok', () => acciones.guardarCobro(c));
     },
     [datos.cobros, acciones, aviso],
   );
