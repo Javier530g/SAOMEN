@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import type { Cobro, FechaISO, Mes, Pago, Plazo } from '../modelo/tipos';
 import { Icono } from '../componentes/Icono';
 import { mesActual, nombreMes, sumarMeses } from '../logica/fechas';
@@ -67,8 +67,9 @@ export const ICONO_ESTADO: Record<EstadoVisual, 'check' | 'alerta' | 'euro' | 'c
 // ---------- Ficha cuadrada de un plazo ----------
 
 /**
- * Un plazo en grande: el cliente, cuánto y cuándo. Se toca para abrirlo; el
- * círculo de arriba lo marca cobrado.
+ * Un plazo en grande: el cliente, cuánto y cuándo. Se toca para abrirlo. El
+ * círculo de arriba lo marca cobrado en dos toques: el primero saca, en la
+ * misma ficha, el botón para confirmarlo (se va solo si no se toca).
  */
 export function BaldosaPlazo({
   item,
@@ -90,8 +91,14 @@ export function BaldosaPlazo({
   const nombre = cliente?.nombre ?? 'Cliente borrado';
   const importe = e === 'cobrado' || e === 'nada' ? p.importe : pendienteDe(p);
   const marcar = e === 'cobrado' ? 'Marcar sin cobrar' : 'Marcar cobrado';
+  const [confirmando, setConfirmando] = useState(false);
+  useEffect(() => {
+    if (!confirmando) return;
+    const t = setTimeout(() => setConfirmando(false), 6000);
+    return () => clearTimeout(t);
+  }, [confirmando]);
   return (
-    <div className={`baldosa-plazo ec-${e}`} style={colorCliente(cliente)}>
+    <div className={`baldosa-plazo ec-${e} ${confirmando ? 'confirmando' : ''}`} style={colorCliente(cliente)}>
       <button className="baldosa-cuerpo" onClick={onAbrir} aria-label={`${nombre}, ${concepto}, ${plazoCorto(item)}: ${formatoEuros(importe)}, ${cuandoCorto(p, hoy)}`}>
         <Monograma cliente={cliente} tam={40} />
         <b className="baldosa-importe">{e === 'nada' ? '—' : formatoEuros(importe)}</b>
@@ -104,9 +111,38 @@ export function BaldosaPlazo({
         </span>
       </button>
       {e !== 'nada' && (
-        <button className="plazo-check baldosa-check" onClick={onMarcar} aria-label={`${marcar}: ${nombre}, ${plazoCorto(item)}`} title={marcar}>
+        <button
+          className="plazo-check baldosa-check"
+          onClick={() => setConfirmando((v) => !v)}
+          aria-label={`${marcar}: ${nombre}, ${plazoCorto(item)}`}
+          aria-expanded={confirmando}
+          title={marcar}
+        >
           <span className="plazo-circulo">{e === 'cobrado' ? <Icono nombre="check" tam={16} /> : <Icono nombre="euro" tam={15} />}</span>
         </button>
+      )}
+      {confirmando && (
+        <div className="baldosa-confirmar" role="group" aria-label={marcar}>
+          <button
+            className={`boton boton-pequeno ${e === 'cobrado' ? '' : 'boton-primario boton-cobrado'}`}
+            onClick={() => {
+              setConfirmando(false);
+              onMarcar();
+            }}
+            autoFocus
+          >
+            {e === 'cobrado' ? (
+              'Quitar el cobro'
+            ) : (
+              <>
+                <Icono nombre="check" tam={16} /> Sí, cobrado
+              </>
+            )}
+          </button>
+          <button className="boton-icono" onClick={() => setConfirmando(false)} aria-label="Cancelar">
+            <Icono nombre="cerrar" tam={16} />
+          </button>
+        </div>
       )}
     </div>
   );

@@ -124,8 +124,10 @@ export function BarraCobro({ resumen }: { resumen: Pick<ResumenCobro, 'cobrado' 
 }
 
 /**
- * Gráfico de barras mes a mes: lo cobrado (verde) y lo que falta (gris si
- * está por llegar, rojo si se ha retrasado). Cada barra se toca para ver el mes.
+ * Gráfico de barras mes a mes: cada barra es lo que toca cobrar ese mes, que
+ * se va llenando de verde con lo cobrado; lo que falta va en verde claro si
+ * está por llegar y en rojo si se ha retrasado. Cada barra se toca para ver
+ * el mes. Las alturas no se animan.
  */
 export function GraficoCobros({ meses, elegido, onElegir }: { meses: MesCobros[]; elegido?: Mes; onElegir: (m: Mes) => void }) {
   const actual = mesActual();
@@ -134,27 +136,28 @@ export function GraficoCobros({ meses, elegido, onElegir }: { meses: MesCobros[]
     <div className="grafico-cobros" role="list">
       {meses.map((m) => {
         const pasado = m.mes < actual;
-        const alto = (v: number) => ({ transform: `scaleY(${v / maximo})` });
+        const total = m.cobrado + m.pendiente;
         return (
           <button
             key={m.mes}
             role="listitem"
-            className={`grafico-cobros-mes ${m.mes === actual ? 'actual' : ''} ${m.mes === elegido ? 'elegido' : ''} ${pasado ? 'pasado' : ''}`}
+            className={`grafico-cobros-mes ${m.mes === actual ? 'actual' : ''} ${m.mes === elegido ? 'elegido' : ''} ${total === 0 ? 'sin-nada' : ''}`}
+            style={{ '--alto': total / maximo } as CSSProperties}
             aria-current={m.mes === elegido ? 'true' : undefined}
             onClick={() => onElegir(m.mes)}
             aria-label={`${nombreMes(m.mes)}: cobrado ${formatoEuros(m.cobrado)}${m.pendiente ? `, ${pasado ? 'sin cobrar' : 'por cobrar'} ${formatoEuros(m.pendiente)}` : ''}`}
           >
-            <span className="grafico-cobros-cifra">
-              {m.cobrado + m.pendiente > 0 && (
-                <>
-                  <span className="cifra-larga">{eurosCortos(m.cobrado + m.pendiente).replace(/ €$/, '')}</span>
-                  <span className="cifra-corta">{eurosMini(m.cobrado + m.pendiente)}</span>
-                </>
+            <span className="grafico-cobros-zona">
+              {total > 0 && (
+                <span className="grafico-cobros-cifra">
+                  <span className="cifra-larga">{eurosCortos(total).replace(/\u00a0€$/, '')}</span>
+                  <span className="cifra-corta">{eurosMini(total)}</span>
+                </span>
               )}
-            </span>
-            <span className="grafico-cobros-barra">
-              <span className={`grafico-cobros-falta ${pasado ? 'retraso' : ''}`} style={alto(m.cobrado + m.pendiente)} />
-              <span className="grafico-cobros-cobrado" style={alto(m.cobrado)} />
+              <span className="grafico-cobros-barra">
+                {m.pendiente > 0 && <span className={`grafico-cobros-falta ${pasado ? 'retraso' : ''}`} style={{ flexGrow: m.pendiente }} />}
+                {m.cobrado > 0 && <span className="grafico-cobros-cobrado" style={{ flexGrow: m.cobrado }} />}
+              </span>
             </span>
             <span className="grafico-cobros-nombre">{mesCorto(m.mes)}</span>
           </button>

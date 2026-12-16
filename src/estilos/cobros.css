@@ -5,6 +5,10 @@
   --cobrado-suave: #e3f4e8;
   --falta: #cfc8bf;
   --sobre-cobrado: #fff;
+  /* Gráfico: lo que falta, por llegar (verde claro) o con retraso (rojo). */
+  --por-cobrar: color-mix(in srgb, var(--cobrado) 16%, transparent);
+  --por-cobrar-borde: color-mix(in srgb, var(--cobrado) 38%, transparent);
+  --sin-cobrar: color-mix(in srgb, var(--peligro) 72%, transparent);
 }
 @media (prefers-color-scheme: dark) {
   :root {
@@ -63,38 +67,81 @@
 .leyenda-cobros > span { display: inline-flex; align-items: center; gap: 5px; }
 .leyenda-cobros > span::before { content: ''; width: 9px; height: 9px; border-radius: 3px; }
 .leyenda-cobrado::before { background: var(--cobrado); }
-.leyenda-falta::before { background: var(--falta); }
-.leyenda-retraso::before { background: color-mix(in srgb, var(--peligro) 55%, transparent); }
+.leyenda-falta::before { background: var(--por-cobrar); box-shadow: inset 0 0 0 1px var(--por-cobrar-borde); }
+.leyenda-retraso::before { background: var(--sin-cobrar); }
 
-.grafico-cobros { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: 4px; height: 170px; }
+/* Cada mes es una columna: la barra crece desde la línea de abajo, con su
+   cifra justo encima. Las líneas de fondo siguen de un mes a otro. */
+.grafico-cobros {
+  display: grid;
+  grid-template-columns: repeat(12, minmax(0, 1fr));
+  height: 230px;
+}
 .grafico-cobros-mes {
   display: flex;
   flex-direction: column;
-  align-items: stretch;
-  gap: 4px;
   min-width: 0;
-  padding: 4px 0 2px;
+  padding: 0 0 6px;
   border: none;
-  border-radius: 8px;
+  border-radius: 14px;
   background: none;
   color: var(--texto-2);
   font: inherit;
   cursor: pointer;
+  transition: background-color 0.15s;
 }
-@media (hover: hover) { .grafico-cobros-mes:hover { background: var(--superficie-2); } }
-.grafico-cobros-cifra { height: 1.1em; overflow: hidden; font-size: 0.66rem; font-weight: 650; text-align: center; white-space: nowrap; font-variant-numeric: tabular-nums; }
-.grafico-cobros-barra { position: relative; flex: 1; margin: 0 22%; }
-.grafico-cobros-barra > span { position: absolute; inset: 0; border-radius: 5px 5px 2px 2px; transform-origin: bottom; }
-.grafico-cobros-falta { background: var(--falta); }
-.grafico-cobros-falta.retraso { background: color-mix(in srgb, var(--peligro) 55%, transparent); }
-.grafico-cobros-cobrado { background: var(--cobrado); }
-.grafico-cobros-nombre { font-size: 0.72rem; text-align: center; text-transform: capitalize; }
+@media (hover: hover) { .grafico-cobros-mes:hover { background: color-mix(in srgb, var(--superficie-2) 70%, transparent); } }
+.grafico-cobros-zona {
+  position: relative;
+  flex: 1;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  margin: 26px 0 8px;
+  border-bottom: 1px solid var(--borde-fuerte);
+  background: linear-gradient(to bottom, var(--borde) 1px, transparent 1px) 0 0 / 100% 33.34%;
+}
+.grafico-cobros-barra {
+  display: flex;
+  flex-direction: column;
+  width: min(46px, 62%);
+  height: calc(var(--alto) * 100%);
+  min-height: 3px;
+  overflow: hidden;
+  border-radius: 10px 10px 3px 3px;
+}
+.grafico-cobros-barra > span { flex-basis: 0; min-height: 2px; }
+.grafico-cobros-falta { background: var(--por-cobrar); box-shadow: inset 0 0 0 1.5px var(--por-cobrar-borde); border-radius: inherit; }
+.grafico-cobros-falta.retraso { background: var(--sin-cobrar); box-shadow: none; }
+.grafico-cobros-falta + .grafico-cobros-cobrado { border-radius: 0; }
+.grafico-cobros-cobrado { background: linear-gradient(to bottom, color-mix(in srgb, var(--cobrado) 82%, #fff), var(--cobrado)); }
+/* Mes sin nada: solo una rayita en la línea. */
+.grafico-cobros-mes.sin-nada .grafico-cobros-barra { width: min(22px, 40%); background: var(--borde-fuerte); border-radius: 2px; }
+.grafico-cobros-cifra {
+  position: absolute;
+  bottom: calc(var(--alto) * 100% + 5px);
+  left: 0;
+  right: 0;
+  overflow: hidden;
+  color: var(--texto-2);
+  font-size: 0.72rem;
+  font-weight: 650;
+  text-align: center;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+.grafico-cobros-nombre { font-size: 0.75rem; text-align: center; text-transform: capitalize; }
+/* El punto de «este mes»: todos los meses le dejan sitio, para que las barras salgan a la misma altura. */
+.grafico-cobros-nombre::after { content: ''; display: block; width: 4px; height: 4px; margin: 3px auto 0; border-radius: 50%; }
 .grafico-cobros-mes.actual .grafico-cobros-nombre { color: var(--texto); font-weight: 750; }
-.grafico-cobros-mes.actual { background: var(--superficie-2); }
+.grafico-cobros-mes.actual .grafico-cobros-nombre::after { background: currentColor; }
 @media (max-width: 479px) {
-  .grafico-cobros { gap: 1px; height: 150px; }
-  .grafico-cobros-barra { margin: 0 16%; }
-  .grafico-cobros-cifra { font-size: 0.58rem; letter-spacing: -0.02em; }
+  .grafico-cobros { height: 180px; }
+  .grafico-cobros-mes { border-radius: 10px; }
+  .grafico-cobros-zona { margin-top: 20px; }
+  .grafico-cobros-barra { width: 64%; border-radius: 6px 6px 2px 2px; }
+  .grafico-cobros-cifra { font-size: 0.56rem; letter-spacing: -0.03em; }
+  .grafico-cobros-nombre { font-size: 0.68rem; }
 }
 
 /* ---------- Un plazo en una lista ---------- */
@@ -473,6 +520,24 @@ body:has(.decidir-cuotas) .avisos { top: calc(12px + var(--zona-hora)); bottom: 
 .baldosa-concepto + .baldosa-cuando { margin-top: 10px; }
 .baldosa-cuando::first-letter { text-transform: uppercase; }
 .baldosa-check { position: absolute; top: 10px; right: 6px; width: 46px; height: 46px; }
+/* Confirmar el cobro: en la misma ficha, tapando la fecha. */
+.baldosa-confirmar {
+  position: absolute;
+  left: 8px;
+  right: 8px;
+  bottom: 8px;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px;
+  border: 1px solid var(--borde);
+  border-radius: 14px;
+  background: var(--superficie);
+  box-shadow: var(--sombra-alta);
+}
+.baldosa-confirmar > .boton { flex: 1; min-width: 0; justify-content: center; }
+.baldosa-confirmar > .boton-icono { width: 36px; height: 36px; }
+.baldosa-plazo.confirmando .baldosa-check .plazo-circulo { box-shadow: 0 0 0 3px var(--marca-suave); }
 .baldosa-plazo.ec-retrasado { border-color: color-mix(in srgb, var(--peligro) 35%, var(--borde)); background: color-mix(in srgb, var(--peligro) 5%, var(--superficie)); }
 .baldosa-plazo.ec-retrasado .baldosa-importe { color: var(--peligro); }
 .baldosa-plazo.ec-retrasado .baldosa-cuando { background: color-mix(in srgb, var(--peligro) 14%, transparent); color: var(--peligro); }
@@ -662,7 +727,8 @@ button.casilla-mes:active { transform: scale(0.93); }
 
 /* ---------- Resumen: el mes elegido ---------- */
 
-.grafico-cobros-mes.elegido { background: var(--marca-suave); box-shadow: inset 0 0 0 2px var(--marca); }
+.grafico-cobros-mes.elegido { background: var(--marca-suave); }
+.grafico-cobros-mes.elegido .grafico-cobros-cifra { color: var(--texto); font-weight: 750; }
 .grafico-cobros-mes.elegido .grafico-cobros-nombre { color: var(--marca); font-weight: 750; }
 .grafico-cobros-pista { margin-top: 8px; text-align: center; }
 .panel-mes-cabecera { display: flex; flex-direction: column; gap: 10px; margin-bottom: 12px; }
