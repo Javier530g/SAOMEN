@@ -245,9 +245,9 @@ button.fila-pago:disabled { cursor: default; opacity: 0.5; }
   scroll-margin-top: 80px;
   transition: transform 0.15s ease-out, box-shadow 0.15s ease-out;
 }
-.tarjeta-cliente-cobro:not(.abierta):has(> .tarjeta-cliente-cobro-cabeza:active) { transform: scale(0.985); }
+.tarjeta-cliente-cobro:has(> .tarjeta-cliente-cobro-cabeza:active) { transform: scale(0.985); }
 @media (hover: hover) {
-  .tarjeta-cliente-cobro:not(.abierta):hover { transform: translateY(-2px); box-shadow: var(--sombra-alta); }
+  .tarjeta-cliente-cobro:hover { transform: translateY(-2px); box-shadow: var(--sombra-alta); }
 }
 .tarjeta-cliente-cobro-cabeza {
   display: flex;
@@ -263,20 +263,22 @@ button.fila-pago:disabled { cursor: default; opacity: 0.5; }
   text-align: left;
   cursor: pointer;
 }
-.tarjeta-cliente-cobro-flecha { flex: none; color: var(--texto-3); transition: transform 0.2s ease-out; }
-/* Abierta: ocupa toda la fila y enseña sus cuotas y sus plazos ahí mismo. */
-.tarjeta-cliente-cobro.abierta {
-  grid-column: 1 / -1;
-  border-color: color-mix(in srgb, var(--color-cliente) 55%, var(--borde));
-  box-shadow: var(--sombra-alta), inset 0 4px 0 var(--color-cliente);
-}
-.tarjeta-cliente-cobro.abierta .tarjeta-cliente-cobro-flecha { transform: rotate(90deg); color: var(--texto); }
-.detalle-cliente-cobro { display: flex; flex-direction: column; gap: 16px; min-width: 0; padding-top: 14px; border-top: 1px solid var(--borde); }
+.tarjeta-cliente-cobro-flecha { flex: none; color: var(--texto-3); }
+/* La que está abierta en el panel de la derecha: solo se marca, no cambia de tamaño. */
+.tarjeta-cliente-cobro.elegida { border-color: var(--color-cliente); box-shadow: var(--sombra-alta), inset 0 0 0 1px var(--color-cliente); }
+.tarjeta-cliente-cobro.elegida .tarjeta-cliente-cobro-flecha { color: var(--texto); }
+.detalle-cliente-cobro { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
 .detalle-cliente-bloque { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
 .detalle-cliente-bloque-titulo { display: flex; align-items: baseline; flex-wrap: wrap; justify-content: space-between; gap: 2px 10px; }
 .detalle-cliente-bloque-titulo > b { font-size: 1rem; }
 .detalle-cliente-bloque-titulo > .tenue { font-size: 0.85rem; }
-.detalle-cliente-botones { display: flex; flex-wrap: wrap; gap: 8px; }
+/* El panel de un cliente (ordenador). */
+.panel-cliente-titulo { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.panel-cliente-titulo .tarjeta-cliente-web-nombre { min-width: 0; }
+.panel-cliente-titulo .tarjeta-cliente-web-nombre > b { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.panel-cliente-cobros .modal-cuerpo { display: flex; flex-direction: column; gap: 16px; }
+.panel-cliente-cobros .heroe-cliente-cobros { grid-template-columns: auto minmax(0, 1fr); margin-bottom: 0; }
+.panel-cliente-cobros .heroe-cliente-datos { grid-column: 1 / -1; justify-content: flex-start; }
 .tarjeta-cliente-cobro .racha-meses { margin-top: 2px; }
 .tarjeta-cliente-cobro .barra-plazos { margin-top: 4px; }
 .tarjeta-cliente-cobro .tarjeta-cliente-web-nombre > b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 1.05rem; }

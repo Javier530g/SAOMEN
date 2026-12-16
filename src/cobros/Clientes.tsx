@@ -1,8 +1,10 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useMemo, useState } from 'react';
 import { Link, Navigate, useParams } from 'react-router-dom';
 import { Atras, CON_ATRAS, useIr, usePorSesion } from '../estado/Navegacion';
 import { useDatos } from '../estado/DatosProvider';
 import { Icono } from '../componentes/Icono';
+import { Modal } from '../componentes/Modal';
+import { useEsMovil } from '../componentes/useMedia';
 import { hoyISO, mesActual, nombreMes, sumarMeses } from '../logica/fechas';
 import { normalizar } from '../logica/util';
 import {
@@ -71,17 +73,13 @@ export function PantallaClientesCobros() {
   const [busca, setBusca] = useState('');
   const [archivados, setArchivados] = usePorSesion('cobros:clientes:archivados', false);
   const [nuevo, setNuevo] = useState<ClienteCobro | true | null>(null);
-  // La tarjeta abierta: se hace grande ahí mismo, con sus cuotas y sus plazos.
-  const [abierta, setAbierta] = usePorSesion<string | null>('cobros:clientes:abierta', null);
+  // En el ordenador, el cliente se abre en un panel a la derecha (la lista no
+  // se mueve); en el móvil, en su ficha, a pantalla completa.
+  const esMovil = useEsMovil();
+  const [panel, setPanel] = useState<string | null>(null);
   const hoy = hoyISO();
   const q = normalizar(busca.trim());
-
-  useEffect(() => {
-    if (!abierta) return;
-    const el = document.getElementById(`cliente-cobros-${abierta}`);
-    // Que se vea entera la tarjeta que se acaba de abrir (si no cabe, desde arriba).
-    requestAnimationFrame(() => el?.scrollIntoView({ behavior: 'smooth', block: el.offsetHeight > window.innerHeight * 0.8 ? 'start' : 'nearest' }));
-  }, [abierta]);
+  const enPanel = panel ? cuentas.find((x) => x.cliente.clave === panel) : undefined;
 
   const visibles = cuentas
     .filter((x) => (archivados ? !x.cliente.activo : x.cliente.activo || x.pendiente > 0))
@@ -118,15 +116,18 @@ export function PantallaClientesCobros() {
       ) : (
         <div className="rejilla-tarjetas">
           {visibles.map((x) => {
-            const abiertaEsta = abierta === x.cliente.clave;
+            const elegida = !esMovil && panel === x.cliente.clave;
             return (
               <div
                 key={x.cliente.clave}
                 id={`cliente-cobros-${x.cliente.clave}`}
-                className={`tarjeta tarjeta-cliente-cobro ${abiertaEsta ? 'abierta' : ''}`}
+                className={`tarjeta tarjeta-cliente-cobro ${elegida ? 'elegida' : ''}`}
                 style={colorCliente(x.cliente)}
               >
-                <button className="tarjeta-cliente-cobro-cabeza" aria-expanded={abiertaEsta} onClick={() => setAbierta(abiertaEsta ? null : x.cliente.clave)}>
+                <button
+                  className="tarjeta-cliente-cobro-cabeza"
+                  onClick={() => (esMovil ? ir(`/cobros/clientes/${x.cliente.clave}`) : setPanel(x.cliente.clave))}
+                >
                   <span className="tarjeta-cliente-web-cabecera">
                     <Monograma cliente={x.cliente} tam={44} />
                     <span className="tarjeta-cliente-web-nombre">
@@ -145,9 +146,7 @@ export function PantallaClientesCobros() {
                     </span>
                     <Icono nombre="der" tam={18} className="tarjeta-cliente-cobro-flecha" />
                   </span>
-                  {!abiertaEsta && (
-                    <>
-                      <span className="datos-cliente-web">
+                  <span className="datos-cliente-web">
                         {x.cuota > 0 && (
                           <span>
                             <Icono nombre="calendario" tam={16} /> <b>{formatoEuros(x.cuota)}</b> al mes
@@ -160,18 +159,16 @@ export function PantallaClientesCobros() {
                           </span>
                         )}
                         {x.cobros.length === 0 && <span className="tenue">Sin nada que cobrar</span>}
-                      </span>
-                      <VistaCliente cuenta={x} hoy={hoy} />
-                    </>
-                  )}
+                  </span>
+                  <VistaCliente cuenta={x} hoy={hoy} />
                 </button>
-                {abiertaEsta && <DetalleEnLista cuenta={x} onNuevo={() => setNuevo(x.cliente)} />}
               </div>
             );
           })}
         </div>
       )}
 
+      {enPanel && !esMovil && <PanelCliente cuenta={enPanel} onCerrar={() => setPanel(null)} onNuevo={() => setNuevo(enPanel.cliente)} />}
       {nuevo === true && <NuevoCobro onCerrar={() => setNuevo(null)} onCreado={(id) => ir(`/cobros/${id}`)} />}
       {nuevo && nuevo !== true && <NuevoCobro cliente={nuevo} onCerrar={() => setNuevo(null)} />}
     </div>
@@ -179,11 +176,51 @@ export function PantallaClientesCobros() {
 }
 
 /**
- * Una tarjeta de cliente abierta: sus cuotas mes a mes y lo que tiene a
- * medias, para tocar y apuntar sin salir de la lista.
+ * Un cliente en el panel de la derecha (ordenador): lo que debe, sus cuotas
+ * mes a mes y lo que tiene a medias, para tocar y apuntar sin salir de la
+ * lista. Abajo, su ficha entera y «Nuevo cobro».
  */
-function DetalleEnLista({ cuenta, onNuevo }: { cuenta: CuentaCliente; onNuevo: () => void }) {
+function PanelCliente({ cuenta, onCerrar, onNuevo }: { cuenta: CuentaCliente; onCerrar: () => void; onNuevo: () => void }) {
   const ir = useIr();
+  const { cliente } = cuenta;
+  return (
+    <Modal
+      abierto
+      lateral
+      clase="panel-cliente-cobros"
+      onCerrar={onCerrar}
+      titulo={
+        <span className="panel-cliente-titulo" style={colorCliente(cliente)}>
+          <Monograma cliente={cliente} tam={36} />
+          <span className="tarjeta-cliente-web-nombre">
+            <b>{cliente.nombre}</b>
+            <span className="partes-cliente">
+              {cliente.redesId && <span className="chip-parte">Redes</span>}
+              {cliente.webId && <span className="chip-parte chip-parte-web">Web</span>}
+              {!cliente.activo && <span className="chip-parte chip-parte-archivado">Archivado</span>}
+            </span>
+          </span>
+        </span>
+      }
+      pie={
+        <>
+          <button className="boton" onClick={onNuevo}>
+            <Icono nombre="mas" tam={16} /> Nuevo cobro
+          </button>
+          <button className="boton boton-primario" onClick={() => (onCerrar(), ir(`/cobros/clientes/${cliente.clave}`))}>
+            Ver toda su ficha <Icono nombre="der" tam={16} />
+          </button>
+        </>
+      }
+    >
+      {cuenta.cobros.length > 0 && <HeroeCliente cuenta={cuenta} />}
+      <DetalleCliente cuenta={cuenta} />
+    </Modal>
+  );
+}
+
+/** Sus cuotas mes a mes y lo que tiene a medias (en el panel). */
+function DetalleCliente({ cuenta }: { cuenta: CuentaCliente }) {
   const c = useCobros();
   const [abierto, setAbierto] = useState<{ cobroId: string; plazoId: string } | null>(null);
   const [editando, setEditando] = useState<Cobro | null>(null);
@@ -230,14 +267,6 @@ function DetalleEnLista({ cuenta, onNuevo }: { cuenta: CuentaCliente; onNuevo: (
           {presupuestos > 0 && ` Tiene ${presupuestos === 1 ? 'un presupuesto' : `${presupuestos} presupuestos`} sin aceptar.`}
         </p>
       )}
-      <div className="detalle-cliente-botones">
-        <button className="boton boton-primario" onClick={() => ir(`/cobros/clientes/${cuenta.cliente.clave}`)}>
-          Ver toda su ficha <Icono nombre="der" tam={16} />
-        </button>
-        <button className="boton" onClick={onNuevo}>
-          <Icono nombre="mas" tam={16} /> Nuevo cobro
-        </button>
-      </div>
       {abierto && <HojaPlazo cobroId={abierto.cobroId} plazoId={abierto.plazoId} conEnlace onCerrar={() => setAbierto(null)} />}
       {editando && <EditarGuardado id={editando.id} onCerrar={() => setEditando(null)} />}
     </div>
@@ -277,6 +306,55 @@ export function PantallaClienteCobros() {
   return <ClienteCobros key={clave} cuenta={cuenta} />;
 }
 
+/** Lo que debe, con el anillo de lo cobrado, su cuota, lo cobrado este año y lo siguiente. */
+function HeroeCliente({ cuenta }: { cuenta: CuentaCliente }) {
+  const hoy = hoyISO();
+  const anio = hoy.slice(0, 4);
+  const cobradoAnio = cuenta.cobros.reduce(
+    (n, s) => n + s.cobro.plazos.reduce((m, p) => m + p.pagos.filter((x) => x.fecha.startsWith(anio)).reduce((k, x) => k + x.importe, 0), 0),
+    0,
+  );
+  const total = cuenta.cobros.reduce((n, s) => n + s.resumen.total, 0);
+  const cobrado = cuenta.cobros.reduce((n, s) => n + s.resumen.cobrado, 0);
+  return (
+      <section className={`tarjeta heroe-cliente-cobros ${cuenta.retrasado ? 'con-retraso' : cuenta.pendiente ? '' : 'al-dia'}`}>
+        <AnilloCobro cobrado={cobrado} total={total} retrasado={cuenta.retrasado} tam={92} />
+        <div className="heroe-cliente-cifras">
+          {cuenta.pendiente > 0 ? (
+            <>
+              <span className="heroe-cliente-etiqueta">Os debe</span>
+              <b className={cuenta.retrasado ? 'peligro-texto' : ''}>{formatoEuros(cuenta.pendiente)}</b>
+              {cuenta.retrasado > 0 && <span className="peligro-texto heroe-cliente-retraso">{formatoEuros(cuenta.retrasado)} con retraso</span>}
+            </>
+          ) : (
+            <>
+              <span className="heroe-cliente-etiqueta">Hasta hoy</span>
+              <b className="ok-texto">
+                <Icono nombre="check" tam={24} /> Al día
+              </b>
+            </>
+          )}
+        </div>
+        <div className="heroe-cliente-datos">
+          {cuenta.cuota > 0 && (
+            <span>
+              <Icono nombre="calendario" tam={16} /> <b>{formatoEuros(cuenta.cuota)}</b> al mes
+            </span>
+          )}
+          <span>
+            <Icono nombre="check" tam={16} /> <b>{formatoEuros(cobradoAnio)}</b> cobrado en {anio}
+          </span>
+          {cuenta.siguiente && (
+            <span>
+              <Icono nombre="euro" tam={16} /> Siguiente: <b>{formatoEuros(cuenta.siguiente.importe)}</b> ·{' '}
+              {cuenta.siguiente.fecha === hoy ? 'hoy' : diaConMes(cuenta.siguiente.fecha).toLowerCase()}
+            </span>
+          )}
+        </div>
+      </section>
+  );
+}
+
 /** Icono y nombre de lo que es un cobro. */
 const ICONO_ORIGEN = { plan: 'calendario', proyecto: 'navegador', pack: 'bateria', manual: 'euro' } as const;
 function etiquetaCobro(cobro: Cobro): string {
@@ -306,14 +384,7 @@ function ClienteCobros({ cuenta }: { cuenta: CuentaCliente }) {
   const hoy = hoyISO();
   const mes = mesActual();
   const { cliente } = cuenta;
-  const anio = hoy.slice(0, 4);
 
-  const cobradoAnio = cuenta.cobros.reduce(
-    (n, s) => n + s.cobro.plazos.reduce((m, p) => m + p.pagos.filter((x) => x.fecha.startsWith(anio)).reduce((k, x) => k + x.importe, 0), 0),
-    0,
-  );
-  const total = cuenta.cobros.reduce((n, s) => n + s.resumen.total, 0);
-  const cobrado = cuenta.cobros.reduce((n, s) => n + s.resumen.cobrado, 0);
   const mensuales = cuenta.cobros.filter((s) => s.cobro.mensual);
   const terminados = cuenta.cobros.filter((s) => !s.cobro.mensual && s.resumen.terminado);
   const enMarcha = cuenta.cobros.filter((s) => !s.cobro.mensual && !s.resumen.terminado);
@@ -382,43 +453,7 @@ function ClienteCobros({ cuenta }: { cuenta: CuentaCliente }) {
         </div>
       </header>
 
-      {!sinNada && (
-        <section className={`tarjeta heroe-cliente-cobros ${cuenta.retrasado ? 'con-retraso' : cuenta.pendiente ? '' : 'al-dia'}`}>
-          <AnilloCobro cobrado={cobrado} total={total} retrasado={cuenta.retrasado} tam={92} />
-          <div className="heroe-cliente-cifras">
-            {cuenta.pendiente > 0 ? (
-              <>
-                <span className="heroe-cliente-etiqueta">Os debe</span>
-                <b className={cuenta.retrasado ? 'peligro-texto' : ''}>{formatoEuros(cuenta.pendiente)}</b>
-                {cuenta.retrasado > 0 && <span className="peligro-texto heroe-cliente-retraso">{formatoEuros(cuenta.retrasado)} con retraso</span>}
-              </>
-            ) : (
-              <>
-                <span className="heroe-cliente-etiqueta">Hasta hoy</span>
-                <b className="ok-texto">
-                  <Icono nombre="check" tam={24} /> Al día
-                </b>
-              </>
-            )}
-          </div>
-          <div className="heroe-cliente-datos">
-            {cuenta.cuota > 0 && (
-              <span>
-                <Icono nombre="calendario" tam={16} /> <b>{formatoEuros(cuenta.cuota)}</b> al mes
-              </span>
-            )}
-            <span>
-              <Icono nombre="check" tam={16} /> <b>{formatoEuros(cobradoAnio)}</b> cobrado en {anio}
-            </span>
-            {cuenta.siguiente && (
-              <span>
-                <Icono nombre="euro" tam={16} /> Siguiente: <b>{formatoEuros(cuenta.siguiente.importe)}</b> ·{' '}
-                {cuenta.siguiente.fecha === hoy ? 'hoy' : diaConMes(cuenta.siguiente.fecha).toLowerCase()}
-              </span>
-            )}
-          </div>
-        </section>
-      )}
+      {!sinNada && <HeroeCliente cuenta={cuenta} />}
 
       {sinPrecio && (
         <p className="aviso-suave">
