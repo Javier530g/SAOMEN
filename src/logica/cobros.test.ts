@@ -11,11 +11,15 @@ import {
   centimosDeTexto,
   claveCliente,
   claveDeCobro,
+  comoGuardado,
   clientesDeCobros,
+  aniosDeCuotas,
   conCuotas,
+  conImporteDelMes,
   conPlazo,
   cuotaEn,
   cuotaFinal,
+  cuotasDelAnio,
   cuotasPorRevisar,
   deClave,
   desmarcarCobrado,
@@ -24,6 +28,8 @@ import {
   fechaCuota,
   formatoEuros,
   marcarCobrado,
+  mesConImportePropio,
+  noSeCobra,
   nombrePlazo,
   pendienteDe,
   plazosDe,
@@ -289,6 +295,52 @@ describe('cuotas mensuales', () => {
     expect(sobra).toBe(0);
     expect(c.plazos.map((p) => p.id)).toEqual(['mes-2026-10', 'mes-2026-11', 'mes-2026-12', 'mes-2027-01', 'mes-2027-02']);
   });
+
+  it('un mes que no se cobra no cuenta como deuda, y se puede volver a cobrar', () => {
+    const c = conImporteDelMes(mensual(), '2026-11', 0);
+    const nov = plazosDe(c, '2026-12').find((p) => p.id === 'mes-2026-11')!;
+    expect(noSeCobra(nov)).toBe(true);
+    expect(estadoPlazo(nov, '2026-12-15')).toBe('nada');
+    expect(mesConImportePropio(c, nov)).toBe(true);
+    expect(resumenCobro(c, '2026-12-15')).toMatchObject({ total: 60000, pendiente: 60000, retrasado: 60000 });
+    expect(totales([c], '2026-12-15').retrasado).toBe(60000);
+    // Un pago no va a parar al mes que no se cobra.
+    const { cobro: pagado } = registrarPago(c, 30000, '2026-12-15', null);
+    expect(pagado.plazos.find((p) => p.id === 'mes-2026-10')!.pagos).toHaveLength(1);
+    expect(pagado.plazos.find((p) => p.id === 'mes-2026-11')!.pagos).toHaveLength(0);
+    // Volver a cobrarlo: deja de guardarse.
+    expect(conImporteDelMes(c, '2026-11', 30000).plazos).toEqual([]);
+  });
+
+  it('otro importe un mes: no baja de lo cobrado y sobrevive a los cambios de precio', () => {
+    const pagado = marcarCobrado(mensual(), plazosDe(mensual(), '2026-10')[0], '2026-10-05');
+    expect(conImporteDelMes(pagado, '2026-10', 0).plazos[0].importe).toBe(30000);
+    const mitad = conImporteDelMes(mensual(), '2026-12', 15000);
+    expect(plazosDe(mitad, '2026-12').map((p) => p.importe)).toEqual([30000, 30000, 15000]);
+    // Sube la cuota: los meses normales cambian, el de la mitad y el que no se cobra no.
+    const conCero = conImporteDelMes(mitad, '2026-11', 0);
+    const subida = cambiarCuota(conCero, '2026-10', 32000);
+    expect(plazosDe(subida, '2026-12').map((p) => p.importe)).toEqual([32000, 0, 15000]);
+    // Cambiar el día de cobro tampoco lo pierde.
+    expect(plazosDe(conCuotas(conCero, conCero.tramos, 20), '2026-12').map((p) => `${p.fecha}:${p.importe}`)).toEqual([
+      '2026-10-20:30000',
+      '2026-11-20:0',
+      '2026-12-20:15000',
+    ]);
+    // Un mes sin cuota no se toca.
+    expect(conImporteDelMes(mensual(), '2026-09', 0)).toEqual(mensual());
+  });
+
+  it('las casillas de un año y los años que se pueden ver', () => {
+    const c = conImporteDelMes(mensual(), '2026-11', 0);
+    const casillas = cuotasDelAnio(c, 2026);
+    expect(casillas).toHaveLength(12);
+    expect(casillas.filter((x) => x.plazo).map((x) => x.mes)).toEqual(['2026-10', '2026-11', '2026-12']);
+    expect(cuotasDelAnio(c, 2027).every((x) => x.plazo)).toBe(true);
+    expect(aniosDeCuotas(c, '2026-12-15')).toEqual([2026, 2027]);
+    expect(aniosDeCuotas(mensual({ tramos: [{ desde: '2025-03', cuota: 100 }, { desde: '2026-02', cuota: 0 }] }), '2026-12-15')).toEqual([2025, 2026]);
+    expect(aniosDeCuotas(mensual({ tramos: [] }), '2026-12-15')).toEqual([2026]);
+  });
 });
 
 describe('cuotas de los planes', () => {
@@ -399,6 +451,14 @@ describe('clientes', () => {
 });
 
 describe('cobros de proyectos', () => {
+  it('lo cambiado con la fecha de la entrega se guarda con su fecha de siempre', () => {
+    const guardado = cobro({ plazos: [plazo('a', '2026-12-01', 500), plazo('b', '2027-01-15', 500, 0, true)] });
+    const { vivos } = resolverCobros([guardado], () => ({ nombre: 'Web', estado: 'en-curso', entrega: '2026-12-20' }));
+    const { cobro: pagado } = registrarPago(vivos[0], 100000, '2026-12-20', null);
+    const vuelta = comoGuardado(guardado, pagado);
+    expect(vuelta.plazos.map((p) => `${p.id}:${p.fecha}:${p.pagos.length}`)).toEqual(['a:2026-12-01:1', 'b:2027-01-15:1']);
+  });
+
   const c = cobro({ id: 'proyecto-p1', origen: 'proyecto', refId: 'p1', plazos: [plazo('a', '2026-11-01', 600), plazo('b', '2026-12-20', 600, 0, true)] });
 
   it('los de propuestas son presupuestos; lo de «al entregar» va con la entrega', () => {

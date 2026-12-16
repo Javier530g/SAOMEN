@@ -79,9 +79,13 @@ export const pendienteDe = (p: Plazo) => Math.max(0, p.importe - cobradoDe(p));
 export const estaCobrado = (p: Plazo) => pendienteDe(p) === 0;
 export const sumaImportes = (ps: Plazo[]) => ps.reduce((n, p) => n + p.importe, 0);
 
-export type EstadoPlazo = 'cobrado' | 'retrasado' | 'hoy' | 'pendiente';
+/** Una cuota de un mes que se ha decidido no cobrar (0 € y nada pagado). */
+export const noSeCobra = (p: Plazo) => p.importe === 0 && p.pagos.length === 0;
+
+export type EstadoPlazo = 'nada' | 'cobrado' | 'retrasado' | 'hoy' | 'pendiente';
 
 export function estadoPlazo(p: Plazo, hoy: FechaISO): EstadoPlazo {
+  if (noSeCobra(p)) return 'nada';
   if (estaCobrado(p)) return 'cobrado';
   if (p.fecha < hoy) return 'retrasado';
   return p.fecha === hoy ? 'hoy' : 'pendiente';
@@ -141,17 +145,68 @@ export function cambiarCuota(c: Cobro, desde: Mes, cuota: number): Cobro {
 /**
  * El cobro mensual con otros precios o con otro día de cobro: las cuotas ya
  * apuntadas pasan a valer lo nuevo y a vencer el día nuevo (lo pagado se
- * queda; si no llega, falta la diferencia). Un mes que deja de cobrarse y
- * tenía algo pagado se queda en lo pagado, para que no salga como deuda.
+ * queda; si no llega, falta la diferencia). Un mes con su propio importe
+ * (que no se cobra, o se cobra otra cantidad) se queda como está. Un mes que
+ * deja de cobrarse y tenía algo pagado se queda en lo pagado, para que no
+ * salga como deuda.
  */
 export function conCuotas(c: Cobro, tramos: TramoCuota[], dia: number): Cobro {
   let res: Cobro = { ...c, tramos: tramos.slice().sort((a, b) => a.desde.localeCompare(b.desde)), dia };
   for (const p of c.plazos) {
     const m = mesDeCuota(p.id);
     if (!m) continue;
+    const antes = cuotaEn(c, m);
     const cuota = cuotaEn(res, m);
-    res = conPlazo(res, { ...p, importe: cuota > 0 ? cuota : Math.min(p.importe, cobradoDe(p)), fecha: fechaCuota(m, dia) });
+    const propio = antes > 0 && p.importe !== antes;
+    const importe = cuota > 0 ? (propio ? p.importe : cuota) : Math.min(p.importe, cobradoDe(p));
+    res = conPlazo(res, { ...p, importe, fecha: fechaCuota(m, dia) });
   }
+  return res;
+}
+
+/** ¿Ese mes tiene un importe distinto de su cuota (o no se cobra)? */
+export function mesConImportePropio(c: Cobro, p: Plazo): boolean {
+  const m = mesDeCuota(p.id);
+  if (!c.mensual || !m) return false;
+  const cuota = cuotaEn(c, m);
+  return cuota > 0 && p.importe !== cuota;
+}
+
+/**
+ * La cuota de un mes con otro importe: 0 = ese mes no se cobra; con el de la
+ * cuota vuelve a ser un mes normal. Nunca baja de lo que ya se ha cobrado.
+ */
+export function conImporteDelMes(c: Cobro, mes: Mes, importe: number): Cobro {
+  if (!c.mensual || cuotaEn(c, mes) <= 0) return c;
+  const p = plazosDe(c, mes).find((x) => x.id === idCuota(mes)) ?? cuotaVacia(c, mes);
+  return conPlazo(c, { ...p, importe: Math.max(Math.round(importe), cobradoDe(p)) });
+}
+
+/** Un mes del año de un cobro mensual: su cuota, o null si ese mes no tiene (aún no había empezado, o ya no se cobraba). */
+export interface CasillaMes {
+  mes: Mes;
+  plazo: Plazo | null;
+}
+
+/** Los doce meses de un año de un cobro mensual. */
+export function cuotasDelAnio(c: Cobro, anio: number): CasillaMes[] {
+  const porMes = new Map(plazosDe(c, `${anio}-12`).map((p) => [mesDeCuota(p.id), p]));
+  return Array.from({ length: 12 }, (_, i) => {
+    const mes = `${anio}-${String(i + 1).padStart(2, '0')}`;
+    return { mes, plazo: porMes.get(mes) ?? null };
+  });
+}
+
+/** Años que se pueden ver de un cobro mensual: desde que empezó hasta el que viene (o hasta que dejó de cobrarse). */
+export function aniosDeCuotas(c: Cobro, hoy: FechaISO): number[] {
+  const anioHoy = Number(hoy.slice(0, 4));
+  const meses = [...c.tramos.map((t) => t.desde), ...c.plazos.map((p) => mesDeCuota(p.id)).filter((m): m is Mes => !!m)];
+  if (!meses.length) return [anioHoy];
+  const primero = Number(meses.reduce((a, b) => (b < a ? b : a)).slice(0, 4));
+  const sigue = cuotaFinal(c) > 0;
+  const ultimo = sigue ? anioHoy + 1 : Math.max(anioHoy, Number(meses.reduce((a, b) => (b > a ? b : a)).slice(0, 4)));
+  const res: number[] = [];
+  for (let a = Math.min(primero, anioHoy); a <= ultimo; a++) res.push(a);
   return res;
 }
 
@@ -191,6 +246,21 @@ export function conPlazo(c: Cobro, p: Plazo): Cobro {
     if (p.pagos.length === 0 && !p.facturado && p.importe === vacia.importe && p.fecha === vacia.fecha) return { ...c, plazos: otros };
   }
   return { ...c, plazos: [...otros, p].sort(porFecha) };
+}
+
+/**
+ * Un cobro cambiado tal y como se veía (lo de «al entregar» con la fecha de
+ * la entrega del proyecto) de vuelta a como se guarda: esas fechas no se
+ * guardan, salen de la entrega.
+ */
+export function comoGuardado(guardado: Cobro, cambiado: Cobro): Cobro {
+  if (guardado.mensual) return cambiado;
+  const antes = new Map(guardado.plazos.map((p) => [p.id, p]));
+  const plazos = cambiado.plazos.map((p) => {
+    const a = antes.get(p.id);
+    return a && p.alEntregar ? { ...p, fecha: a.fecha } : p;
+  });
+  return { ...cambiado, plazos: plazos.sort(porFecha) };
 }
 
 /** Marca un plazo como cobrado entero: apunta un pago con lo que faltaba. */
