@@ -1,25 +1,11 @@
-import { useMemo, useState, type FormEvent } from 'react';
-import type { Cobro, FechaISO, Id, Mes, Pago, Plazo, TramoCuota } from '../modelo/tipos';
-import { useDatos } from '../estado/DatosProvider';
-import { Modal } from '../componentes/Modal';
-import { Campo, NumeroPasos, TextoAuto } from '../componentes/comunes';
+import { useMemo } from 'react';
+import type { FechaISO, Id, Mes, Pago, Plazo, TramoCuota } from '../modelo/tipos';
+import { NumeroPasos } from '../componentes/comunes';
 import { Icono } from '../componentes/Icono';
-import { conTecladoFisico } from '../componentes/useMedia';
 import { hoyISO, mesActual, nombreMesCapital, sumarMeses, partesFecha, diasDelMes } from '../logica/fechas';
 import { nuevoId } from '../logica/util';
-import {
-  ajustarTotal,
-  centimosDeTexto,
-  cobroPuntual,
-  conCuotas,
-  formatoEuros,
-  repartir,
-  sumaPagos,
-  textoDeCentimos,
-  type ClienteCobro,
-} from '../logica/cobros';
+import { ajustarTotal, centimosDeTexto, formatoEuros, repartir, sumaPagos, textoDeCentimos } from '../logica/cobros';
 import { diaConMes } from '../web/comunesWeb';
-import { useCobros } from './EstadoCobros';
 
 // ---------- Precio y plazos (cobros sueltos, proyectos y packs) ----------
 
@@ -321,9 +307,9 @@ export interface FilaTramo {
   cuota: string;
 }
 
-const tramosAFilas = (tramos: TramoCuota[]): FilaTramo[] => tramos.map((t) => ({ id: nuevoId(), desde: t.desde, cuota: textoDeCentimos(t.cuota) }));
+export const tramosAFilas = (tramos: TramoCuota[]): FilaTramo[] => tramos.map((t) => ({ id: nuevoId(), desde: t.desde, cuota: textoDeCentimos(t.cuota) }));
 
-function validarTramos(filas: FilaTramo[]): { tramos: TramoCuota[] | null; error: string | null } {
+export function validarTramos(filas: FilaTramo[]): { tramos: TramoCuota[] | null; error: string | null } {
   const tramos: TramoCuota[] = [];
   for (const f of filas) {
     const cuota = centimosDeTexto(f.cuota);
@@ -343,7 +329,7 @@ function mesesTramo(filas: FilaTramo[]): Mes[] {
   return res;
 }
 
-function EditorTramos({ filas, onCambiar }: { filas: FilaTramo[]; onCambiar: (f: FilaTramo[]) => void }) {
+export function EditorTramos({ filas, onCambiar }: { filas: FilaTramo[]; onCambiar: (f: FilaTramo[]) => void }) {
   const meses = useMemo(() => mesesTramo(filas), [filas]);
   const ordenadas = filas.slice().sort((a, b) => a.desde.localeCompare(b.desde));
   return (
@@ -395,163 +381,5 @@ function EditorTramos({ filas, onCambiar }: { filas: FilaTramo[]; onCambiar: (f:
       </ul>
       <p className="tenue pequeno">Lo que ya se ha cobrado no se toca. Con 0 €, desde ese mes no se cobra.</p>
     </div>
-  );
-}
-
-// ---------- Formulario de un cobro ----------
-
-type Tipo = 'puntual' | 'mensual';
-
-/**
- * Nuevo cobro (suelto, a mano) o cambiar uno: los plazos y su precio, o la
- * cuota mensual. Los de un proyecto, un pack o un plan no cambian de cliente
- * ni de concepto (salen de ahí). Cerrar no guarda nada.
- */
-export function FormularioCobro({
-  cobro,
-  cliente,
-  onCerrar,
-  onCreado,
-}: {
-  /** El que se cambia (el guardado, no el que se ve). Sin él, uno nuevo. */
-  cobro?: Cobro;
-  /** Para uno nuevo: el cliente ya elegido. */
-  cliente?: ClienteCobro;
-  onCerrar: () => void;
-  onCreado?: (id: Id) => void;
-}) {
-  const { datos, acciones } = useDatos();
-  const c = useCobros();
-  const esNuevo = !cobro;
-  const [clave, setClave] = useState(cliente?.clave ?? (cobro ? c.claveDe(cobro) : ''));
-  const [concepto, setConcepto] = useState(cobro?.concepto ?? '');
-  const [tipo, setTipo] = useState<Tipo>(cobro?.mensual ? 'mensual' : 'puntual');
-  const [precio, setPrecio] = useState<EstadoPrecio>(() => estadoPrecioInicial(cobro && !cobro.mensual ? cobro.plazos : [], cobro?.origen === 'proyecto' ? 'mitad' : 'unico'));
-  const [filasTramo, setFilasTramo] = useState<FilaTramo[]>(() =>
-    cobro?.mensual ? tramosAFilas(cobro.tramos) : [{ id: nuevoId(), desde: mesActual(), cuota: '' }],
-  );
-  const [dia, setDia] = useState(cobro?.dia ?? 1);
-  const [notas, setNotas] = useState(cobro?.notas ?? '');
-
-  const proyecto = cobro?.origen === 'proyecto' ? datos.proyectos.find((p) => p.id === cobro.refId) : undefined;
-  const entrega = proyecto ? (datos.fechasWeb.filter((f) => f.proyectoId === proyecto.id && f.tipo === 'entrega').sort((a, b) => a.fecha.localeCompare(b.fecha)).find((f) => !f.hecho)?.fecha ?? null) : null;
-  const manual = !cobro || cobro.origen === 'manual';
-  const conPagos = !!cobro?.plazos.some((p) => p.pagos.length > 0);
-  const elegido = c.porClave.get(clave);
-  const opciones = c.clientes.filter((x) => x.activo || x.clave === clave);
-
-  const vPrecio = tipo === 'puntual' ? validarPrecio(precio, entrega) : null;
-  const vTramos = tipo === 'mensual' ? validarTramos(filasTramo) : null;
-  const error =
-    (esNuevo && !elegido && 'Elige un cliente.') ||
-    (manual && !concepto.trim() && 'Escribe qué se cobra.') ||
-    (vPrecio && (vPrecio.error || (!vPrecio.plazos && 'Ponle precio.'))) ||
-    (vTramos && (vTramos.error || (esNuevo && !vTramos.tramos?.some((t) => t.cuota > 0) && 'Ponle la cuota.'))) ||
-    null;
-
-  function guardar(e: FormEvent) {
-    e.preventDefault();
-    if (error) return;
-    const base: Cobro =
-      cobro ??
-      cobroPuntual(
-        {
-          id: nuevoId(),
-          parte: elegido!.redesId ? 'redes' : 'web',
-          clienteId: (elegido!.redesId ?? elegido!.webId)!,
-          origen: 'manual',
-          refId: null,
-          concepto: '',
-        },
-        [],
-      );
-    const comun = { ...base, concepto: manual ? concepto.trim() : base.concepto, notas };
-    const guardado: Cobro =
-      tipo === 'mensual'
-        ? conCuotas({ ...comun, mensual: true, plazos: base.mensual ? base.plazos : [] }, vTramos!.tramos!, dia)
-        : { ...comun, mensual: false, plazos: vPrecio!.plazos!, tramos: [] };
-    acciones.guardarCobro(guardado);
-    onCerrar();
-    if (esNuevo) onCreado?.(guardado.id);
-  }
-
-  const titulo = esNuevo ? 'Nuevo cobro' : cobro.origen === 'plan' ? `Cuota de ${c.clienteDe(cobro)?.nombre ?? 'redes'}` : `Cobro: ${c.concepto(cobro)}`;
-
-  return (
-    <Modal
-      abierto
-      titulo={titulo}
-      onCerrar={onCerrar}
-      ancho={600}
-      pie={
-        <>
-          {error && <span className="pie-error">{error}</span>}
-          <button className="boton" onClick={onCerrar}>
-            Cancelar
-          </button>
-          <button className="boton boton-primario" form="form-cobro" type="submit" disabled={!!error}>
-            {esNuevo ? 'Crear cobro' : 'Guardar'}
-          </button>
-        </>
-      }
-    >
-      <form id="form-cobro" className="formulario" onSubmit={guardar}>
-        {esNuevo ? (
-          <Campo etiqueta="Cliente *">
-            <select value={clave} onChange={(e) => setClave(e.target.value)} autoFocus={conTecladoFisico() && !cliente}>
-              {!clave && <option value="">Elige un cliente</option>}
-              {opciones.map((x) => (
-                <option key={x.clave} value={x.clave}>
-                  {x.nombre}
-                  {x.redesId && x.webId ? ' (redes y web)' : x.webId ? ' (web)' : ''}
-                </option>
-              ))}
-            </select>
-          </Campo>
-        ) : (
-          <p className="campo-completo tenue">
-            {c.clienteDe(cobro)?.nombre}
-            {!manual && ` · sale de ${cobro.origen === 'plan' ? 'su plan de redes' : cobro.origen === 'proyecto' ? 'el proyecto' : 'el pack de horas'}`}
-          </p>
-        )}
-        {manual && (
-          <Campo etiqueta="Qué se cobra *">
-            <input value={concepto} onChange={(e) => setConcepto(e.target.value)} placeholder="Sesión de fotos, campaña, mantenimiento web…" />
-          </Campo>
-        )}
-        {manual && (
-          <div className="campo campo-completo">
-            <span className="campo-etiqueta">Se cobra</span>
-            <div className="segmentado">
-              <button type="button" className={tipo === 'puntual' ? 'activo' : ''} disabled={conPagos && cobro?.mensual} onClick={() => setTipo('puntual')}>
-                Una vez o en plazos
-              </button>
-              <button type="button" className={tipo === 'mensual' ? 'activo' : ''} disabled={conPagos && !cobro?.mensual} onClick={() => setTipo('mensual')}>
-                Cada mes
-              </button>
-            </div>
-          </div>
-        )}
-        {tipo === 'puntual' ? (
-          <EditorPrecio valor={precio} onCambiar={setPrecio} conEntrega={!!proyecto} entrega={entrega} etiqueta={manual ? 'Importe *' : 'Precio *'} />
-        ) : (
-          <>
-            <EditorTramos filas={filasTramo} onCambiar={setFilasTramo} />
-            <Campo etiqueta="Día de cobro" ayuda="Si el mes es más corto, el último día">
-              <select value={dia} onChange={(e) => setDia(Number(e.target.value))}>
-                {Array.from({ length: 31 }, (_, i) => i + 1).map((d) => (
-                  <option key={d} value={d}>
-                    Día {d}
-                  </option>
-                ))}
-              </select>
-            </Campo>
-          </>
-        )}
-        <Campo etiqueta="Notas" ancho="completo">
-          <TextoAuto value={notas} onChange={(e) => setNotas(e.target.value)} placeholder="Lo que haga falta recordar (sin datos bancarios)" />
-        </Campo>
-      </form>
-    </Modal>
   );
 }

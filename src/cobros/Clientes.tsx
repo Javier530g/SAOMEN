@@ -23,7 +23,7 @@ import { Monograma } from '../web/visual';
 import { useCobros } from './EstadoCobros';
 import { AnilloCobro, colorCliente } from './comunes';
 import { HojaPlazo } from './HojaPlazo';
-import { NuevoCobro, TiposCobro, type TipoCobro } from './NuevoCobro';
+import { EditarCobro, NuevoCobro, TiposCobro, type TipoCobro } from './NuevoCobro';
 import { BarraPlazos, CalendarioCuotas, LeyendaCuotas, RachaMeses, TiraPlazos } from './visual';
 
 interface CuentaCliente {
@@ -186,6 +186,7 @@ function DetalleEnLista({ cuenta, onNuevo }: { cuenta: CuentaCliente; onNuevo: (
   const ir = useIr();
   const c = useCobros();
   const [abierto, setAbierto] = useState<{ cobroId: string; plazoId: string } | null>(null);
+  const [editando, setEditando] = useState<Cobro | null>(null);
   const hoy = hoyISO();
   const mes = mesActual();
   const mensuales = cuenta.cobros.filter((s) => s.cobro.mensual && (cuotaFinal(s.cobro) > 0 || s.resumen.pendiente > 0));
@@ -196,11 +197,14 @@ function DetalleEnLista({ cuenta, onNuevo }: { cuenta: CuentaCliente; onNuevo: (
     <div className="detalle-cliente-cobro">
       {mensuales.map((s) => (
         <div key={s.cobro.id} className="detalle-cliente-bloque">
-          <div className="detalle-cliente-bloque-titulo">
-            <b>{c.concepto(s.cobro)}</b>
-            <span className="tenue">
-              {formatoEuros(cuotaEn(s.cobro, mes) || cuotaFinal(s.cobro))} al mes · {cuandoCuota(s.cobro, mes)}
-            </span>
+          <div className="detalle-cliente-bloque-arriba">
+            <div className="detalle-cliente-bloque-titulo">
+              <b>{c.concepto(s.cobro)}</b>
+              <span className="tenue">
+                {formatoEuros(cuotaEn(s.cobro, mes) || cuotaFinal(s.cobro))} al mes · {cuandoCuota(s.cobro, mes)}
+              </span>
+            </div>
+            <BotonEditar cobro={s.cobro} concepto={c.concepto(s.cobro)} onEditar={setEditando} />
           </div>
           <CalendarioCuotas cobro={s.cobro} hoy={hoy} onAbrir={(p) => setAbierto({ cobroId: s.cobro.id, plazoId: p.id })} />
         </div>
@@ -208,11 +212,14 @@ function DetalleEnLista({ cuenta, onNuevo }: { cuenta: CuentaCliente; onNuevo: (
       {mensuales.length > 0 && <LeyendaCuotas />}
       {enMarcha.map((s) => (
         <div key={s.cobro.id} className="detalle-cliente-bloque">
-          <div className="detalle-cliente-bloque-titulo">
-            <b>{c.concepto(s.cobro)}</b>
-            <span className="tenue">
-              {etiquetaCobro(s.cobro)} · {formatoEuros(s.cobro.plazos.reduce((n, p) => n + p.importe, 0))}
-            </span>
+          <div className="detalle-cliente-bloque-arriba">
+            <div className="detalle-cliente-bloque-titulo">
+              <b>{c.concepto(s.cobro)}</b>
+              <span className="tenue">
+                {etiquetaCobro(s.cobro)} · {formatoEuros(s.cobro.plazos.reduce((n, p) => n + p.importe, 0))}
+              </span>
+            </div>
+            <BotonEditar cobro={s.cobro} concepto={c.concepto(s.cobro)} onEditar={setEditando} />
           </div>
           <TiraPlazos cobro={s.cobro} hoy={hoy} onAbrir={(p) => setAbierto({ cobroId: s.cobro.id, plazoId: p.id })} />
         </div>
@@ -232,8 +239,25 @@ function DetalleEnLista({ cuenta, onNuevo }: { cuenta: CuentaCliente; onNuevo: (
         </button>
       </div>
       {abierto && <HojaPlazo cobroId={abierto.cobroId} plazoId={abierto.plazoId} conEnlace onCerrar={() => setAbierto(null)} />}
+      {editando && <EditarGuardado id={editando.id} onCerrar={() => setEditando(null)} />}
     </div>
   );
+}
+
+/** El lápiz de un cobro, para cambiarlo sin entrar en su ficha. */
+function BotonEditar({ cobro, concepto, onEditar }: { cobro: Cobro; concepto: string; onEditar: (c: Cobro) => void }) {
+  return (
+    <button className="boton-icono boton-editar-cobro" onClick={() => onEditar(cobro)} aria-label={`Editar «${concepto}»`} title="Editar">
+      <Icono nombre="editar" tam={18} />
+    </button>
+  );
+}
+
+/** Editar un cobro a partir de su id: siempre el guardado (no el que se ve, con las fechas de entrega puestas). */
+function EditarGuardado({ id, onCerrar }: { id: string; onCerrar: () => void }) {
+  const { datos } = useDatos();
+  const cobro = datos.cobros.find((x) => x.id === id);
+  return cobro ? <EditarCobro cobro={cobro} onCerrar={onCerrar} /> : null;
 }
 
 /** En la tarjeta de un cliente: sus últimos meses (cuotas) o los plazos de lo que tiene a medias. */
@@ -278,6 +302,7 @@ function ClienteCobros({ cuenta }: { cuenta: CuentaCliente }) {
   const [nuevo, setNuevo] = useState<TipoCobro | 'elegir' | null>(null);
   const [abierto, setAbierto] = useState<{ cobroId: string; plazoId: string; presupuesto: boolean } | null>(null);
   const [verTerminados, setVerTerminados] = useState(false);
+  const [editando, setEditando] = useState<Cobro | null>(null);
   const hoy = hoyISO();
   const mes = mesActual();
   const { cliente } = cuenta;
@@ -305,24 +330,26 @@ function ClienteCobros({ cuenta }: { cuenta: CuentaCliente }) {
     const totalCobro = cobro.plazos.reduce((n, p) => n + p.importe, 0);
     return (
       <section key={cobro.id} className={`tarjeta tarjeta-plazos ${resumen.retrasado > 0 && !presupuesto ? 'con-retraso' : ''}`}>
-        <button className="tarjeta-cuota-cabecera" onClick={() => ir(`/cobros/${cobro.id}`)}>
-          <span className="tarjeta-cobro-icono">
-            <Icono nombre={ICONO_ORIGEN[cobro.origen]} tam={20} />
-          </span>
-          <span className="tarjeta-cobro-nombre">
-            <b>{c.concepto(cobro)}</b>
-            <span className="tenue">{presupuesto ? 'Presupuesto: aún es una propuesta' : etiquetaCobro(cobro)}</span>
-          </span>
-          <span className="tarjeta-cobro-total">
-            <b>{formatoEuros(totalCobro)}</b>
-            {!presupuesto && (
-              <span className={resumen.retrasado ? 'peligro-texto' : resumen.pendiente ? 'tenue' : 'ok-texto'}>
-                {resumen.retrasado ? `${formatoEuros(resumen.retrasado)} con retraso` : resumen.pendiente ? `faltan ${formatoEuros(resumen.pendiente)}` : 'todo cobrado'}
-              </span>
-            )}
-          </span>
-          <Icono nombre="der" tam={16} className="tenue" />
-        </button>
+        <div className="tarjeta-cuota-arriba">
+          <button className="tarjeta-cuota-cabecera" onClick={() => ir(`/cobros/${cobro.id}`)}>
+            <span className="tarjeta-cobro-icono">
+              <Icono nombre={ICONO_ORIGEN[cobro.origen]} tam={20} />
+            </span>
+            <span className="tarjeta-cobro-nombre">
+              <b>{c.concepto(cobro)}</b>
+              <span className="tenue">{presupuesto ? 'Presupuesto: aún es una propuesta' : etiquetaCobro(cobro)}</span>
+            </span>
+            <span className="tarjeta-cobro-total">
+              <b>{formatoEuros(totalCobro)}</b>
+              {!presupuesto && (
+                <span className={resumen.retrasado ? 'peligro-texto' : resumen.pendiente ? 'tenue' : 'ok-texto'}>
+                  {resumen.retrasado ? `${formatoEuros(resumen.retrasado)} con retraso` : resumen.pendiente ? `faltan ${formatoEuros(resumen.pendiente)}` : 'todo cobrado'}
+                </span>
+              )}
+            </span>
+          </button>
+          <BotonEditar cobro={cobro} concepto={c.concepto(cobro)} onEditar={setEditando} />
+        </div>
         <TiraPlazos cobro={cobro} hoy={hoy} presupuesto={presupuesto} onAbrir={abrir(cobro, presupuesto)} />
       </section>
     );
@@ -408,22 +435,24 @@ function ClienteCobros({ cuenta }: { cuenta: CuentaCliente }) {
           <div className="lista-cuotas">
             {mensuales.map((s) => (
               <section key={s.cobro.id} className={`tarjeta tarjeta-cuota ${s.resumen.retrasado ? 'con-retraso' : ''}`}>
-                <button className="tarjeta-cuota-cabecera" onClick={() => ir(`/cobros/${s.cobro.id}`)}>
-                  <span className="tarjeta-cobro-icono">
-                    <Icono nombre={ICONO_ORIGEN[s.cobro.origen]} tam={20} />
-                  </span>
-                  <span className="tarjeta-cobro-nombre">
-                    <b>{c.concepto(s.cobro)}</b>
-                    <span className="tenue">
-                      {etiquetaCobro(s.cobro)} · {cuandoCuota(s.cobro, mes)}
+                <div className="tarjeta-cuota-arriba">
+                  <button className="tarjeta-cuota-cabecera" onClick={() => ir(`/cobros/${s.cobro.id}`)}>
+                    <span className="tarjeta-cobro-icono">
+                      <Icono nombre={ICONO_ORIGEN[s.cobro.origen]} tam={20} />
                     </span>
-                  </span>
-                  <span className="tarjeta-cobro-total">
-                    <b>{formatoEuros(cuotaEn(s.cobro, mes) || cuotaFinal(s.cobro))}</b>
-                    <span className="tenue">al mes</span>
-                  </span>
-                  <Icono nombre="der" tam={16} className="tenue" />
-                </button>
+                    <span className="tarjeta-cobro-nombre">
+                      <b>{c.concepto(s.cobro)}</b>
+                      <span className="tenue">
+                        {etiquetaCobro(s.cobro)} · {cuandoCuota(s.cobro, mes)}
+                      </span>
+                    </span>
+                    <span className="tarjeta-cobro-total">
+                      <b>{formatoEuros(cuotaEn(s.cobro, mes) || cuotaFinal(s.cobro))}</b>
+                      <span className="tenue">al mes</span>
+                    </span>
+                  </button>
+                  <BotonEditar cobro={s.cobro} concepto={c.concepto(s.cobro)} onEditar={setEditando} />
+                </div>
                 <CalendarioCuotas cobro={s.cobro} hoy={hoy} onAbrir={abrir(s.cobro)} />
               </section>
             ))}
@@ -462,6 +491,7 @@ function ClienteCobros({ cuenta }: { cuenta: CuentaCliente }) {
       )}
 
       {nuevo && <NuevoCobro cliente={cliente} tipo={nuevo === 'elegir' ? undefined : nuevo} onCerrar={() => setNuevo(null)} />}
+      {editando && <EditarGuardado id={editando.id} onCerrar={() => setEditando(null)} />}
       {abierto && (
         <HojaPlazo cobroId={abierto.cobroId} plazoId={abierto.plazoId} presupuesto={abierto.presupuesto} onCerrar={() => setAbierto(null)} />
       )}

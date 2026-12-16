@@ -180,6 +180,13 @@ button.fila-pago { cursor: pointer; }
 .fila-pago-importe b { color: var(--cobrado); font-variant-numeric: tabular-nums; white-space: nowrap; }
 .fila-pago-importe .tenue { font-size: 0.78rem; white-space: nowrap; }
 .fila-pago > .boton-icono { flex: none; }
+.fila-pago-cambiar { flex: none; display: inline-flex; align-items: center; gap: 4px; color: var(--marca); font-size: 0.82rem; font-weight: 650; }
+button.fila-pago:disabled { cursor: default; opacity: 0.5; }
+.cambiar-pago { border-style: solid; border-color: var(--marca); }
+.nuevo-pago-hueco { flex: 1; }
+.pasar-de-mes select { width: 100%; }
+.origen-cobro-editar .tenue { display: block; margin-top: 2px; }
+.avisos-editar-cobro { display: flex; flex-direction: column; gap: 8px; }
 
 /* ---------- Clientes ---------- */
 
@@ -303,7 +310,7 @@ button.fila-pago { cursor: pointer; }
 .nuevo-pago { display: flex; flex-direction: column; gap: 10px; padding: 12px; border: 1px dashed var(--borde-fuerte); border-radius: var(--radio); }
 .nuevo-pago-fila { display: flex; flex-wrap: wrap; gap: 8px; }
 .nuevo-pago-fila > * { flex: 1 1 140px; }
-.nuevo-pago-botones { display: flex; justify-content: flex-end; gap: 8px; }
+.nuevo-pago-botones { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; }
 
 .reparto-pago ul { display: flex; flex-direction: column; margin: 0; padding: 4px 12px; border-radius: var(--radio); background: var(--superficie-2); list-style: none; }
 .reparto-pago li { display: flex; justify-content: space-between; gap: 12px; padding: 6px 0; font-size: 0.9rem; }
@@ -691,6 +698,11 @@ button.casilla-mes:active { transform: scale(0.93); }
   text-align: left;
   cursor: pointer;
 }
+.tarjeta-cuota-arriba { display: flex; align-items: center; gap: 6px; min-width: 0; }
+.tarjeta-cuota-arriba > .tarjeta-cuota-cabecera { flex: 1; }
+.boton-icono.boton-editar-cobro { width: 38px; height: 38px; margin-right: -4px; background: var(--superficie-2); }
+.detalle-cliente-bloque-arriba { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.detalle-cliente-bloque-arriba > .detalle-cliente-bloque-titulo { flex: 1; min-width: 0; }
 .tarjeta-cobro-total .peligro-texto, .tarjeta-cobro-total .ok-texto { font-size: 0.75rem; font-weight: 600; white-space: nowrap; }
 .rejilla-plazos { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 440px), 1fr)); gap: 12px; }
 .vacio-cobros-cliente { display: flex; flex-direction: column; gap: 10px; margin-top: 8px; }
@@ -787,3 +799,10 @@ button.casilla-mes:active { transform: scale(0.93); }
 .seccion-cobros-cabecera > h2 { white-space: nowrap; }
 /* Clientes de Cobros: tarjetas algo más anchas para que quepan el nombre, lo que deben y la flecha. */
 .rejilla-tarjetas:has(> .tarjeta-cliente-cobro) { grid-template-columns: repeat(auto-fill, minmax(min(100%, 340px), 1fr)); }
+
+/* La ficha de un cobro en el móvil: el nombre entero arriba y los botones, con su texto, debajo. */
+@media (max-width: 719px) {
+  .pantalla-cobro .cabecera-acciones { order: 3; width: 100%; gap: 8px; flex-wrap: nowrap; }
+  .pantalla-cobro .cabecera-acciones > .boton { flex: 1; }
+  .pantalla-cobro .cabecera-acciones .texto-boton { display: inline; }
+}

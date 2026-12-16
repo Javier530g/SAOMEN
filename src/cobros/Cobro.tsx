@@ -29,8 +29,8 @@ import {
 import { Monograma } from '../web/visual';
 import { useCobros } from './EstadoCobros';
 import { AnilloCobro, ChipsMetodo, colorCliente, textoPlazo } from './comunes';
-import { FormularioCobro } from './Formularios';
 import { HojaPlazo } from './HojaPlazo';
+import { EditarCobro } from './NuevoCobro';
 import { CalendarioCuotas, LeyendaCuotas, TiraPlazos } from './visual';
 
 /** Un cobro: cuánto se ha cobrado, sus plazos o cuotas y apuntar pagos. */
@@ -114,18 +114,22 @@ function DetalleCobro({ visto, guardado, presupuesto }: { visto: Cobro; guardado
           </span>
         </div>
         <div className="cabecera-acciones">
+          <button className="boton" onClick={() => setEditando(true)} aria-label="Editar el cobro" title="Editar el cobro">
+            <Icono nombre="editar" /> <span className="texto-boton">Editar</span>
+          </button>
           {!presupuesto && !r.terminado && (
             <button className="boton boton-primario" onClick={() => setPagando(true)}>
               <Icono nombre="euro" /> <span className="texto-boton">Apuntar pago</span>
             </button>
           )}
-          <Menu
-            opciones={[
-              { texto: visto.mensual ? 'Editar cuota' : 'Editar precio y plazos', icono: 'editar', alPulsar: () => setEditando(true) },
-              ...origen,
-              ...(visto.origen === 'manual' ? [{ texto: 'Eliminar', icono: 'papelera' as const, peligro: true, alPulsar: eliminar }] : []),
-            ]}
-          />
+          {(origen.length > 0 || visto.origen === 'manual') && (
+            <Menu
+              opciones={[
+                ...origen,
+                ...(visto.origen === 'manual' ? [{ texto: 'Eliminar', icono: 'papelera' as const, peligro: true, alPulsar: eliminar }] : []),
+              ]}
+            />
+          )}
         </div>
       </header>
 
@@ -242,7 +246,7 @@ function DetalleCobro({ visto, guardado, presupuesto }: { visto: Cobro; guardado
         </section>
       )}
 
-      {editando && <FormularioCobro cobro={guardado} onCerrar={() => setEditando(false)} />}
+      {editando && <EditarCobro cobro={guardado} onCerrar={() => setEditando(false)} />}
       {pagando && <ApuntarPago cobro={visto} guardado={guardado} onCerrar={() => setPagando(false)} />}
       {cambiandoCuota && <CambiarCuota cobro={guardado} onCerrar={() => setCambiandoCuota(false)} />}
       {plazoAbierto && <HojaPlazo cobroId={guardado.id} plazoId={plazoAbierto} presupuesto={presupuesto} onCerrar={() => setPlazoAbierto(null)} />}

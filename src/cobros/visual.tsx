@@ -55,7 +55,7 @@ export function cuandoCorto(p: Plazo, hoy: FechaISO): string {
   return diaConMes(p.fecha);
 }
 
-const ICONO_ESTADO: Record<EstadoVisual, 'check' | 'alerta' | 'euro' | 'cerrar' | 'reloj'> = {
+export const ICONO_ESTADO: Record<EstadoVisual, 'check' | 'alerta' | 'euro' | 'cerrar' | 'reloj'> = {
   cobrado: 'check',
   parcial: 'reloj',
   retrasado: 'alerta',
