@@ -37,6 +37,7 @@ import { EstadoCobrosProvider } from './cobros/EstadoCobros';
 import { PantallaCobros } from './cobros/Resumen';
 import { PantallaClientesCobros, PantallaClienteCobros } from './cobros/Clientes';
 import { PantallaCobro } from './cobros/Cobro';
+import { PantallaPagos } from './cobros/Pagos';
 
 type Pestana = { a: string; texto: string; icono: NombreIcono };
 
@@ -61,6 +62,7 @@ const NAV: Record<Zona, Pestana[]> = {
   cobros: [
     { a: '/cobros', texto: 'Resumen', icono: 'hoy' },
     { a: '/cobros/clientes', texto: 'Clientes', icono: 'clientes' },
+    { a: '/cobros/pagos', texto: 'Pagos', icono: 'euro' },
     { a: '/notas', texto: 'Notas', icono: 'notas' },
     { a: '/ajustes', texto: 'Ajustes', icono: 'ajustes' },
   ],
@@ -138,6 +140,7 @@ export default function App() {
                 <Route path="/cobros/meses" element={<Navigate to="/cobros" replace />} />
                 <Route path="/cobros/clientes" element={<PantallaClientesCobros />} />
                 <Route path="/cobros/clientes/:clave" element={<PantallaClienteCobros />} />
+                <Route path="/cobros/pagos" element={<PantallaPagos />} />
                 <Route path="/cobros/:id" element={<PantallaCobro />} />
                 <Route path="*" element={<Navigate to="/" replace />} />
               </Routes>

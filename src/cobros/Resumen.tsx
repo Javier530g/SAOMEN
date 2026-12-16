@@ -26,7 +26,7 @@ import { BarraCobro, GraficoCobros, useMarcarPlazo } from './comunes';
 import { csvCobros } from './exportar';
 import { HojaPlazo } from './HojaPlazo';
 import { NuevoCobro } from './NuevoCobro';
-import { BaldosaPlazo, PildoraPago } from './visual';
+import { BaldosaPlazo } from './visual';
 
 /** Cuántos meses se ven en el gráfico: los 6 anteriores, este y los 5 siguientes. */
 const ATRAS = 6;
@@ -78,16 +78,6 @@ export function PantallaCobros() {
             : true,
     )
     .sort((a, b) => ORDEN[estadoPlazo(a.plazo, hoy)] - ORDEN[estadoPlazo(b.plazo, hoy)] || a.plazo.fecha.localeCompare(b.plazo.fecha));
-  // Los últimos pagos que han llegado, del más nuevo al más viejo.
-  const ultimos = useMemo(
-    () =>
-      todosLosPlazos(c.vivos, mes)
-        .flatMap((i) => i.plazo.pagos.map((pago, n) => ({ i, pago, n })))
-        .sort((a, b) => b.pago.fecha.localeCompare(a.pago.fecha))
-        .slice(0, 6),
-    [c.vivos, mes],
-  );
-
   const baldosa = (i: ItemPlazo) => (
     <BaldosaPlazo
       key={`${i.cobro.id}-${i.plazo.id}`}
@@ -258,17 +248,6 @@ export function PantallaCobros() {
               </p>
             )}
           </section>
-
-          {ultimos.length > 0 && (
-            <section className="seccion-baldosas">
-              <h2 className="titulo-baldosas">Lo último que ha llegado</h2>
-              <div className="rejilla-pildoras">
-                {ultimos.map(({ i, pago, n }) => (
-                  <PildoraPago key={`${i.cobro.id}-${i.plazo.id}-${n}`} pago={pago} cliente={c.clienteDe(i.cobro)} concepto={c.concepto(i.cobro)} onAbrir={() => ir(`/cobros/${i.cobro.id}`)} />
-                ))}
-              </div>
-            </section>
-          )}
         </>
       )}
 

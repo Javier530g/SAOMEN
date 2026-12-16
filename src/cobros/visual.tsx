@@ -17,7 +17,7 @@ import {
 } from '../logica/cobros';
 import { diaConMes } from '../web/comunesWeb';
 import { Monograma } from '../web/visual';
-import { colorCliente, ETIQUETA_METODO, mesCorto } from './comunes';
+import { colorCliente, mesCorto } from './comunes';
 
 /**
  * Cobros en grande: fichas cuadradas, el calendario de las cuotas y la tira
@@ -289,26 +289,5 @@ export function RachaMeses({ cobros, hoy, atras = 5, adelante = 1 }: { cobros: C
         </span>
       ))}
     </span>
-  );
-}
-
-// ---------- Pagos que han llegado ----------
-
-/** Un pago que ha llegado, en pequeño: quién, cuánto y cuándo. */
-export function PildoraPago({ pago, cliente, concepto, onAbrir }: { pago: Pago; cliente?: ClienteCobro; concepto: string; onAbrir: () => void }) {
-  return (
-    <button className="pildora-pago" onClick={onAbrir} style={colorCliente(cliente)}>
-      <Monograma cliente={cliente} tam={34} />
-      <span className="pildora-pago-textos">
-        <b>+{formatoEuros(pago.importe)}</b>
-        <span>
-          {cliente?.nombre ?? 'Cliente borrado'} · {concepto}
-        </span>
-        <span className="tenue">
-          {diaConMes(pago.fecha)}
-          {pago.metodo && ` · ${ETIQUETA_METODO[pago.metodo]}`}
-        </span>
-      </span>
-    </button>
   );
 }

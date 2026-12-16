@@ -613,36 +613,51 @@ button.casilla-mes:active { transform: scale(0.93); }
 .racha-mes.ec-nada .racha-mes-cuadro { border-style: dashed; background: repeating-linear-gradient(-45deg, transparent 0 2px, var(--borde-fuerte) 2px 3.5px); }
 .bloque-cobro .racha-meses { margin-top: 8px; }
 
-/* ---------- Pagos que han llegado ---------- */
+/* ---------- Pagos: todo lo que ha llegado ---------- */
 
-.rejilla-pildoras { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 8px; }
-.pildora-pago {
+.cifras-web.cifras-pagos { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.barra-pagos > .buscador { flex: 1 1 220px; }
+.grupo-pagos { display: flex; flex-direction: column; gap: 8px; scroll-margin-top: 80px; }
+.grupo-pagos-cabecera { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 2px 12px; padding: 0 4px; }
+.grupo-pagos-cabecera h2 { font-size: 1.15rem; white-space: nowrap; }
+.grupo-pagos-total { display: flex; align-items: baseline; gap: 8px; white-space: nowrap; }
+.grupo-pagos-total b { color: var(--cobrado); font-size: 1.15rem; font-variant-numeric: tabular-nums; }
+.grupo-pagos-total .tenue { font-size: 0.82rem; }
+.lista-pagos-llegados { display: flex; flex-direction: column; margin: 0; padding: 4px; list-style: none; }
+.lista-pagos-llegados > li + li { border-top: 1px solid var(--borde); }
+.pago-llegado {
   display: flex;
   align-items: center;
-  gap: 10px;
-  min-width: 0;
+  gap: 12px;
+  width: 100%;
+  min-height: 66px;
   padding: 10px 12px;
-  border: 1px solid var(--borde);
-  border-radius: 16px;
-  background: var(--superficie);
+  border: none;
+  border-radius: 12px;
+  background: none;
   color: inherit;
   font: inherit;
   text-align: left;
   cursor: pointer;
-  transition: transform 0.12s;
 }
-.pildora-pago:active { transform: scale(0.97); }
-@media (hover: hover) {
-  .pildora-pago:hover { background: var(--superficie-2); }
-}
-.pildora-pago-textos { min-width: 0; display: flex; flex-direction: column; }
-.pildora-pago-textos > * { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.pildora-pago-textos > b { color: var(--cobrado); font-size: 1.1rem; font-variant-numeric: tabular-nums; }
-.pildora-pago-textos > span { font-size: 0.78rem; }
+.pago-llegado:active { background: var(--superficie-2); }
+@media (hover: hover) { .pago-llegado:hover { background: var(--superficie-2); } }
+.pago-llegado-dia { flex: none; display: flex; flex-direction: column; align-items: center; width: 34px; line-height: 1.1; }
+.pago-llegado-dia b { font-size: 1.3rem; font-variant-numeric: tabular-nums; }
+.pago-llegado-dia span { color: var(--texto-3); font-size: 0.7rem; font-weight: 650; letter-spacing: 0.04em; text-transform: uppercase; }
+.pago-llegado-textos { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.pago-llegado-textos > * { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pago-llegado-textos .tenue { font-size: 0.85rem; }
+.pago-llegado-importe { flex: none; display: flex; flex-direction: column; align-items: flex-end; }
+.pago-llegado-importe b { color: var(--cobrado); font-size: 1.15rem; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.pago-llegado-importe .tenue { font-size: 0.78rem; }
 @media (max-width: 479px) {
-  .rejilla-pildoras { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .pildora-pago { flex-direction: column; align-items: flex-start; gap: 6px; }
-  .pildora-pago-textos { width: 100%; }
+  .pago-llegado { gap: 10px; padding-inline: 8px; }
+  .pago-llegado .monograma { width: 34px !important; height: 34px !important; font-size: 0.8rem !important; }
+}
+/* En los móviles más estrechos, sin el círculo: así cabe el nombre. */
+@media (max-width: 359px) {
+  .pago-llegado .monograma { display: none; }
 }
 
 /* ---------- Resumen: el mes elegido ---------- */
