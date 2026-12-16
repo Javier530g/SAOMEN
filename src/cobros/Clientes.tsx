@@ -25,7 +25,8 @@ import { Monograma } from '../web/visual';
 import { useCobros } from './EstadoCobros';
 import { AnilloCobro, colorCliente } from './comunes';
 import { HojaPlazo } from './HojaPlazo';
-import { EditarCobro, NuevoCobro, TiposCobro, type TipoCobro } from './NuevoCobro';
+import { EditarCobro } from './EditarCobro';
+import { CrearCobro, TiposCobro, type TipoNuevo } from './CrearCobro';
 import { BarraPlazos, CalendarioCuotas, LeyendaCuotas, RachaMeses, TiraPlazos } from './visual';
 
 interface CuentaCliente {
@@ -169,8 +170,8 @@ export function PantallaClientesCobros() {
       )}
 
       {enPanel && !esMovil && <PanelCliente cuenta={enPanel} onCerrar={() => setPanel(null)} onNuevo={() => setNuevo(enPanel.cliente)} />}
-      {nuevo === true && <NuevoCobro onCerrar={() => setNuevo(null)} onCreado={(id) => ir(`/cobros/${id}`)} />}
-      {nuevo && nuevo !== true && <NuevoCobro cliente={nuevo} onCerrar={() => setNuevo(null)} />}
+      {nuevo === true && <CrearCobro onCerrar={() => setNuevo(null)} onCreado={(id) => ir(`/cobros/${id}`)} />}
+      {nuevo && nuevo !== true && <CrearCobro cliente={nuevo} onCerrar={() => setNuevo(null)} />}
     </div>
   );
 }
@@ -377,7 +378,7 @@ function ClienteCobros({ cuenta }: { cuenta: CuentaCliente }) {
   const { datos } = useDatos();
   const ir = useIr();
   const c = useCobros();
-  const [nuevo, setNuevo] = useState<TipoCobro | 'elegir' | null>(null);
+  const [nuevo, setNuevo] = useState<TipoNuevo | 'elegir' | null>(null);
   const [abierto, setAbierto] = useState<{ cobroId: string; plazoId: string; presupuesto: boolean } | null>(null);
   const [verTerminados, setVerTerminados] = useState(false);
   const [editando, setEditando] = useState<Cobro | null>(null);
@@ -525,7 +526,7 @@ function ClienteCobros({ cuenta }: { cuenta: CuentaCliente }) {
         </section>
       )}
 
-      {nuevo && <NuevoCobro cliente={cliente} tipo={nuevo === 'elegir' ? undefined : nuevo} onCerrar={() => setNuevo(null)} />}
+      {nuevo && <CrearCobro cliente={cliente} tipo={nuevo === 'elegir' ? undefined : nuevo} onCerrar={() => setNuevo(null)} />}
       {editando && <EditarGuardado id={editando.id} onCerrar={() => setEditando(null)} />}
       {abierto && (
         <HojaPlazo cobroId={abierto.cobroId} plazoId={abierto.plazoId} presupuesto={abierto.presupuesto} onCerrar={() => setAbierto(null)} />

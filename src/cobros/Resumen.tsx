@@ -25,7 +25,7 @@ import { useCobros, useRevisarCuotas } from './EstadoCobros';
 import { BarraCobro, GraficoCobros, useMarcarPlazo } from './comunes';
 import { csvCobros } from './exportar';
 import { HojaPlazo } from './HojaPlazo';
-import { NuevoCobro } from './NuevoCobro';
+import { CrearCobro } from './CrearCobro';
 import { BorrarPruebas } from './BorrarPruebas';
 import { BaldosaPlazo } from './visual';
 
@@ -258,7 +258,7 @@ export function PantallaCobros() {
       )}
 
       {borrar && <BorrarPruebas onCerrar={() => setBorrar(false)} />}
-      {nuevo && <NuevoCobro onCerrar={() => setNuevo(false)} onCreado={(id) => ir(`/cobros/${id}`)} />}
+      {nuevo && <CrearCobro onCerrar={() => setNuevo(false)} onCreado={(id) => ir(`/cobros/${id}`)} />}
       {abierto && <HojaPlazo cobroId={abierto.cobroId} plazoId={abierto.plazoId} conEnlace onCerrar={() => setAbierto(null)} />}
     </div>
   );

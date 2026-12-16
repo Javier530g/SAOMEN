@@ -1,4 +1,4 @@
-import { useMemo } from 'react';
+import { useMemo, type ReactElement } from 'react';
 import type { FechaISO, Id, Mes, Pago, Plazo, TramoCuota } from '../modelo/tipos';
 import { NumeroPasos } from '../componentes/comunes';
 import { Icono } from '../componentes/Icono';
@@ -6,6 +6,7 @@ import { hoyISO, mesActual, nombreMesCapital, sumarMeses, partesFecha, diasDelMe
 import { nuevoId } from '../logica/util';
 import { ajustarTotal, centimosDeTexto, formatoEuros, repartir, sumaPagos, textoDeCentimos } from '../logica/cobros';
 import { diaConMes } from '../web/comunesWeb';
+import { DibujoEntrega, DibujoIguales, DibujoMedida, DibujoMitadEntrega, DibujoUnPago } from './dibujos';
 
 // ---------- Precio y plazos (cobros sueltos, proyectos y packs) ----------
 
@@ -113,10 +114,141 @@ export function validarPrecio(e: EstadoPrecio, entrega: FechaISO | null): { plaz
   return { plazos, error: null };
 }
 
+/** Las formas de cobrar un precio, con su dibujo. */
+const FORMAS: Record<Forma, { texto: string; ayuda: string; Dibujo: () => ReactElement }> = {
+  mitad: { texto: 'Mitad y mitad', ayuda: 'al empezar y al entregar', Dibujo: DibujoMitadEntrega },
+  entrega: { texto: 'Al entregar', ayuda: 'todo junto, al final', Dibujo: DibujoEntrega },
+  unico: { texto: 'Un pago', ayuda: 'todo de una vez', Dibujo: DibujoUnPago },
+  plazos: { texto: 'En plazos', ayuda: 'iguales, uno cada mes', Dibujo: DibujoIguales },
+  medida: { texto: 'A medida', ayuda: 'tú pones cada pago', Dibujo: DibujoMedida },
+};
+
+/** Elegir cómo se cobra: tarjetas pequeñas, cada una con su dibujo. */
+export function FormasPago({ formas, valor, onCambiar }: { formas: Forma[]; valor: Forma | null; onCambiar: (f: Forma) => void }) {
+  return (
+    <div className="formas-pago" role="radiogroup" aria-label="Cómo se cobra">
+      {formas.map((f) => {
+        const { texto, ayuda, Dibujo } = FORMAS[f];
+        return (
+          <button key={f} type="button" role="radio" aria-checked={valor === f} className={`forma-pago ${valor === f ? 'activo' : ''}`} onClick={() => onCambiar(f)}>
+            <Dibujo />
+            <b>{texto}</b>
+            <span>{ayuda}</span>
+          </button>
+        );
+      })}
+    </div>
+  );
+}
+
+/** Cómo quedan los plazos (sin tocar): una ficha por pago, con su importe y su día. */
+export function VistaPrecio({ filas, entrega }: { filas: FilaEditable[]; entrega: FechaISO | null }) {
+  return (
+    <div className="tira-plazos-pasos vista-precio">
+      {filas.map((f, i) => (
+        <span key={f.id} className="paso-plazo ec-pendiente">
+          <span className="paso-plazo-cabeza">
+            <span className="paso-plazo-icono">
+              <Icono nombre={f.alEntregar ? 'entrega' : 'euro'} tam={13} />
+            </span>
+            {filas.length > 1 ? `Plazo ${i + 1}` : f.alEntregar ? 'Al entregar' : 'Pago único'}
+          </span>
+          <b>{formatoEuros(centimosDeTexto(f.importe) ?? 0)}</b>
+          <span className="paso-plazo-cuando">{f.alEntregar ? (entrega ? `Al entregar · ${diaConMes(entrega)}` : 'Al entregar') : diaConMes(f.fecha)}</span>
+        </span>
+      ))}
+    </div>
+  );
+}
+
+/** Cada plazo a mano: su día y su importe (y, en proyectos, si va al entregar). */
+export function FilasPlazos({
+  valor: e,
+  onCambiar,
+  conEntrega = false,
+  entrega = null,
+}: {
+  valor: EstadoPrecio;
+  onCambiar: (e: EstadoPrecio) => void;
+  conEntrega?: boolean;
+  entrega?: FechaISO | null;
+}) {
+  const total = centimosDeTexto(e.total);
+  const suma = e.filas.reduce((n, f) => n + (centimosDeTexto(f.importe) ?? 0), 0);
+  const cambiarFila = (id: Id, cambios: Partial<FilaEditable>) => onCambiar({ ...e, filas: e.filas.map((f) => (f.id === id ? { ...f, ...cambios } : f)) });
+  const ajustar = () => {
+    if (total === null) return;
+    const { plazos } = ajustarTotal(e.filas.map(aPlazo), total);
+    const importes = new Map(plazos.map((p) => [p.id, p.importe]));
+    onCambiar({ ...e, filas: e.filas.map((f) => ({ ...f, importe: textoDeCentimos(importes.get(f.id) ?? 0) })) });
+  };
+  return (
+    <ul className="lista-filas-plazo">
+      {e.filas.map((f, i) => {
+        const cobrado = sumaPagos(f.pagos);
+        return (
+          <li key={f.id} className="fila-editar-plazo">
+            <span className="fila-editar-plazo-n">{i + 1}</span>
+            {conEntrega && (
+              <label className="interruptor interruptor-pequeno">
+                <input type="checkbox" checked={f.alEntregar} onChange={(ev) => cambiarFila(f.id, { alEntregar: ev.target.checked, fecha: ev.target.checked && entrega ? entrega : f.fecha })} />
+                <span>Al entregar</span>
+              </label>
+            )}
+            {f.alEntregar && entrega ? (
+              <span className="tenue pequeno fila-editar-plazo-fecha">{diaConMes(entrega)}</span>
+            ) : (
+              <input type="date" aria-label={`Fecha del plazo ${i + 1}`} value={f.fecha} onChange={(ev) => ev.target.value && cambiarFila(f.id, { fecha: ev.target.value })} />
+            )}
+            <div className="entrada-euros entrada-euros-pequena">
+              <input inputMode="decimal" aria-label={`Importe del plazo ${i + 1}`} value={f.importe} onChange={(ev) => cambiarFila(f.id, { importe: ev.target.value })} />
+              <span>€</span>
+            </div>
+            {cobrado > 0 ? (
+              <span className="fila-editar-plazo-cobrado" title="Lo que ya se ha cobrado de este plazo">
+                {formatoEuros(cobrado)} cobrado
+              </span>
+            ) : (
+              <button type="button" className="boton-icono" aria-label={`Quitar el plazo ${i + 1}`} onClick={() => onCambiar({ ...e, filas: e.filas.filter((x) => x.id !== f.id) })}>
+                <Icono nombre="cerrar" tam={16} />
+              </button>
+            )}
+          </li>
+        );
+      })}
+      <li className="fila-editar-plazo-pie">
+        <button
+          type="button"
+          className="boton boton-suave boton-pequeno"
+          onClick={() => {
+            const ultima = e.filas.at(-1);
+            const falta = total !== null ? Math.max(0, total - suma) : 0;
+            onCambiar({ ...e, filas: [...e.filas, fila(ultima ? fechaMasMeses(ultima.fecha, 1) : hoyISO(), falta)] });
+          }}
+        >
+          <Icono nombre="mas" tam={16} /> Añadir un pago
+        </button>
+        {total !== null && suma !== total && (
+          <>
+            <span className="peligro-texto pequeno">
+              Suman {formatoEuros(suma)} de {formatoEuros(total)}
+            </span>
+            {e.filas.length > 0 && (
+              <button type="button" className="boton boton-pequeno" onClick={ajustar}>
+                Cuadrar con el último
+              </button>
+            )}
+          </>
+        )}
+      </li>
+    </ul>
+  );
+}
+
 /**
  * El precio y cómo se cobra. Mientras no se haya cobrado nada, se elige la
- * forma (un pago, al entregar, mitad y mitad, en plazos) y los plazos se
- * calculan solos; «A mano» deja cambiar cada uno.
+ * forma (un pago, al entregar, mitad y mitad, en plazos), cada una con su
+ * dibujo, y los plazos se calculan solos; «A medida» deja cambiar cada uno.
  */
 export function EditorPrecio({
   valor,
@@ -136,39 +268,17 @@ export function EditorPrecio({
   etiqueta?: string;
   /** En un pago que ya está cobrado: la fecha es la del pago (no puede ser después de hoy). */
   fechaPagada?: boolean;
-  /** Sin la lista de cómo quedan los plazos (quien lo usa ya los enseña). */
+  /** Sin las fichas de cómo quedan los plazos (quien lo usa ya los enseña). */
   sinVista?: boolean;
 }) {
   const e = valor;
   const conPagos = hayPagos(e);
   const total = centimosDeTexto(e.total);
   const generadas = e.forma === 'medida' || conPagos ? e.filas : generar(e, entrega);
-  const suma = generadas.reduce((n, f) => n + (centimosDeTexto(f.importe) ?? 0), 0);
-  const formas: [Forma, string][] = conEntrega
-    ? [
-        ['mitad', 'Mitad y mitad'],
-        ['entrega', 'Al entregar'],
-        ['unico', 'Un pago'],
-        ['plazos', 'En plazos'],
-        ['medida', 'A mano'],
-      ]
-    : [
-        ['unico', 'Un pago'],
-        ['plazos', 'En plazos'],
-        ['medida', 'A mano'],
-      ];
-
-  const cambiarForma = (forma: Forma) => {
-    // Al pasar a mano se parte de lo que se estaba viendo.
-    onCambiar({ ...e, forma, filas: forma === 'medida' ? generadas : e.filas });
-  };
-  const cambiarFila = (id: Id, cambios: Partial<FilaEditable>) => onCambiar({ ...e, filas: e.filas.map((f) => (f.id === id ? { ...f, ...cambios } : f)) });
-  const ajustar = () => {
-    if (total === null) return;
-    const { plazos } = ajustarTotal(e.filas.map(aPlazo), total);
-    const importes = new Map(plazos.map((p) => [p.id, p.importe]));
-    onCambiar({ ...e, filas: e.filas.map((f) => ({ ...f, importe: textoDeCentimos(importes.get(f.id) ?? 0) })) });
-  };
+  const formas: Forma[] = conEntrega ? ['mitad', 'entrega', 'unico', 'plazos', 'medida'] : ['unico', 'plazos', 'medida'];
+  // Al pasar a medida se parte de lo que se estaba viendo.
+  const cambiarForma = (forma: Forma) => onCambiar({ ...e, forma, filas: forma === 'medida' ? generadas : e.filas });
+  const notaEntrega = e.forma !== 'unico' && e.forma !== 'medida' && generadas.some((f) => f.alEntregar) && !entrega;
 
   return (
     <div className="editor-precio campo-completo">
@@ -176,7 +286,7 @@ export function EditorPrecio({
         <label className="campo-etiqueta" htmlFor="precio-total">
           {etiqueta}
         </label>
-        <div className="entrada-euros">
+        <div className="entrada-euros entrada-euros-grande">
           <input id="precio-total" inputMode="decimal" value={e.total} onChange={(ev) => onCambiar({ ...e, total: ev.target.value })} placeholder="0" />
           <span>€</span>
         </div>
@@ -187,14 +297,11 @@ export function EditorPrecio({
       {(e.total.trim() || conPagos) && (
         <>
           {conPagos ? (
-            <p className="tenue pequeno">Ya se ha cobrado algo: los plazos se cambian a mano (lo cobrado no se toca).</p>
+            <p className="tenue pequeno">Ya se ha cobrado algo: los pagos se cambian uno a uno (lo cobrado no se toca).</p>
           ) : (
-            <div className="chips-filtro" role="radiogroup" aria-label="Cómo se cobra">
-              {formas.map(([f, texto]) => (
-                <button key={f} type="button" role="radio" aria-checked={e.forma === f} className={`chip-filtro ${e.forma === f ? 'activo' : ''}`} onClick={() => cambiarForma(f)}>
-                  {texto}
-                </button>
-              ))}
+            <div className="campo campo-formas">
+              <span className="campo-etiqueta">¿Cómo lo pagan?</span>
+              <FormasPago formas={formas} valor={e.forma} onCambiar={cambiarForma} />
             </div>
           )}
 
@@ -202,7 +309,7 @@ export function EditorPrecio({
             <div className="editor-precio-opciones">
               {e.forma !== 'entrega' && (
                 <label className="campo-linea">
-                  <span>{e.forma === 'unico' ? (fechaPagada ? 'Qué día os lo pagaron' : 'Cuándo toca cobrarlo') : e.forma === 'mitad' ? 'Primera mitad' : 'Primer plazo'}</span>
+                  <span>{e.forma === 'unico' ? (fechaPagada ? 'Qué día os lo pagaron' : 'Cuándo toca cobrarlo') : e.forma === 'mitad' ? 'Primera mitad, el' : 'Primer plazo, el'}</span>
                   <input
                     type="date"
                     value={e.inicio}
@@ -211,106 +318,19 @@ export function EditorPrecio({
                   />
                 </label>
               )}
-              {e.forma === 'plazos' && <NumeroPasos etiqueta="Plazos" valor={e.n} min={2} max={24} onCambiar={(n) => onCambiar({ ...e, n })} />}
+              {e.forma === 'plazos' && <NumeroPasos etiqueta="plazos, uno cada mes" valor={e.n} min={2} max={24} onCambiar={(n) => onCambiar({ ...e, n })} />}
             </div>
           )}
 
           {e.forma === 'medida' || conPagos ? (
-            <ul className="lista-filas-plazo">
-              {e.filas.map((f, i) => {
-                const cobrado = sumaPagos(f.pagos);
-                return (
-                  <li key={f.id} className="fila-editar-plazo">
-                    <span className="fila-editar-plazo-n">{i + 1}</span>
-                    {conEntrega && (
-                      <label className="interruptor interruptor-pequeno">
-                        <input type="checkbox" checked={f.alEntregar} onChange={(ev) => cambiarFila(f.id, { alEntregar: ev.target.checked, fecha: ev.target.checked && entrega ? entrega : f.fecha })} />
-                        <span>Al entregar</span>
-                      </label>
-                    )}
-                    {f.alEntregar && entrega ? (
-                      <span className="tenue pequeno fila-editar-plazo-fecha">{diaConMes(entrega)}</span>
-                    ) : (
-                      <input
-                        type="date"
-                        aria-label={`Fecha del plazo ${i + 1}`}
-                        value={f.fecha}
-                        onChange={(ev) => ev.target.value && cambiarFila(f.id, { fecha: ev.target.value })}
-                      />
-                    )}
-                    <div className="entrada-euros entrada-euros-pequena">
-                      <input inputMode="decimal" aria-label={`Importe del plazo ${i + 1}`} value={f.importe} onChange={(ev) => cambiarFila(f.id, { importe: ev.target.value })} />
-                      <span>€</span>
-                    </div>
-                    {cobrado > 0 ? (
-                      <span className="fila-editar-plazo-cobrado" title="Lo que ya se ha cobrado de este plazo">
-                        {formatoEuros(cobrado)} cobrado
-                      </span>
-                    ) : (
-                      <button
-                        type="button"
-                        className="boton-icono"
-                        aria-label={`Quitar el plazo ${i + 1}`}
-                        onClick={() => onCambiar({ ...e, filas: e.filas.filter((x) => x.id !== f.id) })}
-                      >
-                        <Icono nombre="cerrar" tam={16} />
-                      </button>
-                    )}
-                  </li>
-                );
-              })}
-              <li className="fila-editar-plazo-pie">
-                <button
-                  type="button"
-                  className="boton boton-suave boton-pequeno"
-                  onClick={() => {
-                    const ultima = e.filas.at(-1);
-                    const falta = total !== null ? Math.max(0, total - suma) : 0;
-                    onCambiar({ ...e, filas: [...e.filas, fila(ultima ? fechaMasMeses(ultima.fecha, 1) : hoyISO(), falta)] });
-                  }}
-                >
-                  <Icono nombre="mas" tam={16} /> Añadir plazo
-                </button>
-                {total !== null && suma !== total && (
-                  <>
-                    <span className="peligro-texto pequeno">
-                      Suman {formatoEuros(suma)} de {formatoEuros(total)}
-                    </span>
-                    {e.filas.length > 0 && (
-                      <button type="button" className="boton boton-pequeno" onClick={ajustar}>
-                        Cuadrar con el último plazo
-                      </button>
-                    )}
-                  </>
-                )}
-              </li>
-            </ul>
-          ) : sinVista ? (
-            e.forma !== 'unico' &&
-            generadas.some((f) => f.alEntregar) &&
-            !entrega && (
-              <p className="tenue pequeno">
-                Aún no tiene fecha de entrega: mientras tanto cuenta el {diaConMes(fechaMasMeses(e.inicio, 1)).toLowerCase()}. Al ponerle fecha de entrega, se mueve sola.
-              </p>
-            )
+            <FilasPlazos valor={e} onCambiar={onCambiar} conEntrega={conEntrega} entrega={entrega} />
           ) : (
-            total !== null &&
-            total > 0 && (
-              <ul className="vista-plazos">
-                {generadas.map((f, i) => (
-                  <li key={f.id}>
-                    <span className="tenue">{generadas.length > 1 ? `Plazo ${i + 1}` : 'Pago'}</span>
-                    <span>{f.alEntregar ? (entrega ? `Al entregar · ${diaConMes(entrega)}` : 'Al entregar') : diaConMes(f.fecha)}</span>
-                    <b>{formatoEuros(centimosDeTexto(f.importe) ?? 0)}</b>
-                  </li>
-                ))}
-                {e.forma !== 'unico' && generadas.some((f) => f.alEntregar) && !entrega && (
-                  <li className="tenue pequeno vista-plazos-nota">
-                    Aún no tiene fecha de entrega: mientras tanto cuenta el {diaConMes(fechaMasMeses(e.inicio, 1)).toLowerCase()}. Al ponerle fecha de entrega, se mueve sola.
-                  </li>
-                )}
-              </ul>
-            )
+            !sinVista && total !== null && total > 0 && <VistaPrecio filas={generadas} entrega={entrega} />
+          )}
+          {notaEntrega && (
+            <p className="tenue pequeno">
+              Aún no tiene fecha de entrega: mientras tanto cuenta el {diaConMes(fechaMasMeses(e.inicio, 1)).toLowerCase()}. Al ponerle fecha de entrega, se mueve sola.
+            </p>
           )}
         </>
       )}

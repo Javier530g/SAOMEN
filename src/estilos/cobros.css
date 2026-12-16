@@ -795,37 +795,6 @@ button.casilla-mes:active { transform: scale(0.93); }
 
 .elegir-tipo-cobro { display: flex; flex-direction: column; gap: 14px; }
 .elegir-tipo-pregunta { font-size: 1.05rem; font-weight: 650; }
-.tipos-cobro { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
-.tipo-cobro {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 6px;
-  min-width: 0;
-  padding: 16px 14px;
-  border: 1.5px solid var(--borde);
-  border-radius: 18px;
-  background: var(--superficie);
-  color: inherit;
-  font: inherit;
-  text-align: left;
-  cursor: pointer;
-  transition: transform 0.15s ease-out, border-color 0.15s, box-shadow 0.15s ease-out;
-}
-.tipo-cobro:active { transform: scale(0.97); }
-@media (hover: hover) {
-  .tipo-cobro:hover { border-color: var(--marca); box-shadow: var(--sombra-alta); transform: translateY(-2px); }
-}
-.tipo-cobro > b { font-size: 1.15rem; }
-.tipo-cobro > span:last-child { color: var(--texto-2); font-size: 0.85rem; line-height: 1.35; }
-.dibujo-mensual { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 4px; width: 100%; margin-bottom: 8px; }
-.dibujo-mes { aspect-ratio: 1; border: 1.5px solid var(--borde-fuerte); border-radius: 6px; }
-.dibujo-mes.ec-cobrado { border-color: transparent; background: var(--cobrado); }
-.dibujo-mes.ec-hoy { border-color: var(--marca); background: var(--marca-suave); }
-.dibujo-puntual { display: flex; gap: 4px; width: 100%; height: 14px; margin: 6px 0 12px; }
-.dibujo-puntual > span { flex-basis: 0; border-radius: 99px; background: var(--falta); }
-.dibujo-puntual > .ec-cobrado { background: var(--cobrado); }
-.dibujo-puntual > .ec-hoy { background: color-mix(in srgb, var(--marca) 50%, var(--falta)); }
 .entrada-euros-grande { max-width: 220px; }
 .entrada-euros-grande > input { min-height: 52px; font-size: 1.4rem; font-weight: 700; }
 .vista-cuotas { display: flex; flex-direction: column; gap: 10px; }
@@ -978,3 +947,347 @@ button.casilla-mes:active { transform: scale(0.93); }
 .opcion-borrar-textos > b { font-size: 1.02rem; }
 .opcion-borrar-textos > span { color: var(--texto-2); font-size: 0.86rem; line-height: 1.35; }
 .opcion-borrar-textos > .opcion-borrar-cuenta { margin-top: 4px; color: var(--texto); font-weight: 650; }
+
+/* ---------- Dibujos de las formas de cobrar ---------- */
+
+.dibujo-mensual { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 4px; width: 100%; }
+.dibujo-mes { aspect-ratio: 1; border: 1.5px solid var(--borde-fuerte); border-radius: 6px; }
+.dibujo-mes.ec-cobrado { border-color: transparent; background: var(--cobrado); }
+.dibujo-mes.ec-hoy { border-color: var(--marca); background: var(--marca-suave); }
+.dibujo-puntual { position: relative; display: flex; align-items: center; gap: 4px; width: 100%; height: 14px; }
+.dibujo-puntual > span:not(.dibujo-icono) { flex-basis: 0; align-self: stretch; border-radius: 99px; background: var(--falta); }
+.dibujo-puntual > .ec-cobrado { background: var(--cobrado) !important; }
+.dibujo-puntual > .ec-hoy { background: color-mix(in srgb, var(--marca) 50%, var(--falta)) !important; }
+.dibujo-puntual > .ec-vacio { border: 1.5px dashed var(--borde-fuerte); background: none !important; }
+.dibujo-puntual.con-icono { padding-right: 12px; }
+.dibujo-icono {
+  position: absolute;
+  top: 50%;
+  right: 0;
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  border: 2px solid var(--superficie);
+  border-radius: 50%;
+  background: var(--superficie-2);
+  color: var(--texto-2);
+  transform: translateY(-50%);
+}
+.dibujo-icono-entrega { background: var(--marca); color: #fff; }
+.dibujo-icono-check { background: var(--cobrado); color: var(--sobre-cobrado); }
+.dibujo-icono-reloj { background: var(--superficie-2); color: var(--texto-2); }
+
+/* ---------- Elegir cómo se cobra (tres tarjetas) ---------- */
+
+.tipos-cobro { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr)); gap: 10px; }
+.tipo-cobro {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  min-width: 0;
+  min-height: 84px;
+  padding: 14px 14px 14px 16px;
+  border: 1.5px solid var(--borde);
+  border-radius: 18px;
+  background: var(--superficie);
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: transform 0.15s ease-out, border-color 0.15s, box-shadow 0.15s ease-out;
+}
+.tipo-cobro:active { transform: scale(0.98); }
+@media (hover: hover) {
+  .tipo-cobro:hover { border-color: var(--marca); box-shadow: var(--sombra-alta); }
+}
+.tipo-cobro.activo { border-color: var(--marca); background: color-mix(in srgb, var(--marca) 6%, var(--superficie)); }
+.tipo-cobro-dibujo { flex: none; display: flex; align-items: center; width: 76px; }
+.tipo-cobro-texto { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
+.tipo-cobro-texto > b { font-size: 1.08rem; }
+.tipo-cobro-texto > span { color: var(--texto-2); font-size: 0.84rem; line-height: 1.35; }
+.tipo-cobro > svg { flex: none; color: var(--texto-3); }
+
+/* ---------- Formas de pagar un precio (tarjetitas con dibujo) ---------- */
+
+.formas-pago { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.formas-pago-2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+@media (min-width: 720px) {
+  .formas-pago:not(.formas-pago-2):has(> :nth-child(5)) { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+}
+.forma-pago {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  min-width: 0;
+  padding: 12px 10px 10px;
+  border: 1.5px solid var(--borde);
+  border-radius: 14px;
+  background: var(--superficie);
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: transform 0.15s ease-out, border-color 0.15s;
+}
+.forma-pago:active { transform: scale(0.97); }
+.forma-pago > .dibujo-puntual, .forma-pago > .dibujo-mensual { margin-bottom: 8px; }
+.forma-pago > .dibujo-puntual { height: 10px; }
+.forma-pago .dibujo-icono { width: 20px; height: 20px; }
+.forma-pago .dibujo-icono svg { width: 11px; height: 11px; }
+.forma-pago > .dibujo-mensual { gap: 3px; }
+.forma-pago > .dibujo-mensual > .dibujo-mes { border-radius: 4px; }
+.forma-pago > b { font-size: 0.9rem; line-height: 1.2; }
+.forma-pago > span:last-child { color: var(--texto-3); font-size: 0.74rem; line-height: 1.25; }
+.forma-pago.activo { border-color: var(--marca); background: color-mix(in srgb, var(--marca) 7%, var(--superficie)); box-shadow: inset 0 0 0 1px var(--marca); }
+.forma-pago.activo > b { color: var(--marca); }
+.vista-precio .paso-plazo { cursor: default; }
+.vista-precio .paso-plazo:active { transform: none; }
+
+/* ---------- Apartados con su pregunta ---------- */
+
+.paso-crear-campos { display: flex; flex-direction: column; gap: 22px; }
+.seccion-paso { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+.pregunta-secundaria { display: flex; align-items: center; gap: 8px; margin: 0; font-size: 0.98rem; font-weight: 650; }
+.pregunta-secundaria-icono { flex: none; display: grid; place-items: center; width: 26px; height: 26px; border-radius: 50%; background: var(--marca-suave); color: var(--marca); }
+.nota-paso { margin: 0; color: var(--texto-2); font-size: 0.86rem; line-height: 1.4; }
+.nota-paso-clara { padding: 10px 12px; border-radius: 12px; background: var(--superficie-2); }
+.nota-paso-clara b { color: var(--texto); }
+
+/* Elegir el mes: rejilla de 12 con el año arriba. */
+.elegir-mes-rejilla { display: flex; flex-direction: column; gap: 8px; max-width: 460px; }
+.elegir-mes-anio { display: flex; align-items: center; justify-content: space-between; }
+.elegir-mes-anio > b { font-size: 1.05rem; font-variant-numeric: tabular-nums; }
+.elegir-mes-anio > .boton-icono:disabled { opacity: 0.3; cursor: default; }
+.elegir-mes-meses { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
+@media (min-width: 720px) {
+  .elegir-mes-meses { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+}
+.elegir-mes-boton {
+  position: relative;
+  min-width: 0;
+  min-height: 44px;
+  border: 1.5px solid var(--borde);
+  border-radius: 12px;
+  background: var(--superficie);
+  color: var(--texto);
+  font: inherit;
+  font-weight: 600;
+  text-transform: capitalize;
+  cursor: pointer;
+}
+.elegir-mes-boton.pasado { color: var(--texto-2); font-weight: 500; }
+.elegir-mes-boton.actual::after { content: ''; position: absolute; bottom: 5px; left: 50%; width: 4px; height: 4px; margin-left: -2px; border-radius: 50%; background: var(--marca); }
+.elegir-mes-boton.activo { border-color: var(--marca); background: var(--marca); color: #fff; }
+.elegir-mes-boton.activo.actual::after { background: #fff; }
+.elegir-mes-boton:disabled { opacity: 0.3; cursor: default; }
+
+/* El día del mes: botones como los días de un calendario. */
+.chips-dia { align-items: center; }
+.chip-filtro.chip-dia { justify-content: center; min-width: 44px; min-height: 44px; padding: 0 10px; border-radius: 12px; font-variant-numeric: tabular-nums; }
+.chip-filtro.chip-dia-ultimo { padding: 0 14px; }
+.chips-dia-otro { width: auto; min-height: 44px; }
+
+.duracion-cobro { display: flex; flex-direction: column; align-items: flex-start; gap: 10px; }
+.duracion-cobro-texto { color: var(--texto-2); font-size: 0.86rem; }
+.duracion-cobro-texto b { color: var(--texto); }
+.duracion-cobro-texto::first-letter { text-transform: uppercase; }
+
+/* ---------- Crear un cobro, paso a paso ---------- */
+
+@media (min-width: 720px) {
+  .crear-cobro .modal-cuerpo { min-height: min(520px, 70vh); }
+}
+.paso-crear { display: flex; flex-direction: column; gap: 16px; }
+.paso-crear.entra-adelante { animation: paso-entra 0.24s cubic-bezier(0.2, 0.8, 0.2, 1); }
+.paso-crear.entra-atras { animation: paso-entra-atras 0.24s cubic-bezier(0.2, 0.8, 0.2, 1); }
+.progreso-crear { display: flex; gap: 5px; }
+.progreso-crear > span { flex: 1; height: 4px; border-radius: 99px; background: var(--borde); }
+.progreso-crear > .hecho { background: var(--marca); }
+.progreso-crear > .ahora { background: color-mix(in srgb, var(--marca) 55%, var(--borde)); }
+.pregunta-paso { margin: 2px 0 0; font-size: 1.45rem; line-height: 1.2; letter-spacing: -0.01em; }
+.pregunta-paso .tenue { font-size: 1rem; font-weight: 500; }
+.crear-cobro .modal-pie { flex-wrap: wrap; }
+.crear-cobro .modal-pie > .boton-grande { flex: 1 1 200px; max-width: 360px; margin-left: auto; }
+.crear-cobro .modal-pie > .pie-error { flex: 1 1 100%; text-align: right; }
+
+.elegir-cliente.activo { border-color: var(--marca); }
+.elegir-cliente > .monograma { flex: none; }
+
+.entrada-grande { min-height: 52px; font-size: 1.15rem !important; font-weight: 600; }
+.sugerencias-concepto { margin-top: 6px; }
+.entrada-euros-enorme { max-width: 320px; }
+.entrada-euros-enorme > input { min-height: 64px; padding-right: 92px; font-size: 1.9rem; font-weight: 750; letter-spacing: -0.01em; }
+.entrada-euros-enorme > span { font-size: 1.05rem; font-weight: 600; }
+
+/* Dos opciones grandes, cada una con su dibujo. */
+.opciones-grandes { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.opcion-grande {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 3px;
+  min-width: 0;
+  padding: 16px 14px 14px;
+  border: 1.5px solid var(--borde);
+  border-radius: 16px;
+  background: var(--superficie);
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: transform 0.15s ease-out, border-color 0.15s;
+}
+.opcion-grande:active { transform: scale(0.97); }
+.opcion-grande > .dibujo-puntual { margin-bottom: 10px; }
+.opcion-grande > b { font-size: 1rem; }
+.opcion-grande > span:last-child { color: var(--texto-2); font-size: 0.8rem; line-height: 1.35; }
+.opcion-grande.activo { border-color: var(--marca); background: color-mix(in srgb, var(--marca) 7%, var(--superficie)); box-shadow: inset 0 0 0 1px var(--marca); }
+
+/* Una fecha: atajos y, debajo, la elegida (tocándola se abre el calendario del sistema). */
+.elegir-fecha { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; }
+.elegir-fecha-otra {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 52px;
+  padding: 0 14px;
+  border: 1.5px solid var(--borde-fuerte);
+  border-radius: 14px;
+  background: var(--superficie);
+  cursor: pointer;
+}
+.elegir-fecha-otra > svg { flex: none; color: var(--marca); }
+.elegir-fecha-texto { font-size: 1.05rem; font-weight: 650; }
+.elegir-fecha-cambiar { color: var(--marca); font-size: 0.84rem; font-weight: 650; }
+.elegir-fecha-otra > input { position: absolute; inset: 0; width: 100%; height: 100%; min-height: 0; padding: 0; border: 0; opacity: 0; cursor: pointer; }
+.elegir-fecha-otra:focus-within { border-color: var(--marca); box-shadow: 0 0 0 3px var(--marca-suave); }
+
+.otro-numero { display: inline-flex; align-items: center; gap: 4px; min-height: 36px; padding: 0 2px; border: 1px solid var(--marca); border-radius: 99px; background: var(--marca-suave); color: var(--marca); }
+.otro-numero > b { min-width: 22px; text-align: center; font-variant-numeric: tabular-nums; }
+.otro-numero > .boton-icono { width: 32px; height: 32px; color: var(--marca); font-size: 1.1rem; }
+
+/* El resumen antes de crearlo: cada fila se toca para cambiarla. */
+.resumen-crear { display: flex; flex-direction: column; overflow: hidden; border: 1px solid var(--borde); border-radius: 18px; background: var(--superficie); }
+.resumen-crear-fila {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  min-height: 56px;
+  padding: 10px 14px;
+  border: 0;
+  border-bottom: 1px solid var(--borde);
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+}
+.resumen-crear-fila:last-child { border-bottom: 0; }
+button.resumen-crear-fila { cursor: pointer; }
+button.resumen-crear-fila:active { background: var(--superficie-2); }
+.resumen-crear-etiqueta { flex: none; width: 58px; color: var(--texto-3); font-size: 0.78rem; font-weight: 650; text-transform: uppercase; letter-spacing: 0.04em; }
+.resumen-crear-valor { flex: 1; min-width: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; line-height: 1.35; }
+.resumen-crear-valor > span::first-letter { text-transform: uppercase; }
+.resumen-crear-importe { color: var(--marca); font-weight: 750; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.resumen-crear-cambiar { flex: none; display: inline-flex; align-items: center; gap: 4px; color: var(--texto-3); font-size: 0.8rem; font-weight: 600; }
+@media (max-width: 419px) {
+  .resumen-crear-cambiar > span { display: none; }
+}
+.anadir-nota { align-self: flex-start; }
+
+/* ---------- Editar un cobro ---------- */
+
+.editar-cobro .modal-cuerpo { padding-top: 6px; }
+.cabeza-editar { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; padding: 12px 14px; border-radius: 16px; background: var(--superficie-2); }
+.cabeza-editar > .monograma { flex: none; }
+.cabeza-editar-texto { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.cabeza-editar-texto > b { font-size: 1.05rem; }
+.cabeza-editar-nota { flex: 1 1 100%; display: flex; align-items: flex-start; gap: 6px; color: var(--texto-2); font-size: 0.82rem; }
+.cabeza-editar-nota > svg { flex: none; margin-top: 2px; }
+.cabeza-editar-manual { flex-wrap: nowrap; align-items: flex-start; }
+.cabeza-editar-campos { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 8px; }
+.avisos-editar-cobro { display: flex; flex-direction: column; gap: 8px; }
+.avisos-editar-cobro .aviso-suave { display: flex; align-items: flex-start; gap: 8px; margin: 0; }
+.avisos-editar-cobro .aviso-suave > svg { flex: none; margin-top: 2px; color: var(--aviso); }
+
+/* ---------- La ficha de un cobro ---------- */
+
+.heroe-cobro { display: flex; flex-direction: column; gap: 16px; margin-bottom: 8px; }
+.heroe-cobro-arriba { display: flex; align-items: center; gap: 18px; }
+.heroe-cobro-textos { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 4px; }
+.heroe-cobro-tipo { display: inline-flex; align-items: center; gap: 8px; color: var(--texto-2); font-size: 0.84rem; font-weight: 650; }
+.heroe-cobro-dibujo { flex: none; display: flex; align-items: center; width: 44px; }
+.heroe-cobro-dibujo .dibujo-mensual { gap: 2px; }
+.heroe-cobro-dibujo .dibujo-mes { border-width: 1px; border-radius: 3px; }
+.heroe-cobro-dibujo .dibujo-puntual { height: 8px; gap: 2px; }
+.heroe-cobro-importe { font-size: 2rem; line-height: 1.1; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }
+.heroe-cobro-importe > span { color: var(--texto-2); font-size: 1rem; font-weight: 500; letter-spacing: 0; }
+.heroe-cobro-sub { color: var(--texto-2); font-size: 0.88rem; }
+.heroe-cobro-sub::first-letter { text-transform: uppercase; }
+.heroe-cobro .sin-corte { white-space: nowrap; }
+.heroe-cobro-datos { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 150px), 1fr)); gap: 8px; }
+.dato-cobro { display: flex; align-items: center; gap: 10px; min-width: 0; padding: 10px 12px; border-radius: 14px; background: var(--superficie-2); }
+.dato-cobro > svg { flex: none; color: var(--texto-2); }
+.dato-cobro > span { min-width: 0; display: flex; flex-direction: column; line-height: 1.25; }
+.dato-cobro b { font-size: 1.05rem; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.dato-cobro b + span { color: var(--texto-2); font-size: 0.78rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.dato-cobro.ec-cobrado { background: var(--cobrado-suave); }
+.dato-cobro.ec-cobrado > svg, .dato-cobro.ec-cobrado b { color: var(--cobrado); }
+.dato-cobro.ec-retrasado { background: color-mix(in srgb, var(--peligro) 10%, var(--superficie)); }
+.dato-cobro.ec-retrasado > svg, .dato-cobro.ec-retrasado b { color: var(--peligro); }
+@media (max-width: 379px) {
+  .heroe-cobro-arriba { gap: 12px; }
+  .heroe-cobro-importe { font-size: 1.6rem; }
+}
+
+/* El precio de una cuota, en una línea de tiempo (lo más nuevo arriba). */
+.linea-tramos { padding: 6px 14px; }
+.linea-tramos > li { position: relative; align-items: center; padding-left: 26px; }
+.linea-tramos > li::before { content: ''; position: absolute; top: 0; bottom: 0; left: 6px; width: 2px; background: var(--borde); }
+.linea-tramos > li:first-child::before { top: 50%; }
+.linea-tramos > li:last-child::before { bottom: 50%; }
+.linea-tramos > li:only-child::before { display: none; }
+.tramo-punto { position: absolute; top: 50%; left: 0; width: 14px; height: 14px; margin-top: -7px; border: 2px solid var(--borde-fuerte); border-radius: 50%; background: var(--superficie); }
+.linea-tramos > li.actual .tramo-punto { border-color: var(--cobrado); background: var(--cobrado); box-shadow: 0 0 0 3px var(--cobrado-suave); }
+.linea-tramos > li.futuro .tramo-punto { border-style: dashed; border-color: var(--marca); }
+.linea-tramos > li.futuro > span::after { content: none; }
+.tramo-etiqueta { margin-left: 8px; padding: 1px 8px; border-radius: 99px; background: var(--marca-suave); color: var(--marca); font-size: 0.74rem; font-style: normal; font-weight: 650; }
+.linea-tramos > li.actual .tramo-etiqueta { background: var(--cobrado-suave); color: var(--cobrado); }
+
+/* Lo que ha llegado de un cobro. */
+.pago-llegado-check { flex: none; display: grid; place-items: center; width: 32px; height: 32px; border-radius: 50%; background: var(--cobrado-suave); color: var(--cobrado); }
+.ver-mas-pagos { margin-top: 8px; }
+
+/* Apuntar un pago y cambiar la cuota */
+.reparto-pago-fichas .paso-plazo { cursor: default; }
+.reparto-pago-fichas .paso-plazo:active { transform: none; }
+.reparto-pago-fichas .paso-plazo-cuando { white-space: normal; }
+.antes-despues-cuota { display: flex; align-items: center; gap: 10px; }
+.antes-despues-cuota > svg { flex: none; color: var(--texto-3); }
+.antes-despues-una { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; padding: 12px 14px; border-radius: 14px; background: var(--superficie-2); }
+.antes-despues-una > span { color: var(--texto-2); font-size: 0.8rem; font-weight: 600; }
+.antes-despues-una > span::first-letter { text-transform: uppercase; }
+.antes-despues-una > b { font-size: 1.2rem; font-variant-numeric: tabular-nums; }
+.antes-despues-una.despues { background: var(--marca-suave); }
+.antes-despues-una.despues > b { color: var(--marca); }
+.antes-despues-una.baja { background: color-mix(in srgb, var(--peligro) 8%, var(--superficie)); }
+.antes-despues-una.baja > b { color: var(--peligro); }
+
+/* Ajustes de los dibujos según dónde van */
+.tipo-cobro-dibujo .dibujo-mensual { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4px; }
+.tipo-cobro-dibujo .dibujo-mes { border-radius: 5px; }
+.tipo-cobro-dibujo .dibujo-puntual { height: 18px; }
+.tipo-cobro-dibujo .dibujo-puntual > span:not(.dibujo-icono) { border-radius: 6px; }
+.forma-pago > .dibujo-mensual, .forma-pago > .dibujo-puntual { max-width: 150px; }
+.opcion-grande > .dibujo-puntual { max-width: 220px; }
+.heroe-cobro-dibujo .dibujo-puntual > span:not(.dibujo-icono) { border-radius: 2px; }
+.linea-tramos > li > b { white-space: nowrap; }
+@media (max-width: 719px) {
+  .heroe-cobro-datos { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .heroe-cobro-datos > .dato-cobro:last-child:nth-child(odd) { grid-column: 1 / -1; }
+}
+.editor-precio > .campo.campo-formas { max-width: none; }
+.heroe-cobro-dibujo .dibujo-puntual > .ec-retrasado { background: color-mix(in srgb, var(--peligro) 60%, transparent) !important; }
