@@ -35,7 +35,6 @@ import { PantallaClienteWeb } from './web/ClienteWeb';
 import { PantallaTiempo } from './web/Tiempo';
 import { EstadoCobrosProvider } from './cobros/EstadoCobros';
 import { PantallaCobros } from './cobros/Resumen';
-import { PantallaMesesCobros } from './cobros/Meses';
 import { PantallaClientesCobros, PantallaClienteCobros } from './cobros/Clientes';
 import { PantallaCobro } from './cobros/Cobro';
 
@@ -61,7 +60,6 @@ const NAV: Record<Zona, Pestana[]> = {
   ],
   cobros: [
     { a: '/cobros', texto: 'Resumen', icono: 'hoy' },
-    { a: '/cobros/meses', texto: 'Meses', icono: 'calendario' },
     { a: '/cobros/clientes', texto: 'Clientes', icono: 'clientes' },
     { a: '/notas', texto: 'Notas', icono: 'notas' },
     { a: '/ajustes', texto: 'Ajustes', icono: 'ajustes' },
@@ -137,7 +135,7 @@ export default function App() {
                 <Route path="/web/clientes/:id" element={<PantallaClienteWeb />} />
                 <Route path="/web/tiempo" element={<PantallaTiempo />} />
                 <Route path="/cobros" element={<PantallaCobros />} />
-                <Route path="/cobros/meses" element={<PantallaMesesCobros />} />
+                <Route path="/cobros/meses" element={<Navigate to="/cobros" replace />} />
                 <Route path="/cobros/clientes" element={<PantallaClientesCobros />} />
                 <Route path="/cobros/clientes/:clave" element={<PantallaClienteCobros />} />
                 <Route path="/cobros/:id" element={<PantallaCobro />} />
