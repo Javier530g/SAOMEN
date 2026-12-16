@@ -398,7 +398,11 @@ export function todosLosPlazos(cobros: Cobro[], horizonte: Mes): ItemPlazo[] {
 
 export interface MesCobros {
   mes: Mes;
-  /** Lo que ha llegado ese mes (por la fecha del pago). */
+  /**
+   * Lo cobrado de lo que vence ese mes, llegara cuando llegara: la cuota de
+   * noviembre pagada en diciembre cuenta en noviembre (así cada mes dice si
+   * está cobrado, como el panel del mes y las fichas).
+   */
   cobrado: number;
   /** Lo que vence ese mes y aún no ha llegado. */
   pendiente: number;
@@ -413,14 +417,10 @@ export function porMeses(cobros: Cobro[], desde: Mes, hasta: Mes): MesCobros[] {
   for (const c of cobros) {
     for (const p of plazosDe(c, hasta)) {
       const delMes = meses.get(mesDeFecha(p.fecha));
-      if (delMes) {
-        delMes.previsto += p.importe;
-        delMes.pendiente += pendienteDe(p);
-      }
-      for (const pago of p.pagos) {
-        const m = meses.get(mesDeFecha(pago.fecha));
-        if (m) m.cobrado += pago.importe;
-      }
+      if (!delMes) continue;
+      delMes.previsto += p.importe;
+      delMes.pendiente += pendienteDe(p);
+      delMes.cobrado += Math.min(cobradoDe(p), p.importe);
     }
   }
   return [...meses.values()];
@@ -431,7 +431,7 @@ export interface Totales {
   /** Todo lo que falta por cobrar (en los mensuales, hasta este mes). */
   porCobrar: number;
   retrasado: number;
-  /** Lo que ha llegado este mes. */
+  /** Lo cobrado de lo que vence este mes (como en el gráfico y en el panel del mes). */
   cobradoMes: number;
   /** Lo que vence de hoy a fin de mes y aún no ha llegado. */
   faltaMes: number;
@@ -446,7 +446,7 @@ export function totales(cobros: Cobro[], hoy: FechaISO): Totales {
       t.porCobrar += falta;
       if (p.fecha < hoy) t.retrasado += falta;
       else if (mesDeFecha(p.fecha) === mes) t.faltaMes += falta;
-      for (const pago of p.pagos) if (mesDeFecha(pago.fecha) === mes) t.cobradoMes += pago.importe;
+      if (mesDeFecha(p.fecha) === mes) t.cobradoMes += Math.min(cobradoDe(p), p.importe);
     }
   }
   return t;

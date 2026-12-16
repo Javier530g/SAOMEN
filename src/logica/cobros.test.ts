@@ -452,6 +452,18 @@ describe('listas y cifras', () => {
     ]);
   });
 
+  it('lo cobrado cuenta en el mes al que pertenece, no en el que llegó', () => {
+    // La cuota de noviembre se paga el 3 de diciembre.
+    const pagada = marcarCobrado(cuota, plazosDe(cuota, '2026-11').at(-1)!, '2026-12-03');
+    const [nov, dic] = porMeses([pagada], '2026-11', '2026-12');
+    expect([nov.cobrado, nov.pendiente, nov.previsto]).toEqual([30000, 0, 30000]);
+    expect([dic.cobrado, dic.pendiente, dic.previsto]).toEqual([0, 30000, 30000]);
+    expect(totales([pagada], hoy).cobradoMes).toBe(0);
+    // Y un adelanto cuenta en el mes que cubre.
+    const adelantado = registrarPago(cuota, 120000, '2026-12-03', null).cobro;
+    expect(porMeses([adelantado], '2027-01', '2027-01')[0]).toMatchObject({ cobrado: 30000, pendiente: 0 });
+  });
+
   it('lo vencido sin factura', () => {
     expect(sinFactura([web, cuota], hoy).map((i) => i.plazo.id)).toEqual(['mes-2026-10', 'mes-2026-11', 'a', 'mes-2026-12']);
   });

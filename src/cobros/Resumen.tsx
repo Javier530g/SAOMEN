@@ -178,7 +178,7 @@ export function PantallaCobros() {
               tono={t.retrasado ? 'peligro' : 'ok'}
               onPulsar={() => document.getElementById(retrasados.length ? 'cobros-retrasados' : 'cobros-mes')?.scrollIntoView({ behavior: 'smooth', block: 'start' })}
             />
-            <Cifra icono="check" valor={eurosCortos(t.cobradoMes)} texto={`cobrado en ${nombreMes(mes, false)}`} tono="ok" onPulsar={() => verMes(mes)} />
+            <Cifra icono="check" valor={eurosCortos(t.cobradoMes)} texto={`cobrado de ${nombreMes(mes, false)}`} tono="ok" onPulsar={() => verMes(mes)} />
             <Cifra icono="calendario" valor={eurosCortos(t.faltaMes)} texto={`falta en ${nombreMes(mes, false)}`} tono="azul" onPulsar={() => verMes(mes)} />
           </div>
 
