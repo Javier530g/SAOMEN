@@ -40,6 +40,7 @@ import {
   repartir,
   resolverCobros,
   resumenCobro,
+  sinPagos,
   sinFactura,
   textoDeCentimos,
   todosLosPlazos,
@@ -415,6 +416,24 @@ describe('marcar al crear (lo que ya estaba cobrado)', () => {
     expect(m.plazos[1].pagos).toEqual([{ fecha: hoy, importe: 40000, metodo: 'efectivo' }]);
     expect(m.plazos[2]).toEqual(c.plazos[2]);
     expect(conMarcas(c, new Map(), hoy)).toBe(c);
+  });
+});
+
+describe('quitar todos los pagos (pruebas)', () => {
+  it('se van los pagos y las facturas; se quedan el precio, los plazos y los meses que no se cobran', () => {
+    const suelto = cobro({ plazos: [{ ...plazo('a', '2026-11-15', 400, 400), facturado: true }, plazo('b', '2027-01-15', 400, 100)] });
+    expect(sinPagos(suelto).plazos.map((p) => [p.id, p.importe, p.pagos.length, p.facturado])).toEqual([
+      ['a', 40000, 0, false],
+      ['b', 40000, 0, false],
+    ]);
+    let c = registrarPago(mensual(), 60000, '2026-11-10', null).cobro;
+    c = conImporteDelMes(c, '2026-12', 0);
+    c = conPlazo({ ...c, tramos: [{ desde: '2026-11', cuota: 30000 }] }, { ...plazo('mes-2026-09', '2026-09-05', 300, 300) });
+    const limpio = sinPagos(c);
+    // Octubre y noviembre vuelven a ser cuotas sin tocar; diciembre sigue sin cobrarse; septiembre (sin cuota) se va.
+    expect(limpio.plazos.map((p) => p.id)).toEqual(['mes-2026-12']);
+    expect(noSeCobra(limpio.plazos[0])).toBe(true);
+    expect(limpio.tramos).toEqual(c.tramos);
   });
 });
 

@@ -293,6 +293,23 @@ export function marcarCobrado(c: Cobro, p: Plazo, fecha: FechaISO, metodo: Metod
 /** Lo contrario: el plazo vuelve a estar sin cobrar. */
 export const desmarcarCobrado = (c: Cobro, p: Plazo): Cobro => conPlazo(c, { ...p, pagos: [] });
 
+/**
+ * El cobro sin ningún pago ni factura marcada (para empezar de cero en las
+ * pruebas). Se queda todo lo demás: la cuota, el precio, los plazos y los
+ * meses que no se cobran.
+ */
+export function sinPagos(c: Cobro): Cobro {
+  const limpios = c.plazos.map((p) => ({ ...p, pagos: [], facturado: false }));
+  if (!c.mensual) return { ...c, plazos: limpios };
+  let res: Cobro = { ...c, plazos: [] };
+  for (const p of limpios) {
+    const mes = mesDeCuota(p.id);
+    // Un mes que ya no tiene cuota solo estaba guardado por lo cobrado.
+    if (mes && cuotaEn(c, mes) > 0) res = conPlazo(res, p);
+  }
+  return res;
+}
+
 /** Lo que se toca en «Así quedará» al crear o cambiar un cobro. */
 export type Marca = 'cobrado' | 'pendiente' | 'nada';
 

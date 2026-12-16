@@ -38,6 +38,9 @@ interface Acciones {
   eliminarProyecto(id: Id): void;
   guardarCobro(c: Cobro): void;
   eliminarCobro(id: Id): void;
+  /** Varios a la vez (para borrar o deshacer de golpe). */
+  guardarCobros(cs: Cobro[]): void;
+  eliminarCobros(ids: Id[]): void;
   reemplazarTodo(d: DatosApp): Promise<void>;
   /** Añade lo de `d` que no exista aún, sin borrar ni pisar nada. Devuelve cuánto ha añadido. */
   anadirQueFalte(d: DatosApp): Promise<number>;
@@ -319,6 +322,19 @@ export function DatosProvider({ children, repositorio }: { children: ReactNode; 
       eliminarCobro(id) {
         cambiar((d) => ({ ...d, cobros: d.cobros.filter((c) => c.id !== id) }));
         persistir(repo.cobros.eliminar(id));
+      },
+      guardarCobros(cs) {
+        if (cs.length === 0) return;
+        const t = ahora();
+        const qs = cs.map((c) => ({ ...c, actualizadoEn: t }));
+        cambiar((d) => ({ ...d, cobros: upsertVarios(d.cobros, qs) }));
+        persistir(repo.cobros.guardarVarios(qs));
+      },
+      eliminarCobros(ids) {
+        if (ids.length === 0) return;
+        const fuera = new Set(ids);
+        cambiar((d) => ({ ...d, cobros: d.cobros.filter((c) => !fuera.has(c.id)) }));
+        persistir(repo.cobros.eliminarVarios(ids));
       },
       async reemplazarTodo(nuevos) {
         await repo.reemplazarTodo(nuevos);
