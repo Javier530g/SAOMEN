@@ -182,6 +182,26 @@ export function conImporteDelMes(c: Cobro, mes: Mes, importe: number): Cobro {
   return conPlazo(c, { ...p, importe: Math.max(Math.round(importe), cobradoDe(p)) });
 }
 
+/**
+ * Un pago apuntado en la cuota de un mes que no era, pasado a la de otro
+ * mes. Si el mes al que va estaba como «no se cobra», vuelve a cobrarse. El
+ * mes de donde sale, si ya no tiene cuota (por ejemplo, porque se cambió el
+ * primer mes), se queda en lo que le quede pagado. null si no cabe: el mes al
+ * que va no tiene cuota o no le falta tanto.
+ */
+export function moverPago(c: Cobro, desde: Plazo, indice: number, mes: Mes): Cobro | null {
+  const pago = desde.pagos[indice];
+  const mesOrigen = mesDeCuota(desde.id);
+  if (!c.mensual || !pago || !mesOrigen || mesOrigen === mes || cuotaEn(c, mes) <= 0) return null;
+  const pagos = desde.pagos.filter((_, i) => i !== indice);
+  const importeOrigen = cuotaEn(c, mesOrigen) > 0 ? desde.importe : Math.min(desde.importe, sumaPagos(pagos));
+  const res = conPlazo(c, { ...desde, pagos, importe: importeOrigen });
+  const destino = plazosDe(res, mes).find((p) => p.id === idCuota(mes)) ?? cuotaVacia(res, mes);
+  const importe = noSeCobra(destino) ? cuotaEn(c, mes) : destino.importe;
+  if (cobradoDe(destino) + pago.importe > importe) return null;
+  return conPlazo(res, { ...destino, importe, pagos: [...destino.pagos, pago].sort((a, b) => a.fecha.localeCompare(b.fecha)) });
+}
+
 /** Un mes del año de un cobro mensual: su cuota, o null si ese mes no tiene (aún no había empezado, o ya no se cobraba). */
 export interface CasillaMes {
   mes: Mes;

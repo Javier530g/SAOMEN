@@ -29,6 +29,7 @@ import {
   formatoEuros,
   marcarCobrado,
   mesConImportePropio,
+  moverPago,
   noSeCobra,
   nombrePlazo,
   pendienteDe,
@@ -340,6 +341,40 @@ describe('cuotas mensuales', () => {
     expect(aniosDeCuotas(c, '2026-12-15')).toEqual([2026, 2027]);
     expect(aniosDeCuotas(mensual({ tramos: [{ desde: '2025-03', cuota: 100 }, { desde: '2026-02', cuota: 0 }] }), '2026-12-15')).toEqual([2025, 2026]);
     expect(aniosDeCuotas(mensual({ tramos: [] }), '2026-12-15')).toEqual([2026]);
+  });
+  it('un pago apuntado en el mes que no era se pasa a otro mes', () => {
+    const c = marcarCobrado(mensual(), plazosDe(mensual(), '2026-12').at(-1)!, '2026-11-20');
+    const dic = c.plazos.find((p) => p.id === 'mes-2026-12')!;
+    const movido = moverPago(c, dic, 0, '2026-11')!;
+    const meses = new Map(plazosDe(movido, '2026-12').map((p) => [p.id, p]));
+    expect(pendienteDe(meses.get('mes-2026-11')!)).toBe(0);
+    expect(pendienteDe(meses.get('mes-2026-12')!)).toBe(30000);
+    // Diciembre vuelve a ser un mes sin tocar: no se guarda.
+    expect(movido.plazos.map((p) => p.id)).toEqual(['mes-2026-11']);
+    // No cabe en un mes ya cobrado, ni en uno sin cuota, ni en el mismo.
+    expect(moverPago(movido, meses.get('mes-2026-11')!, 0, '2026-11')).toBeNull();
+    const dos = marcarCobrado(movido, meses.get('mes-2026-12')!, '2026-12-05');
+    expect(moverPago(dos, dos.plazos.find((p) => p.id === 'mes-2026-12')!, 0, '2026-11')).toBeNull();
+    expect(moverPago(c, dic, 0, '2026-09')).toBeNull();
+    expect(moverPago(c, dic, 3, '2026-11')).toBeNull();
+  });
+
+  it('al pasar un pago a un mes que no se cobraba, vuelve a cobrarse', () => {
+    const saltado = conImporteDelMes(mensual(), '2026-10', 0);
+    const c = marcarCobrado(saltado, plazosDe(saltado, '2026-11').at(-1)!, '2026-11-05');
+    const movido = moverPago(c, c.plazos.find((p) => p.id === 'mes-2026-11')!, 0, '2026-10')!;
+    const oct = movido.plazos.find((p) => p.id === 'mes-2026-10')!;
+    expect(oct).toMatchObject({ importe: 30000 });
+    expect(pendienteDe(oct)).toBe(0);
+  });
+
+  it('el pago de un mes que ya no tiene cuota (se cambió el primer mes) se pasa sin dejar rastro', () => {
+    const c = marcarCobrado(mensual(), plazosDe(mensual(), '2026-10')[0], '2026-10-05');
+    const despues = conCuotas(c, [{ desde: '2026-11', cuota: 30000 }], 5);
+    const oct = despues.plazos.find((p) => p.id === 'mes-2026-10')!;
+    const movido = moverPago(despues, oct, 0, '2026-11')!;
+    expect(movido.plazos.map((p) => p.id)).toEqual(['mes-2026-11']);
+    expect(plazosDe(movido, '2026-11').map((p) => [p.id, pendienteDe(p)])).toEqual([['mes-2026-11', 0]]);
   });
 });
 
