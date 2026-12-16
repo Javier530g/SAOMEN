@@ -1,4 +1,4 @@
-import { useMemo } from 'react';
+import { useMemo, useState } from 'react';
 import type { Id, ParteCliente } from '../modelo/tipos';
 import { useIr } from '../estado/Navegacion';
 import { Icono } from '../componentes/Icono';
@@ -6,7 +6,8 @@ import { hoyISO } from '../logica/fechas';
 import { formatoEuros, pendienteDe, resumenCobro } from '../logica/cobros';
 import { diaConMes } from '../web/comunesWeb';
 import { useCobros } from './EstadoCobros';
-import { BarraCobro } from './comunes';
+import { HojaPlazo } from './HojaPlazo';
+import { RachaMeses, TiraPlazos } from './visual';
 
 /**
  * Lo de Cobros que se ve desde otras partes de la app: el cobro de un
@@ -29,6 +30,7 @@ export function BloqueCobroProyecto({ proyectoId, onPonerPrecio }: { proyectoId:
   const cobro = c.vivos.find((x) => x.id === id) ?? presupuesto;
   const r = cobro ? resumenCobro(cobro, hoy) : null;
   const total = cobro ? cobro.plazos.reduce((n, p) => n + p.importe, 0) : 0;
+  const [abierto, setAbierto] = useState<string | null>(null);
 
   return (
     <section className="tarjeta web-bloque bloque-cobro">
@@ -52,11 +54,11 @@ export function BloqueCobroProyecto({ proyectoId, onPonerPrecio }: { proyectoId:
             <b>{formatoEuros(total)}</b>
             <span className="tenue">{cobro.plazos.length === 1 ? 'en un pago' : `en ${cobro.plazos.length} plazos`}</span>
           </div>
+          <TiraPlazos cobro={cobro} hoy={hoy} presupuesto={!!presupuesto} onAbrir={(p) => setAbierto(p.id)} />
           {presupuesto ? (
             <p className="tenue pequeno">Presupuesto: cuenta cuando el proyecto pase a «En curso».</p>
           ) : (
             <>
-              <BarraCobro resumen={r} />
               <p className="bloque-cobro-estado pequeno">
                 <span className="ok-texto">{formatoEuros(r.cobrado)} cobrado</span>
                 {r.retrasado > 0 ? (
@@ -79,6 +81,7 @@ export function BloqueCobroProyecto({ proyectoId, onPonerPrecio }: { proyectoId:
           )}
         </div>
       )}
+      {abierto && cobro && <HojaPlazo cobroId={cobro.id} plazoId={abierto} presupuesto={!!presupuesto} onCerrar={() => setAbierto(null)} />}
     </section>
   );
 }
@@ -126,6 +129,7 @@ export function BloqueCobrosCliente({ parte, clienteId }: { parte: ParteCliente;
           )}
         </p>
       )}
+      <RachaMeses cobros={suyos} hoy={hoy} />
     </section>
   );
 }

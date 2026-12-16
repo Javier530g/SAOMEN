@@ -1,24 +1,52 @@
 import { useMemo, useState } from 'react';
-import { Atras, useIr } from '../estado/Navegacion';
+import type { Mes } from '../modelo/tipos';
+import { Atras, useIr, usePorSesion } from '../estado/Navegacion';
 import { useDatos } from '../estado/DatosProvider';
 import { Icono } from '../componentes/Icono';
 import { Menu } from '../componentes/Menu';
 import { SelectorZona } from '../componentes/SelectorZona';
 import { Vacio } from '../componentes/comunes';
-import { Cifra, Seccion } from '../componentes/Resumenes';
+import { Cifra } from '../componentes/Resumenes';
 import { descargar } from '../exportar/descargar';
-import { fechaLarga, hoyISO, mesActual, nombreMes, sumarMeses } from '../logica/fechas';
-import { estaCobrado, eurosCortos, formatoEuros, pendienteDe, porMeses, todosLosPlazos, totales, type ItemPlazo } from '../logica/cobros';
+import { fechaLarga, hoyISO, mesActual, mesDeFecha, nombreMes, nombreMesCapital, sumarMeses } from '../logica/fechas';
+import {
+  cobradoDe,
+  estadoPlazo,
+  estaCobrado,
+  eurosCortos,
+  formatoEuros,
+  pendienteDe,
+  porMeses,
+  todosLosPlazos,
+  totales,
+  type ItemPlazo,
+} from '../logica/cobros';
 import { useCobros, useRevisarCuotas } from './EstadoCobros';
-import { FilaPagoLlegado, FilaPlazo, GraficoCobros, useMarcarPlazo } from './comunes';
-import { FormularioCobro } from './Formularios';
+import { BarraCobro, GraficoCobros, useMarcarPlazo } from './comunes';
 import { csvCobros } from './exportar';
+import { HojaPlazo } from './HojaPlazo';
+import { NuevoCobro } from './NuevoCobro';
+import { BaldosaPlazo, PildoraPago } from './visual';
 
 /** Cuántos meses se ven en el gráfico: los 6 anteriores, este y los 5 siguientes. */
 const ATRAS = 6;
 const ADELANTE = 5;
 
-/** Cobros: lo que nos deben, lo que va con retraso, lo de este mes y lo que viene. */
+type Filtro = 'todo' | 'falta' | 'cobrado' | 'sin-factura';
+const FILTROS: [Filtro, string][] = [
+  ['todo', 'Todo'],
+  ['falta', 'Por cobrar'],
+  ['cobrado', 'Cobrado'],
+  ['sin-factura', 'Sin factura'],
+];
+
+/** Orden de las fichas de un mes: lo que falta (lo retrasado primero), lo cobrado y lo que no se cobra. */
+const ORDEN = { retrasado: 0, hoy: 1, pendiente: 2, cobrado: 3, nada: 4 } as const;
+
+/**
+ * Cobros: lo que nos deben, lo que va con retraso y, mes a mes, lo que toca
+ * cobrar y lo que ha llegado. El gráfico es también para elegir el mes.
+ */
 export function PantallaCobros() {
   const { datos } = useDatos();
   const ir = useIr();
@@ -26,40 +54,60 @@ export function PantallaCobros() {
   const revisarCuotas = useRevisarCuotas();
   const marcar = useMarcarPlazo();
   const [nuevo, setNuevo] = useState(false);
+  const [abierto, setAbierto] = useState<{ cobroId: string; plazoId: string } | null>(null);
   const hoy = hoyISO();
   const mes = mesActual();
-  const siguiente = sumarMeses(mes, 1);
+  const [elegido, setElegido] = usePorSesion<Mes>('cobros:mes', mes);
+  const [filtro, setFiltro] = usePorSesion<Filtro>('cobros:mes:filtro', 'todo');
 
   const t = useMemo(() => totales(c.vivos, hoy), [c.vivos, hoy]);
   const meses = useMemo(() => porMeses(c.vivos, sumarMeses(mes, -ATRAS), sumarMeses(mes, ADELANTE)), [c.vivos, mes]);
-  const items = useMemo(() => todosLosPlazos(c.vivos, siguiente), [c.vivos, siguiente]);
+  const horizonte = elegido > mes ? elegido : mes;
+  const items = useMemo(() => todosLosPlazos(c.vivos, horizonte), [c.vivos, horizonte]);
   const retrasados = items.filter((i) => !estaCobrado(i.plazo) && i.plazo.fecha < hoy);
-  const esteMes = items.filter((i) => !estaCobrado(i.plazo) && i.plazo.fecha >= hoy && i.plazo.fecha.startsWith(mes));
-  const mesQueViene = items.filter((i) => !estaCobrado(i.plazo) && i.plazo.fecha.startsWith(siguiente));
+  const [delElegido] = useMemo(() => porMeses(c.vivos, elegido, elegido), [c.vivos, elegido]);
+  const delMes = items.filter((i) => mesDeFecha(i.plazo.fecha) === elegido);
+  const visibles = delMes
+    .filter((i) =>
+      filtro === 'falta'
+        ? !estaCobrado(i.plazo)
+        : filtro === 'cobrado'
+          ? cobradoDe(i.plazo) > 0
+          : filtro === 'sin-factura'
+            ? !i.plazo.facturado && i.plazo.importe > 0
+            : true,
+    )
+    .sort((a, b) => ORDEN[estadoPlazo(a.plazo, hoy)] - ORDEN[estadoPlazo(b.plazo, hoy)] || a.plazo.fecha.localeCompare(b.plazo.fecha));
   // Los últimos pagos que han llegado, del más nuevo al más viejo.
   const ultimos = useMemo(
     () =>
       todosLosPlazos(c.vivos, mes)
         .flatMap((i) => i.plazo.pagos.map((pago, n) => ({ i, pago, n })))
         .sort((a, b) => b.pago.fecha.localeCompare(a.pago.fecha))
-        .slice(0, 5),
+        .slice(0, 6),
     [c.vivos, mes],
   );
-  const suma = (xs: ItemPlazo[]) => xs.reduce((n, i) => n + pendienteDe(i.plazo), 0);
-  const cuenta = (xs: ItemPlazo[]) => (xs.length ? formatoEuros(suma(xs)) : 0);
 
-  const fila = (i: ItemPlazo) => (
-    <FilaPlazo
+  const baldosa = (i: ItemPlazo) => (
+    <BaldosaPlazo
       key={`${i.cobro.id}-${i.plazo.id}`}
       item={i}
       cliente={c.clienteDe(i.cobro)}
       concepto={c.concepto(i.cobro)}
       hoy={hoy}
       onMarcar={() => marcar(i.cobro.id, i.plazo.id)}
-      onAbrir={() => ir(`/cobros/${i.cobro.id}`)}
+      onAbrir={() => setAbierto({ cobroId: i.cobro.id, plazoId: i.plazo.id })}
     />
   );
 
+  const verMes = (m: Mes) => {
+    setElegido(m);
+    document.getElementById('cobros-mes')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  };
+
+  const previsto = delElegido?.previsto ?? 0;
+  const falta = delElegido?.pendiente ?? 0;
+  const retrasoMes = delMes.filter((i) => i.plazo.fecha < hoy).reduce((n, i) => n + pendienteDe(i.plazo), 0);
   const sinNada = datos.cobros.length === 0;
 
   return (
@@ -128,11 +176,20 @@ export function PantallaCobros() {
               valor={eurosCortos(t.retrasado)}
               texto={t.retrasado ? 'con retraso' : 'nada con retraso'}
               tono={t.retrasado ? 'peligro' : 'ok'}
-              onPulsar={() => document.getElementById('cobros-retrasados')?.scrollIntoView({ behavior: 'smooth', block: 'start' })}
+              onPulsar={() => document.getElementById(retrasados.length ? 'cobros-retrasados' : 'cobros-mes')?.scrollIntoView({ behavior: 'smooth', block: 'start' })}
             />
-            <Cifra icono="check" valor={eurosCortos(t.cobradoMes)} texto={`cobrado en ${nombreMes(mes, false)}`} tono="ok" onPulsar={() => ir('/cobros/meses', mes)} />
-            <Cifra icono="calendario" valor={eurosCortos(t.faltaMes)} texto={`falta en ${nombreMes(mes, false)}`} tono="azul" onPulsar={() => ir('/cobros/meses', mes)} />
+            <Cifra icono="check" valor={eurosCortos(t.cobradoMes)} texto={`cobrado en ${nombreMes(mes, false)}`} tono="ok" onPulsar={() => verMes(mes)} />
+            <Cifra icono="calendario" valor={eurosCortos(t.faltaMes)} texto={`falta en ${nombreMes(mes, false)}`} tono="azul" onPulsar={() => verMes(mes)} />
           </div>
+
+          {retrasados.length > 0 && (
+            <section id="cobros-retrasados" className="seccion-baldosas">
+              <h2 className="titulo-baldosas peligro-texto">
+                <Icono nombre="alerta" tam={18} /> Con retraso <span className="hoy-cuenta">{formatoEuros(retrasados.reduce((n, i) => n + pendienteDe(i.plazo), 0))}</span>
+              </h2>
+              <div className="rejilla-baldosas">{retrasados.map(baldosa)}</div>
+            </section>
+          )}
 
           <section className="tarjeta tarjeta-grafico-cobros">
             <header className="grafico-cobros-cabecera">
@@ -143,36 +200,80 @@ export function PantallaCobros() {
                 <span className="leyenda-retraso">Sin cobrar</span>
               </span>
             </header>
-            <GraficoCobros meses={meses} onElegir={(m) => ir('/cobros/meses', m)} />
+            <GraficoCobros meses={meses} elegido={elegido} onElegir={verMes} />
+            <p className="tenue pequeno grafico-cobros-pista">Toca un mes para ver qué toca cobrar.</p>
           </section>
 
-          <div id="cobros-retrasados" className="cobros-secciones">
-            <Seccion titulo="Con retraso" cuenta={cuenta(retrasados)} clase="hoy-retrasado">
-              {retrasados.map(fila)}
-            </Seccion>
-            <Seccion titulo={`Lo que queda de ${nombreMes(mes, false)}`} cuenta={cuenta(esteMes)}>
-              {esteMes.map(fila)}
-            </Seccion>
-            <Seccion titulo={`En ${nombreMes(siguiente, false)}`} cuenta={cuenta(mesQueViene)}>
-              {mesQueViene.map(fila)}
-            </Seccion>
-            <Seccion titulo="Lo último que ha llegado" cuenta={ultimos.length}>
-              {ultimos.map(({ i, pago, n }) => (
-                <FilaPagoLlegado
-                  key={`${i.cobro.id}-${i.plazo.id}-${n}`}
-                  item={i}
-                  pago={pago}
-                  cliente={c.clienteDe(i.cobro)}
-                  concepto={c.concepto(i.cobro)}
-                  onAbrir={() => ir(`/cobros/${i.cobro.id}`)}
-                />
-              ))}
-            </Seccion>
-          </div>
+          <section id="cobros-mes" className="seccion-baldosas panel-mes-cobros">
+            <header className="panel-mes-cabecera">
+              <div className="panel-mes-titulo">
+                <button className="boton-icono" onClick={() => setElegido(sumarMeses(elegido, -1))} aria-label="Mes anterior">
+                  <Icono nombre="izq" />
+                </button>
+                <h2>
+                  {nombreMesCapital(elegido)}
+                  {elegido === mes && <span className="panel-mes-este">este mes</span>}
+                </h2>
+                <button className="boton-icono" onClick={() => setElegido(sumarMeses(elegido, 1))} aria-label="Mes siguiente">
+                  <Icono nombre="der" />
+                </button>
+                {elegido !== mes && (
+                  <button className="boton boton-suave boton-pequeno" onClick={() => setElegido(mes)}>
+                    Hoy
+                  </button>
+                )}
+              </div>
+              <div className="panel-mes-cifras">
+                <span>
+                  <b>{formatoEuros(previsto)}</b>
+                  <span className="tenue">a cobrar</span>
+                </span>
+                <span className="ok-texto">
+                  <b>{formatoEuros(previsto - falta)}</b>
+                  <span className="tenue">cobrado</span>
+                </span>
+                <span className={retrasoMes ? 'peligro-texto' : ''}>
+                  <b>{formatoEuros(falta)}</b>
+                  <span className="tenue">falta</span>
+                </span>
+              </div>
+              <BarraCobro resumen={{ cobrado: previsto - falta, total: previsto, retrasado: retrasoMes }} />
+            </header>
+
+            {delMes.length > 0 && (
+              <div className="chips-filtro" role="radiogroup" aria-label="Qué ver">
+                {FILTROS.map(([f, texto]) => (
+                  <button key={f} role="radio" aria-checked={filtro === f} className={`chip-filtro ${filtro === f ? 'activo' : ''}`} onClick={() => setFiltro(f)}>
+                    {texto}
+                  </button>
+                ))}
+              </div>
+            )}
+
+            {visibles.length > 0 ? (
+              <div className="rejilla-baldosas">{visibles.map(baldosa)}</div>
+            ) : (
+              <p className="tenue centrado panel-mes-vacio">
+                {delMes.length === 0 ? `En ${nombreMes(elegido, false)} no toca cobrar nada.` : 'Nada con este filtro.'}
+              </p>
+            )}
+          </section>
+
+          {ultimos.length > 0 && (
+            <section className="seccion-baldosas">
+              <h2 className="titulo-baldosas">Lo último que ha llegado</h2>
+              <div className="rejilla-pildoras">
+                {ultimos.map(({ i, pago, n }) => (
+                  <PildoraPago key={`${i.cobro.id}-${i.plazo.id}-${n}`} pago={pago} cliente={c.clienteDe(i.cobro)} concepto={c.concepto(i.cobro)} onAbrir={() => ir(`/cobros/${i.cobro.id}`)} />
+                ))}
+              </div>
+            </section>
+          )}
         </>
       )}
 
-      {nuevo && <FormularioCobro onCerrar={() => setNuevo(false)} onCreado={(id) => ir(`/cobros/${id}`)} />}
+      {nuevo && <NuevoCobro onCerrar={() => setNuevo(false)} onCreado={(id) => ir(`/cobros/${id}`)} />}
+      {abierto && <HojaPlazo cobroId={abierto.cobroId} plazoId={abierto.plazoId} conEnlace onCerrar={() => setAbierto(null)} />}
     </div>
   );
 }

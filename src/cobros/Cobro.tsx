@@ -1,7 +1,6 @@
 import { useMemo, useState } from 'react';
 import { Link, Navigate, useParams } from 'react-router-dom';
-import type { Cobro, FechaISO, Mes, MetodoPago, Pago } from '../modelo/tipos';
-import { METODOS_PAGO } from '../modelo/tipos';
+import type { Cobro, FechaISO, Mes, MetodoPago } from '../modelo/tipos';
 import { Atras, CON_ATRAS, useIr } from '../estado/Navegacion';
 import { useDatos } from '../estado/DatosProvider';
 import { useAviso } from '../componentes/Avisos';
@@ -9,12 +8,12 @@ import { Icono } from '../componentes/Icono';
 import { Menu, type OpcionMenu } from '../componentes/Menu';
 import { Modal, useConfirmar } from '../componentes/Modal';
 import { Campo } from '../componentes/comunes';
-import { fechaLarga, hoyISO, mesActual, nombreMes, nombreMesCapital, sumarMeses } from '../logica/fechas';
+import { hoyISO, mesActual, nombreMes, nombreMesCapital, sumarMeses } from '../logica/fechas';
 import {
   cambiarCuota,
   centimosDeTexto,
   cobradoDe,
-  conPlazo,
+  comoGuardado,
   cuotaEn,
   cuotaFinal,
   idCuota,
@@ -23,19 +22,16 @@ import {
   plazosDe,
   registrarPago,
   resumenCobro,
-  sumaPagos,
   textoDeCentimos,
   todosLosPlazos,
   type ItemPlazo,
 } from '../logica/cobros';
-import { diaConMes } from '../web/comunesWeb';
 import { Monograma } from '../web/visual';
 import { useCobros } from './EstadoCobros';
-import { AnilloCobro, colorCliente, ETIQUETA_METODO, FilaPlazo, textoPlazo, useMarcarPlazo } from './comunes';
+import { AnilloCobro, ChipsMetodo, colorCliente, textoPlazo } from './comunes';
 import { FormularioCobro } from './Formularios';
-
-/** Cuántas cuotas se ven de entrada en un cobro mensual (las demás, con «Ver todas»). */
-const CUOTAS_A_LA_VISTA = 8;
+import { HojaPlazo } from './HojaPlazo';
+import { CalendarioCuotas, LeyendaCuotas, TiraPlazos } from './visual';
 
 /** Un cobro: cuánto se ha cobrado, sus plazos o cuotas y apuntar pagos. */
 export function PantallaCobro() {
@@ -55,25 +51,16 @@ function DetalleCobro({ visto, guardado, presupuesto }: { visto: Cobro; guardado
   const ir = useIr();
   const confirmar = useConfirmar();
   const aviso = useAviso();
-  const marcar = useMarcarPlazo();
   const [editando, setEditando] = useState(false);
   const [pagando, setPagando] = useState(false);
   const [cambiandoCuota, setCambiandoCuota] = useState(false);
-  const [plazoAbierto, setPlazoAbierto] = useState<ItemPlazo | null>(null);
-  const [verTodas, setVerTodas] = useState(false);
+  const [plazoAbierto, setPlazoAbierto] = useState<string | null>(null);
   const hoy = hoyISO();
   const mes = mesActual();
   const cliente = c.clienteDe(visto);
   const concepto = c.concepto(visto);
   const r = resumenCobro(visto, hoy);
   const total = presupuesto ? visto.plazos.reduce((n, p) => n + p.importe, 0) : r.total;
-
-  // En los mensuales se ven también las cuotas de los dos meses que vienen; las más nuevas, arriba.
-  const items = useMemo(() => {
-    const todos = todosLosPlazos([visto], visto.mensual ? sumarMeses(mes, 2) : mes);
-    return visto.mensual ? todos.reverse() : todos;
-  }, [visto, mes]);
-  const aLaVista = visto.mensual && !verTodas ? items.slice(0, CUOTAS_A_LA_VISTA) : items;
 
   const origen: OpcionMenu[] = [];
   if (visto.origen === 'plan') {
@@ -224,29 +211,28 @@ function DetalleCobro({ visto, guardado, presupuesto }: { visto: Cobro; guardado
         </section>
       )}
 
-      {items.length > 0 && (
-        <section className="seccion-cobros">
-          <h2>{visto.mensual ? 'Cuotas' : visto.plazos.length === 1 ? 'Pago' : 'Plazos'}</h2>
-          <div className="hoy-lista">
-            {aLaVista.map((i) => (
-              <FilaPlazo
-                key={i.plazo.id}
-                item={i}
-                cliente={cliente}
-                concepto={concepto}
-                hoy={hoy}
-                soloPlazo
-                onMarcar={() => (presupuesto ? setPlazoAbierto(i) : marcar(guardado.id, i.plazo.id))}
-                onAbrir={() => setPlazoAbierto(i)}
-              />
-            ))}
-          </div>
-          {items.length > aLaVista.length && (
-            <button className="boton boton-suave boton-pequeno ver-mas-cuotas" onClick={() => setVerTodas(true)}>
-              Ver todas las cuotas ({items.length})
-            </button>
-          )}
-        </section>
+      {visto.mensual ? (
+        visto.tramos.length > 0 && (
+          <section className="seccion-cobros">
+            <div className="seccion-cobros-cabecera">
+              <h2>Mes a mes</h2>
+              <LeyendaCuotas />
+            </div>
+            <div className="tarjeta">
+              <CalendarioCuotas cobro={visto} hoy={hoy} onAbrir={(p) => setPlazoAbierto(p.id)} />
+            </div>
+            <p className="tenue pequeno nota-cobro">Toca un mes para apuntar el pago, cobrar otra cantidad o marcar que ese mes no se cobra.</p>
+          </section>
+        )
+      ) : (
+        visto.plazos.length > 0 && (
+          <section className="seccion-cobros">
+            <h2>{visto.plazos.length === 1 ? 'Pago' : `${visto.plazos.length} plazos`}</h2>
+            <div className="tarjeta">
+              <TiraPlazos cobro={visto} hoy={hoy} presupuesto={presupuesto} onAbrir={(p) => setPlazoAbierto(p.id)} />
+            </div>
+          </section>
+        )
       )}
 
       {visto.notas && (
@@ -257,32 +243,20 @@ function DetalleCobro({ visto, guardado, presupuesto }: { visto: Cobro; guardado
       )}
 
       {editando && <FormularioCobro cobro={guardado} onCerrar={() => setEditando(false)} />}
-      {pagando && <ApuntarPago cobro={visto} onCerrar={() => setPagando(false)} />}
+      {pagando && <ApuntarPago cobro={visto} guardado={guardado} onCerrar={() => setPagando(false)} />}
       {cambiandoCuota && <CambiarCuota cobro={guardado} onCerrar={() => setCambiandoCuota(false)} />}
-      {plazoAbierto && <FichaPlazo cobro={visto} item={plazoAbierto} presupuesto={presupuesto} onCerrar={() => setPlazoAbierto(null)} />}
+      {plazoAbierto && <HojaPlazo cobroId={guardado.id} plazoId={plazoAbierto} presupuesto={presupuesto} onCerrar={() => setPlazoAbierto(null)} />}
     </div>
   );
 }
 
 // ---------- Apuntar un pago ----------
 
-function ChipsMetodo({ valor, onCambiar }: { valor: MetodoPago | null; onCambiar: (m: MetodoPago | null) => void }) {
-  return (
-    <div className="chips-filtro" role="radiogroup" aria-label="Cómo ha pagado">
-      {METODOS_PAGO.map((m) => (
-        <button key={m} type="button" role="radio" aria-checked={valor === m} className={`chip-filtro ${valor === m ? 'activo' : ''}`} onClick={() => onCambiar(valor === m ? null : m)}>
-          {ETIQUETA_METODO[m]}
-        </button>
-      ))}
-    </div>
-  );
-}
-
 /**
  * Un pago que ha llegado: se reparte solo entre lo que falta, empezando por
  * lo más antiguo (en las cuotas puede adelantar meses).
  */
-function ApuntarPago({ cobro, onCerrar }: { cobro: Cobro; onCerrar: () => void }) {
+function ApuntarPago({ cobro, guardado, onCerrar }: { cobro: Cobro; guardado: Cobro; onCerrar: () => void }) {
   const { acciones } = useDatos();
   const aviso = useAviso();
   const hoy = hoyISO();
@@ -320,9 +294,9 @@ function ApuntarPago({ cobro, onCerrar }: { cobro: Cobro; onCerrar: () => void }
 
   function guardar() {
     if (error || !resultado) return;
-    acciones.guardarCobro(resultado.cobro);
+    acciones.guardarCobro(comoGuardado(guardado, resultado.cobro));
     onCerrar();
-    aviso(`Apuntado: ${formatoEuros(centimos!)}`, 'ok', () => acciones.guardarCobro(cobro));
+    aviso(`Apuntado: ${formatoEuros(centimos!)}`, 'ok', () => acciones.guardarCobro(guardado));
   }
 
   return (
@@ -383,141 +357,6 @@ function ApuntarPago({ cobro, onCerrar }: { cobro: Cobro; onCerrar: () => void }
           </div>
         )}
       </form>
-    </Modal>
-  );
-}
-
-// ---------- Un plazo ----------
-
-/** Lo cobrado de un plazo (cada pago, con su fecha y cómo), y si tiene factura. Nada se guarda hasta «Guardar». */
-function FichaPlazo({ cobro, item, presupuesto, onCerrar }: { cobro: Cobro; item: ItemPlazo; presupuesto: boolean; onCerrar: () => void }) {
-  const { acciones } = useDatos();
-  const hoy = hoyISO();
-  const p = item.plazo;
-  const [pagos, setPagos] = useState<Pago[]>(p.pagos);
-  const [facturado, setFacturado] = useState(p.facturado);
-  const [nuevo, setNuevo] = useState<{ importe: string; fecha: FechaISO; metodo: MetodoPago | null } | null>(null);
-  const cobrado = sumaPagos(pagos);
-  const falta = Math.max(0, p.importe - cobrado);
-  const importeNuevo = nuevo ? centimosDeTexto(nuevo.importe) : null;
-  const errorNuevo = !nuevo
-    ? null
-    : importeNuevo === null || importeNuevo <= 0
-      ? 'Escribe un importe.'
-      : importeNuevo > falta
-        ? `De este plazo solo faltan ${formatoEuros(falta)}. Para más, usa «Apuntar pago».`
-        : null;
-  const cambiado = pagos !== p.pagos || facturado !== p.facturado;
-
-  function anadir() {
-    if (!nuevo || errorNuevo || importeNuevo === null) return;
-    setPagos([...pagos, { fecha: nuevo.fecha, importe: importeNuevo, metodo: nuevo.metodo }].sort((a, b) => a.fecha.localeCompare(b.fecha)));
-    setNuevo(null);
-  }
-
-  function guardar() {
-    acciones.guardarCobro(conPlazo(cobro, { ...p, pagos, facturado }));
-    onCerrar();
-  }
-
-  return (
-    <Modal
-      abierto
-      titulo={textoPlazo(item)}
-      onCerrar={onCerrar}
-      ancho={480}
-      pie={
-        <>
-          {nuevo && <span className="pie-error">Añade el pago o cancélalo antes de guardar.</span>}
-          <button className="boton" onClick={onCerrar}>
-            Cancelar
-          </button>
-          <button className="boton boton-primario" onClick={guardar} disabled={!cambiado || !!nuevo}>
-            Guardar
-          </button>
-        </>
-      }
-    >
-      <div className="ficha-plazo">
-        <div className="ficha-plazo-cabecera">
-          <b>{formatoEuros(p.importe)}</b>
-          <span className="tenue">
-            {p.alEntregar && !presupuesto ? 'Al entregar · ' : ''}
-            {fechaLarga(p.fecha)}
-          </span>
-          {falta === 0 ? (
-            <span className="ok-texto">
-              <Icono nombre="check" tam={14} /> Cobrado
-            </span>
-          ) : cobrado > 0 ? (
-            <span>
-              Cobrado {formatoEuros(cobrado)} · <b>faltan {formatoEuros(falta)}</b>
-            </span>
-          ) : (
-            <span className={p.fecha < hoy ? 'peligro-texto' : ''}>{p.fecha < hoy ? 'Sin cobrar, con retraso' : 'Sin cobrar'}</span>
-          )}
-        </div>
-
-        <h3 className="ficha-plazo-titulo">Pagos</h3>
-        {pagos.length === 0 && !nuevo && <p className="tenue pequeno">Aún no ha llegado nada.</p>}
-        {pagos.length > 0 && (
-          <ul className="lista-pagos">
-            {pagos.map((x, i) => (
-              <li key={`${x.fecha}-${i}`} className="fila-pago">
-                <span className="fila-pago-icono">
-                  <Icono nombre="check" tam={14} />
-                </span>
-                <span className="fila-pago-textos">
-                  <b>{formatoEuros(x.importe)}</b>
-                  <span className="tenue pequeno">
-                    {diaConMes(x.fecha)}
-                    {x.metodo && ` · ${ETIQUETA_METODO[x.metodo]}`}
-                  </span>
-                </span>
-                <button className="boton-icono" aria-label={`Quitar el pago de ${formatoEuros(x.importe)}`} onClick={() => setPagos(pagos.filter((_, j) => j !== i))}>
-                  <Icono nombre="papelera" tam={16} />
-                </button>
-              </li>
-            ))}
-          </ul>
-        )}
-
-        {nuevo ? (
-          <div className="nuevo-pago">
-            <div className="nuevo-pago-fila">
-              <div className="entrada-euros">
-                <input inputMode="decimal" aria-label="Importe del pago" value={nuevo.importe} onChange={(e) => setNuevo({ ...nuevo, importe: e.target.value })} autoFocus />
-                <span>€</span>
-              </div>
-              <input type="date" aria-label="Fecha del pago" value={nuevo.fecha} max={hoy} onChange={(e) => e.target.value && setNuevo({ ...nuevo, fecha: e.target.value })} />
-            </div>
-            <ChipsMetodo valor={nuevo.metodo} onCambiar={(metodo) => setNuevo({ ...nuevo, metodo })} />
-            {errorNuevo && nuevo.importe.trim() && <span className="peligro-texto pequeno">{errorNuevo}</span>}
-            <div className="nuevo-pago-botones">
-              <button className="boton boton-pequeno" onClick={() => setNuevo(null)}>
-                Cancelar
-              </button>
-              <button className="boton boton-primario boton-pequeno" onClick={anadir} disabled={!!errorNuevo}>
-                Añadir pago
-              </button>
-            </div>
-          </div>
-        ) : (
-          falta > 0 &&
-          !presupuesto && (
-            <button className="boton boton-suave boton-pequeno" onClick={() => setNuevo({ importe: textoDeCentimos(falta), fecha: hoy, metodo: null })}>
-              <Icono nombre="mas" tam={16} /> Añadir pago
-            </button>
-          )
-        )}
-
-        <label className="interruptor ficha-plazo-factura">
-          <input type="checkbox" checked={facturado} onChange={(e) => setFacturado(e.target.checked)} />
-          <span>
-            <Icono nombre="factura" tam={16} /> Factura enviada
-          </span>
-        </label>
-      </div>
     </Modal>
   );
 }
