@@ -96,7 +96,7 @@ export default function App() {
           <MemoriaNavegacion />
           <AvisoDePantallaNueva />
           <div className="app">
-            <nav className="nav" aria-label="Principal">
+            <nav className="nav" aria-label="Principal" style={{ '--pestanas': NAV_ZONA.length } as CSSProperties}>
               {/* Móvil: la píldora detrás del icono de la pestaña activa, que se desliza al cambiar. */}
               {actual >= 0 && <span className="nav-indicador" aria-hidden="true" style={{ '--i': actual } as CSSProperties} />}
               <div className="nav-marca">

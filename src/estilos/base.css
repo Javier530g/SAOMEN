@@ -186,7 +186,8 @@ textarea {
   height: calc(var(--nav-alto) + env(safe-area-inset-bottom));
   padding-bottom: env(safe-area-inset-bottom);
   display: grid;
-  grid-template-columns: repeat(6, 1fr);
+  /* Tantas columnas como pestañas tenga la parte (Cobros tiene menos). */
+  grid-template-columns: repeat(var(--pestanas, 6), 1fr);
   background: var(--superficie);
   border-top: 1px solid var(--borde);
 }
@@ -319,7 +320,7 @@ textarea {
 }
 
 /* ---------- Barra de abajo: la píldora de la pestaña activa ----------
-   Detrás del icono de la pestaña activa. Ocupa una columna de las seis y se
+   Detrás del icono de la pestaña activa. Ocupa una columna de la barra y se
    mueve con transform (lo hace la tarjeta gráfica, sin recalcular la página).
    Al cambiar de pestaña la mueve la transición de pantalla (abajo). En
    pantallas anchas basta el fondo del enlace. */
@@ -330,7 +331,7 @@ textarea {
     position: absolute;
     top: 7px;
     left: 0;
-    width: calc(100% / 6);
+    width: calc(100% / var(--pestanas, 6));
     height: 30px;
     transform: translateX(calc(var(--i) * 100%));
     transition: transform 0.34s cubic-bezier(0.34, 1.3, 0.64, 1);
