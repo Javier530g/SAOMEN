@@ -136,12 +136,13 @@ const s = StyleSheet.create({
   celdaFinde: { backgroundColor: C.beige },
   celdaFuera: { backgroundColor: C.fuera },
   celdaNum: { position: 'absolute', top: mm(1.2), right: mm(1.8), fontSize: 6.5, fontWeight: 700, color: C.num },
-  chip: { paddingVertical: mm(1.1), paddingHorizontal: mm(1.6), borderRadius: mm(1.4), lineHeight: 1.15 },
+  chip: { paddingVertical: mm(1.1), paddingHorizontal: mm(1.6), borderRadius: mm(1.4) },
   chipFeed: { backgroundColor: C.burdeos, color: C.crema },
   chipHistoria: { backgroundColor: C.azul, color: C.burdeos },
   chipEvento: { borderWidth: 0.85, borderStyle: 'dashed', borderColor: C.burdeos },
-  chipTipo: { ...mayus(5.4, 0.08) },
-  chipObj: { ...cursiva(600, 8.5) },
+  chipTipo: { ...mayus(5.4, 0.08), lineHeight: 1.3 },
+  chipObj: { ...cursiva(600, 8.5), lineHeight: 1.1 },
+  chipTitulo: { ...cursiva(600, 8), marginTop: mm(0.3), lineHeight: 1.05, textOverflow: 'ellipsis' },
   chipMas: { fontSize: 6, fontWeight: 700, color: C.tenue },
   leyenda: { flexDirection: 'row', gap: mm(7), marginTop: mm(4) },
   leyendaItem: { ...mayus(6.5, 0.25), flexDirection: 'row', alignItems: 'center', gap: mm(2) },
@@ -209,7 +210,7 @@ function DocMes({ cliente, mes, piezas, eventos, ajustes }: DatosPdfMes) {
 
   return (
     <Document title={`${cliente.nombreComercial} · ${nombreMesCapital(mes)}`} author="Saó" creator="Saó" producer="Saó" language="es">
-      <Portada cliente={cliente} mes={mes} piezas={ordenadas} grabaciones={grabaciones} ajustes={ajustes} />
+      <Portada cliente={cliente} mes={mes} piezas={ordenadas} grabaciones={grabaciones} />
 
       {ordenadas.length > 0 && (
         <Page size="A4" style={s.pagina}>
@@ -269,14 +270,13 @@ function Portada({
   mes,
   piezas,
   grabaciones,
-  ajustes,
-}: Omit<DatosPdfMes, 'eventos'> & { grabaciones: Evento[] }) {
+}: Omit<DatosPdfMes, 'eventos' | 'ajustes'> & { grabaciones: Evento[] }) {
   const dias = cuadriculaMes(mes);
   const semanas = Array.from({ length: dias.length / 7 }, (_, i) => dias.slice(i * 7, i * 7 + 7));
   const maxChips = semanas.length > 5 ? 2 : 3;
 
   return (
-    <Page size="A4" style={s.pagina} wrap={false}>
+    <Page size="A4" style={s.pagina}>
       <Logo alto={mm(14)} />
       <Text style={s.cliente}>{cliente.nombreComercial}</Text>
       <Text style={s.mes}>{nombreMesCapital(mes)}</Text>
@@ -294,7 +294,7 @@ function Portada({
           <View key={semana[0]} style={[s.calFila, s.calSemana]}>
             <Text style={s.calLateral}>S{i + 1}</Text>
             {semana.map((f) => (
-              <Dia key={f} fecha={f} mes={mes} piezas={piezas} grabaciones={grabaciones} maxChips={maxChips} ajustes={ajustes} />
+              <Dia key={f} fecha={f} mes={mes} piezas={piezas} grabaciones={grabaciones} maxChips={maxChips} />
             ))}
           </View>
         ))}
@@ -326,14 +326,12 @@ function Dia({
   piezas,
   grabaciones,
   maxChips,
-  ajustes,
 }: {
   fecha: FechaISO;
   mes: Mes;
   piezas: Pieza[];
   grabaciones: Evento[];
   maxChips: number;
-  ajustes: Ajustes;
 }) {
   const dentro = mesDeFecha(fecha) === mes;
   const estilo = [s.celda, diaSemana(fecha) >= 5 ? s.celdaFinde : {}, dentro ? {} : s.celdaFuera];
@@ -353,7 +351,11 @@ function Dia({
       .map((p) => (
         <View key={p.id} style={[s.chip, esFeed(p) ? s.chipFeed : s.chipHistoria]}>
           <Text style={s.chipTipo}>{ETIQUETA_TIPO[p.tipo]}</Text>
-          {usa(ajustes, p, 'objetivo') && p.objetivo && <Text style={s.chipObj}>{p.objetivo}</Text>}
+          {p.titulo.trim() && (
+            <Text style={[s.chipTitulo, { maxLines: maxChips > 2 ? 2 : 3 }]}>
+              {p.titulo.trim()}
+            </Text>
+          )}
         </View>
       )),
   ];
