@@ -304,16 +304,23 @@ function plazo(v: unknown): Plazo | null {
     id: txt(v.id) || nuevoId(),
     fecha,
     importe: centimos(v.importe),
+    iva: pctIva(v.iva),
     pagos: limpiar(v.pagos, pago),
     facturado: bool(v.facturado),
     alEntregar: bool(v.alEntregar),
   };
 }
 
+/** Un % de IVA: de 0 a 100 (lo que no lo es, sin IVA). Lo de antes del IVA no lo tiene. */
+function pctIva(v: unknown): number {
+  const n = num(v, 0);
+  return n > 0 && n <= 100 ? Math.round(n) : 0;
+}
+
 function tramo(v: unknown): TramoCuota | null {
   if (!esObj(v)) return null;
   const desde = mes(v.desde);
-  return desde ? { desde, cuota: centimos(v.cuota) } : null;
+  return desde ? { desde, cuota: centimos(v.cuota), iva: pctIva(v.iva) } : null;
 }
 
 function cobro(v: unknown): Cobro | null {
@@ -375,6 +382,8 @@ function ajustes(v: unknown): Ajustes {
     })
     .filter((f): f is FechaSenalada => f !== null);
   base.tarifasWeb = tarifasWeb(v.tarifasWeb);
+  const iva = esObj(v.iva) ? v.iva : {};
+  base.iva = { porDefecto: typeof iva.porDefecto === 'number' ? pctIva(iva.porDefecto) : AJUSTES_INICIALES.iva.porDefecto, criterioCaja: bool(iva.criterioCaja, false) };
   base.equipo = lista(v.equipo)
     .map((m): MiembroEquipo | null => (esObj(m) && txt(m.nombre).trim() ? { id: txt(m.id) || nuevoId(), nombre: txt(m.nombre).trim() } : null))
     .filter((m): m is MiembroEquipo => m !== null);

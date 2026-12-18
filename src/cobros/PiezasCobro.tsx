@@ -3,10 +3,11 @@ import type { Cobro, FechaISO, Mes, Plazo } from '../modelo/tipos';
 import { NumeroPasos } from '../componentes/comunes';
 import { Icono } from '../componentes/Icono';
 import { diasDelMes, hoyISO, mesActual, mesDeFecha, nombreMes, nombreMesCapital, partesMes, sumarMeses } from '../logica/fechas';
-import { fechaCuota, formatoEuros, mesDeCuota, plazosDe, ultimoPago, type Marca } from '../logica/cobros';
+import { useDatos } from '../estado/DatosProvider';
+import { baseDe, fechaCuota, formatoEuros, IVA_GENERAL, ivaDentro, masIva, mesDeCuota, plazosDe, SIN_IVA, ultimoPago, type Marca, type ModoIva } from '../logica/cobros';
 import { diaConMes } from '../web/comunesWeb';
 import { mesCorto } from './comunes';
-import { diaYMes, estadoVisual, ICONO_ESTADO, LeyendaCuotas, type EstadoVisual } from './visual';
+import { diaYMes, estadoVisual, ICONO_ESTADO, ImporteCasilla, LeyendaCuotas, type EstadoVisual } from './visual';
 
 /**
  * Piezas que comparten crear y editar un cobro: elegir el mes, el día y
@@ -273,7 +274,7 @@ export function AsiQuedaraMeses({
               <span className="casilla-mes-icono">
                 <Icono nombre={ICONO_ESTADO[e]} tam={15} />
               </span>
-              <span className="casilla-mes-importe">{e === 'nada' ? 'no' : importe ? formatoEuros(importe).replace(/ €$/, '') : '—'}</span>
+              {e !== 'nada' && importe ? <ImporteCasilla centimos={importe} /> : <span className="casilla-mes-importe">{e === 'nada' ? 'no' : '—'}</span>}
             </>
           );
           const clase = `casilla-mes ec-${e} ${m === actual ? 'actual' : ''}`;
@@ -423,3 +424,90 @@ export function ayer(hoy: FechaISO): FechaISO {
 
 export const finDeMes = (f: FechaISO): FechaISO => `${f.slice(0, 7)}-${String(diasDelMes(f.slice(0, 7))).padStart(2, '0')}`;
 
+
+// ---------- IVA ----------
+
+/** El IVA que se pone a lo nuevo (Ajustes de Cobros): normalmente, 21 % encima del precio. */
+export function useIvaNuevo(): ModoIva {
+  const { datos } = useDatos();
+  const pct = datos.ajustes.iva.porDefecto;
+  return pct > 0 ? masIva(pct) : SIN_IVA;
+}
+
+/** «+ IVA 21 %», «IVA incluido» o «Sin IVA». */
+export function textoModoIva(m: ModoIva): string {
+  if (m.pct <= 0) return 'Sin IVA';
+  return m.incluido ? `IVA incluido (${m.pct} %)` : `+ IVA ${m.pct} %`;
+}
+
+/**
+ * Cómo va el IVA del importe que se escribe: sin IVA y se le suma (lo
+ * normal), con el IVA ya dentro (un precio cerrado) o sin IVA. Con
+ * `bloqueado`, solo se enseña (y por qué no se puede cambiar).
+ */
+export function ElegirIva({ valor, onCambiar, bloqueado }: { valor: ModoIva; onCambiar: (m: ModoIva) => void; bloqueado?: string | null }) {
+  const nuevo = useIvaNuevo();
+  const pct = valor.pct || nuevo.pct || IVA_GENERAL;
+  if (bloqueado) {
+    return (
+      <p className="iva-fijo">
+        <span className="iva-fijo-chip">{textoModoIva(valor)}</span>
+        <span className="tenue pequeno">{bloqueado}</span>
+      </p>
+    );
+  }
+  const opciones: { texto: string; modo: ModoIva; activo: boolean }[] = [
+    { texto: `+ IVA ${pct} %`, modo: { pct, incluido: false }, activo: valor.pct > 0 && !valor.incluido },
+    { texto: 'IVA incluido', modo: { pct, incluido: true }, activo: valor.pct > 0 && valor.incluido },
+    { texto: 'Sin IVA', modo: SIN_IVA, activo: valor.pct <= 0 },
+  ];
+  return (
+    <div className="chips-filtro chips-iva" role="radiogroup" aria-label="IVA">
+      {opciones.map((o) => (
+        <button key={o.texto} type="button" role="radio" aria-checked={o.activo} className={`chip-filtro ${o.activo ? 'activo' : ''}`} onClick={() => onCambiar(o.modo)}>
+          {o.texto}
+        </button>
+      ))}
+    </div>
+  );
+}
+
+/**
+ * Lo que pagará el cliente y cuánto es IVA, con una barrita de dos colores:
+ * lo vuestro y lo de Hacienda. `total` con IVA; `pct` 0 = sin IVA.
+ */
+export function LineaIva({ total, pct, sufijo = '' }: { total: number | null; pct: number; sufijo?: string }) {
+  if (total === null || total <= 0) return null;
+  if (pct <= 0) {
+    return (
+      <p className="linea-iva">
+        <span>
+          Sin IVA: el cliente pagará <b>{formatoEuros(total)}</b>
+          {sufijo}
+        </span>
+      </p>
+    );
+  }
+  const iva = ivaDentro(total, pct);
+  const base = baseDe(total, pct);
+  return (
+    <div className="linea-iva">
+      <span>
+        El cliente pagará <b>{formatoEuros(total)}</b>
+        {sufijo}
+      </span>
+      <span className="linea-iva-barra" aria-hidden="true">
+        <span className="linea-iva-base" style={{ flexGrow: base }} />
+        <span className="linea-iva-iva" style={{ flexGrow: iva }} />
+      </span>
+      <span className="linea-iva-partes">
+        <span>
+          <i className="linea-iva-punto linea-iva-punto-base" /> {formatoEuros(base)} para vosotros
+        </span>
+        <span>
+          <i className="linea-iva-punto linea-iva-punto-iva" /> {formatoEuros(iva)} de IVA ({pct} %)
+        </span>
+      </span>
+    </div>
+  );
+}

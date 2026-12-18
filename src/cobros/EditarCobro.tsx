@@ -6,13 +6,13 @@ import { Modal } from '../componentes/Modal';
 import { TextoAuto } from '../componentes/comunes';
 import { Icono } from '../componentes/Icono';
 import { hoyISO, mesActual, nombreMes, sumarMeses } from '../logica/fechas';
-import { centimosDeTexto, conCuotas, conMarcas, cuotaEn, mesDeCuota, plazosDe, textoDeCentimos, type Marca } from '../logica/cobros';
+import { centimosDeTexto, conCuotas, conMarcas, cuotaEn, escritoDe, mesDeCuota, modoDe, plazosDe, textoDeCentimos, totalEscrito, type Marca, type ModoIva } from '../logica/cobros';
 import { Monograma } from '../web/visual';
 import { useCobros } from './EstadoCobros';
 import { EditorPrecio, EditorTramos, estadoPrecioInicial, tramosAFilas, validarPrecio, validarTramos, type EstadoPrecio, type FilaTramo } from './Formularios';
 import { ChipsMetodo } from './comunes';
 import { DibujoMensual, DibujoVarios } from './dibujos';
-import { AsiQuedaraMeses, ChipsDia, ChipsDuracion, ElegirMes, Seccion, VistaPlazos } from './PiezasCobro';
+import { AsiQuedaraMeses, ChipsDia, ChipsDuracion, ElegirIva, ElegirMes, LineaIva, Seccion, useIvaNuevo, VistaPlazos } from './PiezasCobro';
 import { estadoVisual } from './visual';
 
 type TipoCobro = 'mensual' | 'puntual';
@@ -22,14 +22,14 @@ type TipoCobro = 'mensual' | 'puntual';
  * hasta): un solo precio, sin fin o con fin. Si ha cambiado de precio por el
  * camino, null (se edita cada cambio).
  */
-function cuotaSencilla(tramos: TramoCuota[]): { cuota: number; inicio: Mes; meses: number | null } | null {
+function cuotaSencilla(tramos: TramoCuota[]): { cuota: number; iva: number; inicio: Mes; meses: number | null } | null {
   const t = tramos.slice().sort((a, b) => a.desde.localeCompare(b.desde));
   if (t.length === 0 || t.length > 2 || t[0].cuota <= 0) return null;
-  if (t.length === 1) return { cuota: t[0].cuota, inicio: t[0].desde, meses: null };
+  if (t.length === 1) return { cuota: t[0].cuota, iva: t[0].iva, inicio: t[0].desde, meses: null };
   if (t[1].cuota !== 0) return null;
   let n = 0;
   for (let m = t[0].desde; m < t[1].desde && n <= 60; m = sumarMeses(m, 1)) n++;
-  return n <= 60 ? { cuota: t[0].cuota, inicio: t[0].desde, meses: n } : null;
+  return n <= 60 ? { cuota: t[0].cuota, iva: t[0].iva, inicio: t[0].desde, meses: n } : null;
 }
 
 const DE_DONDE: Record<Cobro['origen'], string> = {
@@ -57,15 +57,18 @@ export function EditarCobro({ cobro, onCerrar }: { cobro: Cobro; onCerrar: () =>
   // Una cuota con cambios de precio por el camino se edita cambio a cambio.
   const [porTramos] = useState(cobro.mensual && cobro.tramos.length > 0 && !sencilla);
 
+  const ivaNuevo = useIvaNuevo();
   const [tipo, setTipo] = useState<TipoCobro>(cobro.mensual ? 'mensual' : 'puntual');
   const [clave, setClave] = useState(claveOriginal);
   const [concepto, setConcepto] = useState(cobro.concepto);
-  const [cuota, setCuota] = useState(sencilla ? textoDeCentimos(sencilla.cuota) : '');
+  // La cuota se escribe como se puso: sin IVA (y se suma), con el IVA incluido o sin IVA.
+  const [ivaCuota, setIvaCuota] = useState<ModoIva>(() => (sencilla ? modoDe(sencilla.cuota, sencilla.iva) : ivaNuevo));
+  const [cuota, setCuota] = useState(() => (sencilla ? textoDeCentimos(escritoDe(sencilla.cuota, modoDe(sencilla.cuota, sencilla.iva))) : ''));
   const [inicio, setInicio] = useState<Mes>(sencilla?.inicio ?? actual);
   const [dia, setDia] = useState(cobro.dia || 1);
   const [meses, setMeses] = useState<number | null>(sencilla?.meses ?? null);
   const [filasTramo, setFilasTramo] = useState<FilaTramo[]>(() => (cobro.mensual ? tramosAFilas(cobro.tramos) : []));
-  const [precio, setPrecio] = useState<EstadoPrecio>(() => estadoPrecioInicial(cobro.mensual ? [] : cobro.plazos, cobro.origen === 'proyecto' ? 'mitad' : 'unico'));
+  const [precio, setPrecio] = useState<EstadoPrecio>(() => estadoPrecioInicial(cobro.mensual ? [] : cobro.plazos, cobro.origen === 'proyecto' ? 'mitad' : 'unico', ivaNuevo));
   const [notas, setNotas] = useState(cobro.notas);
   // Lo que se toca en «Así quedará»: meses o plazos ya cobrados, meses que no se cobran.
   const [marcas, setMarcas] = useState<ReadonlyMap<string, Marca>>(new Map());
@@ -108,6 +111,8 @@ export function EditarCobro({ cobro, onCerrar }: { cobro: Cobro; onCerrar: () =>
   const elegido = c.porClave.get(clave);
   const opciones = c.clientes.filter((x) => x.activo || x.clave === clave);
   const centimos = centimosDeTexto(cuota);
+  // Lo que pagará al mes, con el IVA.
+  const cuotaTotal = centimos !== null ? totalEscrito(centimos, ivaCuota) : null;
   const vPrecio = tipo === 'puntual' ? validarPrecio(precio, entrega) : null;
   const vTramos = tipo === 'mensual' && porTramos ? validarTramos(filasTramo) : null;
   const tramos: TramoCuota[] | null =
@@ -116,7 +121,7 @@ export function EditarCobro({ cobro, onCerrar }: { cobro: Cobro; onCerrar: () =>
       : porTramos
         ? vTramos!.tramos
         : centimos && centimos > 0
-          ? [{ desde: inicio, cuota: centimos }, ...(meses ? [{ desde: sumarMeses(inicio, meses), cuota: 0 }] : [])]
+          ? [{ desde: inicio, cuota: cuotaTotal!, iva: ivaCuota.pct }, ...(meses ? [{ desde: sumarMeses(inicio, meses), cuota: 0, iva: 0 }] : [])]
           : null;
 
   const error =
@@ -157,7 +162,7 @@ export function EditarCobro({ cobro, onCerrar }: { cobro: Cobro; onCerrar: () =>
   const deMas = final?.mensual ? vencidos(final) - vencidos(cobro.mensual ? cobro : { ...cobro, mensual: true, plazos: [] }) : 0;
   // Lo cobrado de meses que, con el cambio, se quedan fuera.
   const fuera = final?.mensual ? final.plazos.filter((p) => p.pagos.length > 0 && cuotaEn(final, mesDeCuota(p.id) ?? '') <= 0).map((p) => mesDeCuota(p.id)!) : [];
-  const cambiaCuotaCobrada = cobro.mensual && !!sencilla && !porTramos && conPagos && centimos !== null && centimos > 0 && centimos !== sencilla.cuota;
+  const cambiaCuotaCobrada = cobro.mensual && !!sencilla && !porTramos && conPagos && cuotaTotal !== null && cuotaTotal > 0 && cuotaTotal !== sencilla.cuota;
 
   return (
     <Modal
@@ -229,7 +234,7 @@ export function EditarCobro({ cobro, onCerrar }: { cobro: Cobro; onCerrar: () =>
 
         {tipo === 'mensual' && porTramos && (
           <>
-            <EditorTramos filas={filasTramo} onCambiar={setFilasTramo} />
+            <EditorTramos filas={filasTramo} onCambiar={setFilasTramo} ivaNuevo={ivaNuevo} />
             <Seccion icono="euro" titulo="¿Qué día del mes se cobra?">
               <ChipsDia dia={dia} onCambiar={setDia} />
             </Seccion>
@@ -243,6 +248,12 @@ export function EditarCobro({ cobro, onCerrar }: { cobro: Cobro; onCerrar: () =>
                 <input aria-label="Cuota al mes" inputMode="decimal" value={cuota} onChange={(e) => setCuota(e.target.value)} placeholder="0" />
                 <span>€ al mes</span>
               </div>
+              <ElegirIva
+                valor={ivaCuota}
+                onCambiar={setIvaCuota}
+                bloqueado={conPagos && cobro.mensual ? 'Ya hay meses cobrados. Para cobrar con IVA desde un mes, usa «Cambiar cuota».' : null}
+              />
+              <LineaIva total={cuotaTotal} pct={ivaCuota.pct} sufijo=" al mes" />
             </Seccion>
             <Seccion icono="calendario" titulo="¿Desde qué mes?">
               <ElegirMes valor={inicio} onCambiar={setInicio} min={minMes} max={maxMes} />
@@ -265,7 +276,7 @@ export function EditarCobro({ cobro, onCerrar }: { cobro: Cobro; onCerrar: () =>
                 inicio={inicio}
                 meses={meses}
                 dia={dia}
-                centimos={centimos}
+                centimos={cuotaTotal}
                 marcas={marcas}
                 onMarcas={setMarcas}
                 pista={false}

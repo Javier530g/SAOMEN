@@ -8,13 +8,13 @@ import { Icono } from '../componentes/Icono';
 import { conTecladoFisico, useEsMovil } from '../componentes/useMedia';
 import { hoyISO, mesActual, mesDeFecha, nombreMes, sumarMeses } from '../logica/fechas';
 import { normalizar, nuevoId } from '../logica/util';
-import { centimosDeTexto, cobroPuntual, conCuotas, conMarcas, formatoEuros, type ClienteCobro, type Marca } from '../logica/cobros';
+import { centimosDeTexto, cobroPuntual, conCuotas, conMarcas, desgloseIva, formatoEuros, totalEscrito, type ClienteCobro, type Marca, type ModoIva } from '../logica/cobros';
 import { Monograma } from '../web/visual';
 import { useCobros } from './EstadoCobros';
 import { estadoPrecioInicial, fechaMasMeses, FilasPlazos, validarPrecio, type EstadoPrecio } from './Formularios';
 import { ChipsMetodo } from './comunes';
 import { DibujoIguales, DibujoMedida, DibujoMensual, DibujoPagado, DibujoPendiente, DibujoUnPago } from './dibujos';
-import { AsiQuedaraMeses, ayer, ChipsDia, ChipsDuracion, ElegirFecha, ElegirMes, finDeMes, FraseCuota, Seccion, VistaPlazos } from './PiezasCobro';
+import { AsiQuedaraMeses, ayer, ChipsDia, ChipsDuracion, ElegirFecha, ElegirIva, ElegirMes, finDeMes, FraseCuota, LineaIva, Seccion, useIvaNuevo, VistaPlazos } from './PiezasCobro';
 import { diaYMes } from './visual';
 
 /** Cómo se cobra un cobro nuevo: la misma cuota cada mes, todo de una vez o en varios pagos. */
@@ -107,6 +107,8 @@ export function CrearCobro({
   const tipo = tipoElegido ?? 'mensual';
   const [concepto, setConcepto] = useState('');
   const [importe, setImporte] = useState('');
+  // Se escribe sin IVA y se le suma (lo normal), con el IVA incluido o sin IVA.
+  const [iva, setIva] = useState<ModoIva>(useIvaNuevo());
   // Cada mes
   const [inicio, setInicio] = useState<Mes>(actual);
   const [dia, setDia] = useState(1);
@@ -127,26 +129,36 @@ export function CrearCobro({
 
   const elegido = c.porClave.get(clave);
   const centimos = centimosDeTexto(importe);
+  /** Lo que pagará el cliente (con el IVA). */
+  const totalCliente = centimos !== null ? totalEscrito(centimos, iva) : null;
   const base = useMemo(() => cobroPuntual({ id: nuevoId(), parte: 'web', clienteId: '', origen: 'manual', refId: null, concepto: '' }, []), []);
 
   // A medida se parte de los pagos iguales (y se vuelve a partir si cambia el precio).
   const inicialMedida = useMemo(
-    () => estadoPrecioInicial(validarPrecio({ total: importe, forma: 'plazos', n: nPagos, inicio: primera, filas: [] }, null).plazos ?? [], 'medida'),
-    [importe, nPagos, primera],
+    () => {
+      // Los plazos, escritos como el precio (sin IVA, con él incluido o sin IVA).
+      const partes = validarPrecio({ total: importe, iva: { pct: 0, incluido: false }, forma: 'plazos', n: nPagos, inicio: primera, filas: [] }, null).plazos ?? [];
+      return { ...estadoPrecioInicial(partes, 'medida', iva), iva };
+    },
+    [importe, nPagos, primera, iva],
   );
   const precio: EstadoPrecio | null =
     tipo === 'unico'
-      ? { total: importe, forma: 'unico', n: 1, inicio: fecha, filas: [] }
+      ? { total: importe, iva, forma: 'unico', n: 1, inicio: fecha, filas: [] }
       : tipo === 'plazos'
         ? reparto === 'medida'
-          ? { ...(medida ?? inicialMedida), total: importe }
-          : { total: importe, forma: 'plazos', n: nPagos, inicio: primera, filas: [] }
+          ? { ...(medida ?? inicialMedida), total: importe, iva }
+          : { total: importe, iva, forma: 'plazos', n: nPagos, inicio: primera, filas: [] }
         : null;
-  const firmaPrecio = precio ? JSON.stringify([precio.total, precio.forma, precio.n, precio.inicio, precio.filas.map((f) => [f.id, f.fecha, f.importe])]) : '';
+  const firmaPrecio = precio
+    ? JSON.stringify([precio.total, precio.iva, precio.forma, precio.n, precio.inicio, precio.filas.map((f) => [f.id, f.fecha, f.importe])])
+    : '';
   const vPrecio = useMemo(() => (precio ? validarPrecio(precio, null) : null), [firmaPrecio]);
 
   const tramos: TramoCuota[] | null =
-    tipo === 'mensual' && centimos && centimos > 0 ? [{ desde: inicio, cuota: centimos }, ...(meses ? [{ desde: sumarMeses(inicio, meses), cuota: 0 }] : [])] : null;
+    tipo === 'mensual' && centimos && centimos > 0
+      ? [{ desde: inicio, cuota: totalCliente!, iva: iva.pct }, ...(meses ? [{ desde: sumarMeses(inicio, meses), cuota: 0, iva: 0 }] : [])]
+      : null;
   const resultado: Cobro | null = tramos
     ? conCuotas({ ...base, mensual: true, plazos: [] }, tramos, dia)
     : vPrecio?.plazos
@@ -261,6 +273,8 @@ export function CrearCobro({
             />
             <span>€{tipo === 'mensual' ? ' al mes' : ''}</span>
           </div>
+          <ElegirIva valor={iva} onCambiar={(m) => (setIva(m), setMedida(null))} />
+          <LineaIva total={totalCliente} pct={iva.pct} sufijo={tipo === 'mensual' ? ' al mes' : ''} />
         </div>
       </form>
     );
@@ -400,8 +414,9 @@ export function CrearCobro({
           <FilaResumen onClick={() => irA('que')} etiqueta="Qué">
             <b>{concepto.trim()}</b>
             <span className="resumen-crear-importe">
-              {centimos ? formatoEuros(centimos) : ''}
+              {totalCliente ? formatoEuros(totalCliente) : ''}
               {tipo === 'mensual' ? ' al mes' : tipo === 'plazos' && resultado ? ` en ${resultado.plazos.length} pagos` : ''}
+              <span className="desglose-iva">{(totalCliente && desgloseIva(totalCliente, iva.pct)) || 'Sin IVA'}</span>
             </span>
           </FilaResumen>
           <FilaResumen onClick={() => irA('cuando')} etiqueta="Cuándo">
@@ -432,7 +447,7 @@ export function CrearCobro({
               inicio={inicio}
               meses={meses}
               dia={dia}
-              centimos={centimos}
+              centimos={totalCliente}
               marcas={marcasVivas}
               onMarcas={ponerMarcas}
               pista

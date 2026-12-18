@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { estadoPrecioInicial, fechaMasMeses, validarPrecio, type EstadoPrecio } from './Formularios';
 
-const base = (e: Partial<EstadoPrecio>): EstadoPrecio => ({ total: '', forma: 'unico', n: 3, inicio: '2026-12-15', filas: [], ...e });
+const base = (e: Partial<EstadoPrecio>): EstadoPrecio => ({ total: '', iva: { pct: 0, incluido: false }, forma: 'unico', n: 3, inicio: '2026-12-15', filas: [], ...e });
 
 describe('precio y plazos de un cobro', () => {
   it('el mismo día dentro de unos meses (o el último si el mes es más corto)', () => {
@@ -34,11 +34,14 @@ describe('precio y plazos de un cobro', () => {
   it('a mano: los plazos tienen que sumar el precio y no bajar de lo cobrado', () => {
     const cobrado = estadoPrecioInicial(
       [
-        { id: 'a', fecha: '2026-11-05', importe: 150000, pagos: [{ fecha: '2026-11-06', importe: 150000, metodo: null }], facturado: true, alEntregar: false },
-        { id: 'b', fecha: '2027-01-04', importe: 150000, pagos: [], facturado: false, alEntregar: true },
+        { id: 'a', fecha: '2026-11-05', importe: 150000, iva: 0, pagos: [{ fecha: '2026-11-06', importe: 150000, metodo: null }], facturado: true, alEntregar: false },
+        { id: 'b', fecha: '2027-01-04', importe: 150000, iva: 0, pagos: [], facturado: false, alEntregar: true },
       ],
       'mitad',
+      { pct: 21, incluido: false },
     );
+    // Lo de antes, sin IVA: se queda sin IVA.
+    expect(cobrado.iva).toEqual({ pct: 0, incluido: false });
     expect(cobrado.forma).toBe('medida');
     expect(cobrado.total).toBe('3000');
     expect(validarPrecio(cobrado, null).plazos?.length).toBe(2);
@@ -48,5 +51,26 @@ describe('precio y plazos de un cobro', () => {
     expect(validarPrecio({ ...menos, total: '2500' }, null).error).toMatch(/plazo 1/);
     // Quitar el precio con algo cobrado: no se puede.
     expect(validarPrecio({ ...cobrado, total: '' }, null).error).toMatch(/ponle precio/);
+  });
+
+  it('con IVA: se escribe sin IVA y se guarda lo que paga el cliente', () => {
+    const { plazos } = validarPrecio(base({ total: '1000', forma: 'mitad', iva: { pct: 21, incluido: false } }), '2027-01-20');
+    expect(plazos?.map((p) => [p.importe, p.iva])).toEqual([
+      [60500, 21],
+      [60500, 21],
+    ]);
+    // Con el IVA incluido, el precio es lo que paga.
+    expect(validarPrecio(base({ total: '500', iva: { pct: 21, incluido: true } }), null).plazos?.map((p) => [p.importe, p.iva])).toEqual([[50000, 21]]);
+  });
+
+  it('al editar, se escribe como se puso', () => {
+    const p = (importe: number, iva: number) => ({ id: 'a', fecha: '2026-12-01', importe, iva, pagos: [], facturado: false, alEntregar: false });
+    const conIva = estadoPrecioInicial([p(36300, 21)], 'unico', { pct: 0, incluido: false });
+    expect([conIva.total, conIva.iva]).toEqual(['300', { pct: 21, incluido: false }]);
+    expect(validarPrecio(conIva, null).plazos?.[0].importe).toBe(36300);
+    const incluido = estadoPrecioInicial([p(50000, 21)], 'unico', { pct: 0, incluido: false });
+    expect([incluido.total, incluido.iva]).toEqual(['500', { pct: 21, incluido: true }]);
+    // Uno nuevo: con el IVA de siempre.
+    expect(estadoPrecioInicial([], 'unico', { pct: 21, incluido: false }).iva).toEqual({ pct: 21, incluido: false });
   });
 });

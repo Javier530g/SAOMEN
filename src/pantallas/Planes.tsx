@@ -108,7 +108,7 @@ export function PantallaPlanes() {
                   <li className="tenue">por {p.periodo}</li>
                 </ul>
                 <p className="tenue pequeno">
-                  {p.precio !== null ? <span className="precio-plan">{formatoEuros(p.precio)} al mes</span> : <span className="sin-precio">Sin precio</span>}
+                  {p.precio !== null ? <span className="precio-plan">{formatoEuros(p.precio)} + IVA al mes</span> : <span className="sin-precio">Sin precio</span>}
                   {' · '}
                   {totalMes} piezas en {nombreMes(mes)} · {clientes} {clientes === 1 ? 'cliente' : 'clientes'}
                 </p>
@@ -152,8 +152,8 @@ function FormularioPlan({ plan, onCerrar }: { plan: Plan | null; onCerrar: () =>
     e.preventDefault();
     if (!p || !p.nombre.trim() || precioMal) return;
     acciones.guardarPlan({ ...p, nombre: p.nombre.trim(), precio: centimos });
-    // Los clientes con este plan: los que no tenían cuota la tienen desde ya; a los que la pagaban se les pregunta.
-    if (centimos !== antes) revisarCuotas(datos.clientes.filter((c) => c.planId === p.id).map((c) => c.id));
+    // Los clientes con este plan: se pregunta uno a uno (a los de siempre se les puede dejar otro precio).
+    if (centimos !== antes) revisarCuotas(datos.clientes.filter((c) => c.planId === p.id).map((c) => c.id), { preguntar: true });
     onCerrar();
   }
 
@@ -184,7 +184,7 @@ function FormularioPlan({ plan, onCerrar }: { plan: Plan | null; onCerrar: () =>
         </Campo>
         <div className="campo">
           <label className="campo-etiqueta" htmlFor="precio-plan">
-            Precio al mes
+            Precio al mes, sin IVA
           </label>
           <div className="entrada-euros">
             <input id="precio-plan" inputMode="decimal" value={precio} onChange={(e) => setPrecio(e.target.value)} placeholder="Sin precio" />
@@ -192,10 +192,10 @@ function FormularioPlan({ plan, onCerrar }: { plan: Plan | null; onCerrar: () =>
           </div>
           <span className="campo-ayuda">
             {usan === 0
-              ? 'Lo que paga cada cliente con este plan. Sale solo en Cobros.'
-              : centimos !== antes && antes !== null
-                ? `Al guardar, os preguntará qué hacer con ${usan === 1 ? 'el cliente que' : `los ${usan} clientes que`} ya lo ${usan === 1 ? 'paga' : 'pagan'}.`
-                : `Lo pagan ${usan === 1 ? '1 cliente' : `${usan} clientes`}. Sale solo en Cobros.`}
+              ? 'Lo que paga cada cliente nuevo con este plan (el IVA se suma en Cobros).'
+              : centimos !== antes
+                ? `Al guardar, os preguntará qué hacer con ${usan === 1 ? 'el cliente que lo tiene' : `cada uno de los ${usan} clientes que lo tienen`}: el precio del plan, otro precio o dejarlo como está.`
+                : `Lo tienen ${usan === 1 ? '1 cliente' : `${usan} clientes`}. El IVA se suma en Cobros.`}
           </span>
         </div>
         {plan?.periodo === 'mes' && (

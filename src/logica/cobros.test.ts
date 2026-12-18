@@ -51,6 +51,7 @@ const plazo = (id: string, fecha: string, euros: number, pagado = 0, alEntregar 
   id,
   fecha,
   importe: euros * 100,
+  iva: 0,
   pagos: pagado ? [{ fecha, importe: pagado * 100, metodo: null }] : [],
   facturado: false,
   alEntregar,
@@ -77,7 +78,7 @@ function cobro(c: Partial<Cobro> = {}): Cobro {
 }
 
 const mensual = (c: Partial<Cobro> = {}) =>
-  cobro({ id: 'plan-r1', parte: 'redes', clienteId: 'r1', origen: 'plan', concepto: '', mensual: true, tramos: [{ desde: '2026-10', cuota: 30000 }], dia: 5, ...c });
+  cobro({ id: 'plan-r1', parte: 'redes', clienteId: 'r1', origen: 'plan', concepto: '', mensual: true, tramos: [{ desde: '2026-10', cuota: 30000, iva: 0 }], dia: 5, ...c });
 
 const cliente = (c: Partial<Cliente> = {}): Cliente => ({
   id: 'r1',
@@ -197,12 +198,12 @@ describe('cuotas mensuales', () => {
     const c = mensual({ dia: 31 });
     expect(plazosDe(c, '2026-12').map((p) => p.fecha)).toEqual(['2026-10-31', '2026-11-30', '2026-12-31']);
     expect(fechaCuota('2027-02', 30)).toBe('2027-02-28');
-    expect(plazosDe(mensual({ tramos: [{ desde: '2027-03', cuota: 100 }] }), '2026-12')).toEqual([]);
+    expect(plazosDe(mensual({ tramos: [{ desde: '2027-03', cuota: 100, iva: 0 }] }), '2026-12')).toEqual([]);
     expect(plazosDe(mensual({ tramos: [] }), '2026-12')).toEqual([]);
   });
 
   it('el precio puede cambiar y dejar de cobrarse (0)', () => {
-    const c = mensual({ tramos: [{ desde: '2026-10', cuota: 30000 }, { desde: '2027-01', cuota: 35000 }, { desde: '2027-03', cuota: 0 }] });
+    const c = mensual({ tramos: [{ desde: '2026-10', cuota: 30000, iva: 0 }, { desde: '2027-01', cuota: 35000, iva: 0 }, { desde: '2027-03', cuota: 0, iva: 0 }] });
     expect(plazosDe(c, '2027-06').map((p) => `${p.fecha}:${p.importe / 100}`)).toEqual([
       '2026-10-05:300',
       '2026-11-05:300',
@@ -221,21 +222,21 @@ describe('cuotas mensuales', () => {
   });
 
   it('cambiar la cuota desde un mes sustituye lo programado después y revalúa lo apuntado', () => {
-    const base = mensual({ tramos: [{ desde: '2026-10', cuota: 30000 }, { desde: '2027-03', cuota: 40000 }] });
+    const base = mensual({ tramos: [{ desde: '2026-10', cuota: 30000, iva: 0 }, { desde: '2027-03', cuota: 40000, iva: 0 }] });
     const pagadoEnero = marcarCobrado(base, plazosDe(base, '2027-01').at(-1)!, '2027-01-05');
-    const c = cambiarCuota(pagadoEnero, '2027-01', 35000);
+    const c = cambiarCuota(pagadoEnero, '2027-01', 35000, 0);
     expect(c.tramos).toEqual([
-      { desde: '2026-10', cuota: 30000 },
-      { desde: '2027-01', cuota: 35000 },
+      { desde: '2026-10', cuota: 30000, iva: 0 },
+      { desde: '2027-01', cuota: 35000, iva: 0 },
     ]);
     // Enero estaba pagado a 300: ahora vale 350 y faltan 50.
     const enero = plazosDe(c, '2027-01').at(-1)!;
     expect(enero.importe).toBe(35000);
     expect(pendienteDe(enero)).toBe(5000);
     // Mismo precio que antes: no se apunta un cambio.
-    expect(cambiarCuota(mensual(), '2027-01', 30000).tramos).toEqual([{ desde: '2026-10', cuota: 30000 }]);
+    expect(cambiarCuota(mensual(), '2027-01', 30000, 0).tramos).toEqual([{ desde: '2026-10', cuota: 30000, iva: 0 }]);
     // Dejar de cobrar.
-    expect(cuotaFinal(cambiarCuota(mensual(), '2027-01', 0))).toBe(0);
+    expect(cuotaFinal(cambiarCuota(mensual(), '2027-01', 0, 0))).toBe(0);
   });
 
   it('con otro día de cobro, las cuotas ya apuntadas vencen el día nuevo', () => {
@@ -253,7 +254,7 @@ describe('cuotas mensuales', () => {
     const c = mensual();
     const [oct] = plazosDe(c, '2026-12');
     const medio = conPlazo(c, { ...oct, pagos: [{ fecha: '2026-10-05', importe: 10000, metodo: null }] });
-    const sinOctubre = conCuotas(medio, [{ desde: '2026-11', cuota: 30000 }], 1);
+    const sinOctubre = conCuotas(medio, [{ desde: '2026-11', cuota: 30000, iva: 0 }], 1);
     const octubre = plazosDe(sinOctubre, '2026-12').find((p) => p.id === 'mes-2026-10')!;
     expect(octubre.importe).toBe(10000);
     expect(pendienteDe(octubre)).toBe(0);
@@ -278,7 +279,7 @@ describe('cuotas mensuales', () => {
 
   it('lo cobrado de meses que ya no tocan no se pierde', () => {
     const c = marcarCobrado(mensual(), plazosDe(mensual(), '2026-12')[0], '2026-10-05');
-    const movido = { ...c, tramos: [{ desde: '2026-11', cuota: 30000 }] };
+    const movido = { ...c, tramos: [{ desde: '2026-11', cuota: 30000, iva: 0 }] };
     expect(plazosDe(movido, '2026-12').map((p) => p.id)).toEqual(['mes-2026-10', 'mes-2026-11', 'mes-2026-12']);
   });
 
@@ -322,7 +323,7 @@ describe('cuotas mensuales', () => {
     expect(plazosDe(mitad, '2026-12').map((p) => p.importe)).toEqual([30000, 30000, 15000]);
     // Sube la cuota: los meses normales cambian, el de la mitad y el que no se cobra no.
     const conCero = conImporteDelMes(mitad, '2026-11', 0);
-    const subida = cambiarCuota(conCero, '2026-10', 32000);
+    const subida = cambiarCuota(conCero, '2026-10', 32000, 0);
     expect(plazosDe(subida, '2026-12').map((p) => p.importe)).toEqual([32000, 0, 15000]);
     // Cambiar el día de cobro tampoco lo pierde.
     expect(plazosDe(conCuotas(conCero, conCero.tramos, 20), '2026-12').map((p) => `${p.fecha}:${p.importe}`)).toEqual([
@@ -341,7 +342,7 @@ describe('cuotas mensuales', () => {
     expect(casillas.filter((x) => x.plazo).map((x) => x.mes)).toEqual(['2026-10', '2026-11', '2026-12']);
     expect(cuotasDelAnio(c, 2027).every((x) => x.plazo)).toBe(true);
     expect(aniosDeCuotas(c, '2026-12-15')).toEqual([2026, 2027]);
-    expect(aniosDeCuotas(mensual({ tramos: [{ desde: '2025-03', cuota: 100 }, { desde: '2026-02', cuota: 0 }] }), '2026-12-15')).toEqual([2025, 2026]);
+    expect(aniosDeCuotas(mensual({ tramos: [{ desde: '2025-03', cuota: 100, iva: 0 }, { desde: '2026-02', cuota: 0, iva: 0 }] }), '2026-12-15')).toEqual([2025, 2026]);
     expect(aniosDeCuotas(mensual({ tramos: [] }), '2026-12-15')).toEqual([2026]);
   });
   it('un pago apuntado en el mes que no era se pasa a otro mes', () => {
@@ -372,7 +373,7 @@ describe('cuotas mensuales', () => {
 
   it('el pago de un mes que ya no tiene cuota (se cambió el primer mes) se pasa sin dejar rastro', () => {
     const c = marcarCobrado(mensual(), plazosDe(mensual(), '2026-10')[0], '2026-10-05');
-    const despues = conCuotas(c, [{ desde: '2026-11', cuota: 30000 }], 5);
+    const despues = conCuotas(c, [{ desde: '2026-11', cuota: 30000, iva: 0 }], 5);
     const oct = despues.plazos.find((p) => p.id === 'mes-2026-10')!;
     const movido = moverPago(despues, oct, 0, '2026-11')!;
     expect(movido.plazos.map((p) => p.id)).toEqual(['mes-2026-11']);
@@ -428,7 +429,7 @@ describe('quitar todos los pagos (pruebas)', () => {
     ]);
     let c = registrarPago(mensual(), 60000, '2026-11-10', null).cobro;
     c = conImporteDelMes(c, '2026-12', 0);
-    c = conPlazo({ ...c, tramos: [{ desde: '2026-11', cuota: 30000 }] }, { ...plazo('mes-2026-09', '2026-09-05', 300, 300) });
+    c = conPlazo({ ...c, tramos: [{ desde: '2026-11', cuota: 30000, iva: 0 }] }, { ...plazo('mes-2026-09', '2026-09-05', 300, 300) });
     const limpio = sinPagos(c);
     // Octubre y noviembre vuelven a ser cuotas sin tocar; diciembre sigue sin cobrarse; septiembre (sin cuota) se va.
     expect(limpio.plazos.map((p) => p.id)).toEqual(['mes-2026-12']);
@@ -449,28 +450,28 @@ describe('cuotas de los planes', () => {
 
   it('al decidir se apunta lo visto y no se vuelve a preguntar', () => {
     const [cambio] = cuotasPorRevisar([cliente()], [plan(30000)], []);
-    const c = aplicarDecision(cambio, { tipo: 'cambiar', desde: '2026-12' });
-    expect(c).toMatchObject({ id: 'plan-r1', origen: 'plan', mensual: true, tramos: [{ desde: '2026-12', cuota: 30000 }] });
+    const c = aplicarDecision(cambio, { tipo: 'cambiar', desde: '2026-12', iva: 0 });
+    expect(c).toMatchObject({ id: 'plan-r1', origen: 'plan', mensual: true, tramos: [{ desde: '2026-12', cuota: 30000, iva: 0 }] });
     expect(cuotasPorRevisar([cliente()], [plan(30000)], [c])).toEqual([]);
   });
 
   it('si sube el precio, se pregunta; mantener deja lo que pagaba', () => {
-    const c = aplicarDecision(cuotasPorRevisar([cliente()], [plan(30000)], [])[0], { tipo: 'cambiar', desde: '2026-10' });
+    const c = aplicarDecision(cuotasPorRevisar([cliente()], [plan(30000)], [])[0], { tipo: 'cambiar', desde: '2026-10', iva: 0 });
     const [cambio] = cuotasPorRevisar([cliente()], [plan(35000)], [c]);
     expect(cambio).toMatchObject({ actual: 30000, nueva: 35000 });
     const mantenido = aplicarDecision(cambio, { tipo: 'mantener' });
     expect(mantenido.tramos).toEqual(c.tramos);
     expect(cuotasPorRevisar([cliente()], [plan(35000)], [mantenido])).toEqual([]);
-    const subido = aplicarDecision(cambio, { tipo: 'cambiar', desde: '2027-01' });
+    const subido = aplicarDecision(cambio, { tipo: 'cambiar', desde: '2027-01', iva: 0 });
     expect(cuotaEn(subido, '2026-12')).toBe(30000);
     expect(cuotaEn(subido, '2027-01')).toBe(35000);
   });
 
   it('archivar o cambiar de plan también pregunta', () => {
-    const c = aplicarDecision(cuotasPorRevisar([cliente()], [plan(30000)], [])[0], { tipo: 'cambiar', desde: '2026-10' });
+    const c = aplicarDecision(cuotasPorRevisar([cliente()], [plan(30000)], [])[0], { tipo: 'cambiar', desde: '2026-10', iva: 0 });
     const [baja] = cuotasPorRevisar([cliente({ activo: false })], [plan(30000)], [c]);
     expect(baja).toMatchObject({ actual: 30000, nueva: 0 });
-    expect(cuotaFinal(aplicarDecision(baja, { tipo: 'cambiar', desde: '2027-01' }))).toBe(0);
+    expect(cuotaFinal(aplicarDecision(baja, { tipo: 'cambiar', desde: '2027-01', iva: 0 }))).toBe(0);
     const [otroPlan] = cuotasPorRevisar([cliente({ planId: 'p2' })], [plan(30000), plan(45000, 'p2')], [c]);
     expect(otroPlan).toMatchObject({ actual: 30000, nueva: 45000 });
   });
@@ -607,7 +608,7 @@ describe('normalizar', () => {
           clienteId: 'r1',
           mensual: true,
           dia: 45,
-          tramos: [{ desde: '2027-01', cuota: 1 }, { desde: '2026-10', cuota: 30000 }, { desde: '2027-01', cuota: 35000 }, { desde: 'x' }],
+          tramos: [{ desde: '2027-01', cuota: 1 }, { desde: '2026-10', cuota: 30000 }, { desde: '2027-01', cuota: 35000, iva: 21 }, { desde: 'x' }],
           planVisto: { planId: 'p1', precio: 30000 },
         },
         { id: 'c3' },
@@ -616,13 +617,14 @@ describe('normalizar', () => {
     expect(d.cobros).toHaveLength(2);
     const [a, b] = d.cobros;
     expect(a.origen).toBe('proyecto');
-    expect(a.plazos).toEqual([{ id: 'p', fecha: '2026-12-01', importe: 100, pagos: [{ fecha: '2026-12-02', importe: 50, metodo: null }], facturado: false, alEntregar: false }]);
+    expect(a.plazos).toEqual([{ id: 'p', fecha: '2026-12-01', importe: 100, iva: 0, pagos: [{ fecha: '2026-12-02', importe: 50, metodo: null }], facturado: false, alEntregar: false }]);
     expect(b).toMatchObject({
       parte: 'redes',
       origen: 'manual',
       mensual: true,
       dia: 31,
-      tramos: [{ desde: '2026-10', cuota: 30000 }, { desde: '2027-01', cuota: 35000 }],
+      // Lo de antes del IVA se queda sin IVA.
+      tramos: [{ desde: '2026-10', cuota: 30000, iva: 0 }, { desde: '2027-01', cuota: 35000, iva: 21 }],
       planVisto: { planId: 'p1', precio: 30000, activo: true },
     });
   });
@@ -631,5 +633,9 @@ describe('normalizar', () => {
     const d = normalizarDatos({ planes: [{ id: 'p', nombre: 'P', precio: 29999.6 }, { id: 'q', nombre: 'Q', precio: 'x' }], ajustes: { tarifasWeb: { hora: 4500, proyecto: { web: 150000, landing: -1 } } } });
     expect(d.planes.map((p) => p.precio)).toEqual([30000, null]);
     expect(d.ajustes.tarifasWeb).toEqual({ hora: 4500, proyecto: { web: 150000, ecommerce: null, landing: null, otro: null } });
+    // Sin ajustes de IVA (lo de antes): el 21 % y al facturar.
+    expect(d.ajustes.iva).toEqual({ porDefecto: 21, criterioCaja: false });
+    expect(normalizarDatos({ ajustes: { iva: { porDefecto: 0, criterioCaja: true } } }).ajustes.iva).toEqual({ porDefecto: 0, criterioCaja: true });
+    expect(normalizarDatos({ ajustes: { iva: { porDefecto: 'x' } } }).ajustes.iva.porDefecto).toBe(21);
   });
 });

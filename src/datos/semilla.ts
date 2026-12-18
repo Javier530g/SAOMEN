@@ -48,6 +48,7 @@ export const AJUSTES_INICIALES: Ajustes = {
   fechasPropias: [],
   equipo: [],
   tarifasWeb: { hora: null, proyecto: { web: null, ecommerce: null, landing: null, otro: null } },
+  iva: { porDefecto: 21, criterioCaja: false },
 };
 
 export function datosIniciales(): DatosApp {

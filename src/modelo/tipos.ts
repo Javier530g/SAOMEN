@@ -187,6 +187,18 @@ export interface Ajustes {
   fechasPropias: FechaSenalada[];
   equipo: MiembroEquipo[];
   tarifasWeb: TarifasWeb;
+  iva: AjustesIva;
+}
+
+/** El IVA de los cobros. */
+export interface AjustesIva {
+  /** El que se pone a lo nuevo (en %): 21 en general. */
+  porDefecto: number;
+  /**
+   * Criterio de caja: el IVA se paga a Hacienda cuando el cliente paga. Si
+   * no (lo normal), cuando se factura: lo de cada mes cuenta en su trimestre.
+   */
+  criterioCaja: boolean;
 }
 
 /**
@@ -335,8 +347,10 @@ export interface Plazo {
   id: Id;
   /** Cuándo toca cobrarlo. */
   fecha: FechaISO;
-  /** En céntimos. */
+  /** Lo que paga el cliente (con el IVA, si lleva), en céntimos. */
   importe: number;
+  /** El IVA que va dentro del importe, en % (0 = sin IVA). Lo de antes del IVA no lleva. */
+  iva: number;
   /** Lo que ha llegado de este plazo (puede ser en varias veces). */
   pagos: Pago[];
   /** Ya se le ha enviado la factura. */
@@ -355,10 +369,12 @@ export interface Plazo {
 export const ORIGENES_COBRO = ['plan', 'proyecto', 'pack', 'manual'] as const;
 export type OrigenCobro = (typeof ORIGENES_COBRO)[number];
 
-/** Desde ese mes (incluido) la cuota es esa; 0 = no se cobra. */
+/** Desde ese mes (incluido) la cuota es esa (con el IVA, si lleva); 0 = no se cobra. */
 export interface TramoCuota {
   desde: Mes;
   cuota: number;
+  /** El IVA que va dentro de la cuota, en % (0 = sin IVA). */
+  iva: number;
 }
 
 /** Cómo estaba el cliente la última vez que se decidió su cuota: si cambia algo, se pregunta. */

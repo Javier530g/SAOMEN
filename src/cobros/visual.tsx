@@ -187,6 +187,13 @@ export function BaldosaPlazo({
 
 // ---------- Calendario de las cuotas ----------
 
+/** El importe de una casilla de mes. Con céntimos va sin «€», para que quepa en el móvil. */
+export function ImporteCasilla({ centimos }: { centimos: number }) {
+  const texto = formatoEuros(centimos);
+  const corto = texto.includes(',') ? texto.replace(/\s€$/, '') : texto;
+  return <span className={`casilla-mes-importe ${corto.length > 7 ? 'largo' : ''}`}>{corto}</span>;
+}
+
 /** Una casilla del calendario de cuotas. */
 function CasillaCuota({ mes, plazo, hoy, onAbrir }: { mes: Mes; plazo: Plazo | null; hoy: FechaISO; onAbrir: () => void }) {
   const actual = mes === mesActual();
@@ -218,7 +225,7 @@ function CasillaCuota({ mes, plazo, hoy, onAbrir }: { mes: Mes; plazo: Plazo | n
       <span className="casilla-mes-icono">
         <Icono nombre={ICONO_ESTADO[e]} tam={e === 'cobrado' ? 18 : 16} />
       </span>
-      <span className="casilla-mes-importe">{e === 'nada' ? 'no' : formatoEuros(e === 'parcial' ? pendienteDe(plazo) : plazo.importe).replace(/ €$/, '')}</span>
+      {e === 'nada' ? <span className="casilla-mes-importe">no</span> : <ImporteCasilla centimos={e === 'parcial' ? pendienteDe(plazo) : plazo.importe} />}
     </button>
   );
 }

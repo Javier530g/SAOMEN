@@ -15,8 +15,16 @@ import {
   comoGuardado,
   cuotaEn,
   cuotaFinal,
+  desgloseIva,
+  escritoDe,
   idCuota,
   formatoEuros,
+  ivaDentro,
+  ivaEn,
+  ivaFinal,
+  modoDe,
+  totalEscrito,
+  type ModoIva,
   pendienteDe,
   plazosDe,
   registrarPago,
@@ -32,7 +40,7 @@ import { HojaPlazo } from './HojaPlazo';
 import { EditarCobro } from './EditarCobro';
 import { CalendarioCuotas, diaYMes, estadoVisual, LeyendaCuotas, TiraPlazos } from './visual';
 import { DibujoMensual } from './dibujos';
-import { ayer, ElegirFecha, ElegirMes, Seccion } from './PiezasCobro';
+import { ayer, ElegirFecha, ElegirIva, ElegirMes, LineaIva, Seccion, useIvaNuevo } from './PiezasCobro';
 
 /** Un cobro: cuánto se ha cobrado, sus plazos o cuotas y apuntar pagos. */
 export function PantallaCobro() {
@@ -100,6 +108,13 @@ function DetalleCobro({ visto, guardado, presupuesto }: { visto: Cobro; guardado
   // Desde cuándo se cobra la cuota de ahora (el primer mes del tramo de ahora, si no ha cambiado de precio).
   const inicioCuota = visto.mensual && tramos.length > 0 ? tramos[tramos.length - 1].desde : null;
   const listaPlazos = visto.plazos.map((p) => diaYMes(p.fecha)).join(' · ');
+  // El IVA de lo que se enseña arriba: la cuota de ahora (o la que viene), o todos los plazos.
+  const desglose = visto.mensual
+    ? desgloseIva(ahora || final, ahora ? ivaEn(visto, mes) : ivaFinal(visto))
+    : (() => {
+        const iva = visto.plazos.reduce((n, p) => n + ivaDentro(p.importe, p.iva), 0);
+        return iva > 0 ? `${formatoEuros(total - iva)} + ${formatoEuros(iva)} de IVA` : null;
+      })();
   // Todo lo que ha llegado de este cobro, lo último primero.
   const pagos = todosLosPlazos([visto], sumarMeses(mes, 60))
     .flatMap((item) => item.plazo.pagos.map((pago, k) => ({ item, pago, k })))
@@ -172,6 +187,7 @@ function DetalleCobro({ visto, guardado, presupuesto }: { visto: Cobro; guardado
                 <b className="heroe-cobro-importe">
                   {formatoEuros(ahora || final)} <span>al mes</span>
                 </b>
+                {(ahora || final) > 0 && <span className="desglose-iva">{desglose ?? 'Sin IVA'}</span>}
                 <span className="heroe-cobro-sub">
                   {ahora > 0 ? (inicioCuota ? `Desde ${nombreMes(inicioCuota)}` : 'En marcha') : final > 0 && cambioPrevisto ? `Empieza en ${nombreMes(cambioPrevisto.desde)}` : 'Ya no se cobra'}
                   {cambioPrevisto && ahora > 0 && (
@@ -189,6 +205,7 @@ function DetalleCobro({ visto, guardado, presupuesto }: { visto: Cobro; guardado
             ) : (
               <>
                 <b className="heroe-cobro-importe">{formatoEuros(total)}</b>
+                {total > 0 && <span className="desglose-iva">{desglose ?? 'Sin IVA'}</span>}
                 <span className="heroe-cobro-sub">{visto.plazos.length === 1 ? (visto.plazos[0].alEntregar ? 'Al entregar' : `Es de ${nombreMes(mesDeFecha(visto.plazos[0].fecha), false)}`) : listaPlazos}</span>
               </>
             )}
@@ -243,7 +260,7 @@ function DetalleCobro({ visto, guardado, presupuesto }: { visto: Cobro; guardado
 
       {visto.origen === 'plan' && (
         <p className="tenue pequeno nota-cobro">
-          Sale de su plan de redes{plan ? <> (<b>{plan.nombre}</b>{plan.precio !== null && <>, {formatoEuros(plan.precio)} al mes</>})</> : null}. Si cambia el
+          Sale de su plan de redes{plan ? <> (<b>{plan.nombre}</b>{plan.precio !== null && <>, {formatoEuros(plan.precio)} + IVA al mes</>})</> : null}. Si cambia el
           precio del plan, os preguntará qué hacer con su cuota.
         </p>
       )}
@@ -264,7 +281,10 @@ function DetalleCobro({ visto, guardado, presupuesto }: { visto: Cobro; guardado
                   Desde {nombreMes(t.desde)}
                   {t.desde > mes ? <em className="tramo-etiqueta">próximo</em> : i === tramos.findIndex((x) => x.desde <= mes) ? <em className="tramo-etiqueta">ahora</em> : null}
                 </span>
-                <b>{t.cuota ? `${formatoEuros(t.cuota)} al mes` : 'No se cobra'}</b>
+                <b>
+                  {t.cuota ? `${formatoEuros(t.cuota)} al mes` : 'No se cobra'}
+                  {t.cuota > 0 && <span className="desglose-iva">{desgloseIva(t.cuota, t.iva) ?? 'Sin IVA'}</span>}
+                </b>
               </li>
             ))}
             {tramos.length === 0 && <li className="tenue">Sin cuota</li>}
@@ -481,19 +501,26 @@ function CambiarCuota({ cobro, onCerrar }: { cobro: Cobro; onCerrar: () => void 
   const mes = mesActual();
   const pagadoEsteMes = plazosDe(cobro, mes).some((p) => p.id === idCuota(mes) && cobradoDe(p) > 0);
   const [desde, setDesde] = useState<Mes>(pagadoEsteMes ? sumarMeses(mes, 1) : mes);
-  const [cuota, setCuota] = useState(textoDeCentimos(cuotaFinal(cobro) || null));
+  const ivaNuevo = useIvaNuevo();
+  // Se escribe con el IVA de ahora (lo de antes del IVA, sin IVA); se puede cambiar.
+  const fin = cuotaFinal(cobro);
+  const modoAhora = fin > 0 ? modoDe(fin, ivaFinal(cobro)) : ivaNuevo;
+  const [iva, setIva] = useState<ModoIva>(modoAhora);
+  const [cuota, setCuota] = useState(textoDeCentimos(fin ? escritoDe(fin, modoAhora) : null));
   const meses = useMemo(() => {
     const res: Mes[] = [];
     const inicio = sumarMeses(mes, -12);
     for (let m = inicio; m <= sumarMeses(mes, 24); m = sumarMeses(m, 1)) res.push(m);
     return res;
   }, [mes]);
-  const centimos = centimosDeTexto(cuota);
+  const escrito = centimosDeTexto(cuota);
+  // Lo que pagará al mes, con el IVA.
+  const centimos = escrito === null ? null : totalEscrito(escrito, iva);
   const error = centimos === null ? 'Escribe la cuota en euros (0 para dejar de cobrar).' : null;
 
   function guardar() {
     if (centimos === null) return;
-    acciones.guardarCobro(cambiarCuota(cobro, desde, centimos));
+    acciones.guardarCobro(cambiarCuota(cobro, desde, centimos, iva.pct));
     onCerrar();
     aviso(centimos ? `Desde ${nombreMes(desde, false)}: ${formatoEuros(centimos)} al mes` : `Desde ${nombreMes(desde, false)} no se cobra`, 'ok', () =>
       acciones.guardarCobro(cobro),
@@ -529,11 +556,13 @@ function CambiarCuota({ cobro, onCerrar }: { cobro: Cobro; onCerrar: () => void 
           <span className="antes-despues-una">
             <span>Ahora</span>
             <b>{cuotaFinal(cobro) ? formatoEuros(cuotaFinal(cobro)) : 'No se cobra'}</b>
+            {fin > 0 && <small>{ivaFinal(cobro) > 0 ? 'con IVA' : 'sin IVA'}</small>}
           </span>
           <Icono nombre="der" tam={20} />
           <span className={`antes-despues-una despues ${centimos === 0 ? 'baja' : ''}`}>
             <span>Desde {nombreMes(desde, false)}</span>
             <b>{centimos === null ? '—' : centimos === 0 ? 'No se cobra' : formatoEuros(centimos)}</b>
+            {!!centimos && <small>{iva.pct > 0 ? 'con IVA' : 'sin IVA'}</small>}
           </span>
         </div>
         <Seccion icono="euro" titulo="¿Cuánto al mes?">
@@ -541,6 +570,12 @@ function CambiarCuota({ cobro, onCerrar }: { cobro: Cobro; onCerrar: () => void 
             <input id="nueva-cuota" aria-label="Cuota al mes" inputMode="decimal" value={cuota} onChange={(e) => setCuota(e.target.value)} autoFocus />
             <span>€ al mes</span>
           </div>
+          {escrito !== 0 && (
+            <>
+              <ElegirIva valor={iva} onCambiar={setIva} />
+              <LineaIva total={centimos} pct={iva.pct} sufijo=" al mes" />
+            </>
+          )}
         </Seccion>
         <Seccion icono="calendario" titulo="¿Desde qué mes?">
           <ElegirMes valor={desde} onCambiar={setDesde} min={meses[0]} max={meses[meses.length - 1]} />

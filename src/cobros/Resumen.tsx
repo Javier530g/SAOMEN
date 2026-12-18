@@ -28,6 +28,7 @@ import { HojaPlazo } from './HojaPlazo';
 import { CrearCobro } from './CrearCobro';
 import { BorrarPruebas } from './BorrarPruebas';
 import { BaldosaPlazo } from './visual';
+import { HuchaIva } from './HuchaIva';
 
 /** Cuántos meses se ven en el gráfico: los 6 anteriores, este y los 5 siguientes. */
 const ATRAS = 6;
@@ -140,7 +141,7 @@ export function PantallaCobros() {
             </b>{' '}
             Ha cambiado el precio de un plan, el plan de un cliente o se ha archivado.
           </span>
-          <button className="boton boton-pequeno" onClick={() => revisarCuotas()}>
+          <button className="boton boton-pequeno" onClick={() => revisarCuotas(undefined, { preguntar: true })}>
             Revisar
           </button>
         </div>
@@ -254,6 +255,8 @@ export function PantallaCobros() {
               </p>
             )}
           </section>
+
+          <HuchaIva cobros={c.vivos} hoy={hoy} criterioCaja={datos.ajustes.iva.criterioCaja} />
         </>
       )}
 

@@ -37,6 +37,7 @@ export function PantallaAjustes() {
       <SeccionCampos />
       <SeccionObjetivos />
       <SeccionTarifas />
+      <SeccionIva />
       <SeccionFechas />
       {esTemporadaNavidad() && <SeccionNavidad />}
       <SeccionCopia />
@@ -340,8 +341,8 @@ function SeccionTarifas() {
     <section className="tarjeta seccion">
       <h2>Precios de referencia (web)</h2>
       <p className="tenue pequeno">
-        Para no tener que acordarse: al crear un proyecto o un pack de horas, se ofrece este precio. Cambiarlos no cambia lo que ya tiene precio. Los
-        precios de redes van en cada plan.
+        Para no tener que acordarse: al crear un proyecto o un pack de horas, se ofrece este precio (sin IVA). Cambiarlos no cambia lo que ya tiene
+        precio. Los precios de redes van en cada plan.
       </p>
       <div className="formulario formulario-tarifas">
         <CampoTarifa etiqueta="Hora (packs de horas)" valor={t.hora} onGuardar={(hora) => guardar({ ...t, hora })} />
@@ -353,6 +354,54 @@ function SeccionTarifas() {
             onGuardar={(v) => guardar({ ...t, proyecto: { ...t.proyecto, [tipo]: v } })}
           />
         ))}
+      </div>
+    </section>
+  );
+}
+
+// ---------- IVA de los cobros ----------
+
+const TIPOS_IVA = [21, 10, 4, 0];
+
+function SeccionIva() {
+  const { datos, acciones } = useDatos();
+  const a = datos.ajustes;
+  const guardar = (iva: Partial<Ajustes['iva']>) => acciones.guardarAjustes({ ...a, iva: { ...a.iva, ...iva } });
+  return (
+    <section className="tarjeta seccion">
+      <h2>IVA de los cobros</h2>
+      <p className="tenue pequeno">
+        Los precios se escriben sin IVA y la app se lo suma (en cada cobro se puede elegir «IVA incluido» o «Sin IVA»). Lo que ya estaba apuntado antes se
+        queda sin IVA.
+      </p>
+      <div className="campo">
+        <span className="campo-etiqueta">IVA de lo nuevo</span>
+        <div className="chips-filtro" role="radiogroup" aria-label="IVA de lo nuevo">
+          {TIPOS_IVA.map((pct) => (
+            <button
+              key={pct}
+              type="button"
+              role="radio"
+              aria-checked={a.iva.porDefecto === pct}
+              className={`chip-filtro ${a.iva.porDefecto === pct ? 'activo' : ''}`}
+              onClick={() => guardar({ porDefecto: pct })}
+            >
+              {pct ? `${pct} %` : 'Sin IVA'}
+            </button>
+          ))}
+        </div>
+      </div>
+      <div className="campo">
+        <span className="campo-etiqueta">¿Cuándo pagáis el IVA a Hacienda?</span>
+        <div className="chips-filtro" role="radiogroup" aria-label="Cuándo se paga el IVA">
+          <button type="button" role="radio" aria-checked={!a.iva.criterioCaja} className={`chip-filtro ${!a.iva.criterioCaja ? 'activo' : ''}`} onClick={() => guardar({ criterioCaja: false })}>
+            Al facturar (lo normal)
+          </button>
+          <button type="button" role="radio" aria-checked={a.iva.criterioCaja} className={`chip-filtro ${a.iva.criterioCaja ? 'activo' : ''}`} onClick={() => guardar({ criterioCaja: true })}>
+            Al cobrar (criterio de caja)
+          </button>
+        </div>
+        <span className="campo-ayuda">Sirve para la hucha del IVA de Cobros: qué entra en cada trimestre. Si no lo sabéis seguro, preguntad a la gestoría.</span>
       </div>
     </section>
   );

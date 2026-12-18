@@ -4,9 +4,10 @@ import { NumeroPasos } from '../componentes/comunes';
 import { Icono } from '../componentes/Icono';
 import { hoyISO, mesActual, nombreMesCapital, sumarMeses, partesFecha, diasDelMes } from '../logica/fechas';
 import { nuevoId } from '../logica/util';
-import { ajustarTotal, centimosDeTexto, formatoEuros, repartir, sumaPagos, textoDeCentimos } from '../logica/cobros';
+import { ajustarTotal, centimosDeTexto, escritoDe, formatoEuros, modoDe, repartir, sumaPagos, textoDeCentimos, totalEscrito, type ModoIva } from '../logica/cobros';
 import { diaConMes } from '../web/comunesWeb';
 import { DibujoEntrega, DibujoIguales, DibujoMedida, DibujoMitadEntrega, DibujoUnPago } from './dibujos';
+import { ElegirIva, LineaIva } from './PiezasCobro';
 
 // ---------- Precio y plazos (cobros sueltos, proyectos y packs) ----------
 
@@ -23,8 +24,10 @@ export interface FilaEditable {
 }
 
 export interface EstadoPrecio {
-  /** El precio (vacío = sin precio). */
+  /** El precio (vacío = sin precio), escrito como diga `iva`. */
   total: string;
+  /** Cómo van escritos el precio y los plazos: sin IVA (se suma), con el IVA incluido o sin IVA. */
+  iva: ModoIva;
   forma: Forma;
   /** En varios plazos: cuántos. */
   n: number;
@@ -51,10 +54,12 @@ const fila = (fecha: FechaISO, importe: number, alEntregar = false): FilaEditabl
 
 const hayPagos = (e: EstadoPrecio) => e.filas.some((f) => f.pagos.length > 0);
 
-const aPlazo = (f: FilaEditable): Plazo => ({
+/** Una fila tal y como se guarda: con lo que paga el cliente (con el IVA, si lleva). */
+const aPlazo = (f: FilaEditable, iva: ModoIva): Plazo => ({
   id: f.id,
   fecha: f.fecha,
-  importe: centimosDeTexto(f.importe) ?? 0,
+  importe: totalEscrito(centimosDeTexto(f.importe) ?? 0, iva),
+  iva: iva.pct,
   pagos: f.pagos,
   facturado: f.facturado,
   alEntregar: f.alEntregar,
@@ -79,14 +84,29 @@ function generar(e: EstadoPrecio, entrega: FechaISO | null): FilaEditable[] {
   }
 }
 
-export function estadoPrecioInicial(plazos: Plazo[], forma: Forma): EstadoPrecio {
+/**
+ * El editor con unos plazos que ya hay (o vacío, para uno nuevo con el IVA
+ * de siempre). Los importes se escriben como se pusieron: sin IVA (300 € + IVA),
+ * con el IVA incluido (un precio redondo) o sin IVA.
+ */
+export function estadoPrecioInicial(plazos: Plazo[], forma: Forma, ivaNuevo: ModoIva): EstadoPrecio {
   const total = plazos.reduce((n, p) => n + p.importe, 0);
+  const iva = plazos.length ? modoDe(total, plazos.find((p) => p.iva > 0)?.iva ?? 0) : ivaNuevo;
+  const filas = plazos.map((p) => ({
+    id: p.id,
+    fecha: p.fecha,
+    importe: textoDeCentimos(escritoDe(p.importe, iva)),
+    alEntregar: p.alEntregar,
+    pagos: p.pagos,
+    facturado: p.facturado,
+  }));
   return {
-    total: plazos.length ? textoDeCentimos(total) : '',
+    total: plazos.length ? textoDeCentimos(filas.reduce((n, f) => n + (centimosDeTexto(f.importe) ?? 0), 0)) : '',
+    iva,
     forma: plazos.length ? 'medida' : forma,
     n: 3,
     inicio: plazos[0]?.fecha ?? hoyISO(),
-    filas: plazos.map((p) => ({ id: p.id, fecha: p.fecha, importe: textoDeCentimos(p.importe), alEntregar: p.alEntregar, pagos: p.pagos, facturado: p.facturado })),
+    filas,
   };
 }
 
@@ -97,7 +117,7 @@ export function validarPrecio(e: EstadoPrecio, entrega: FechaISO | null): { plaz
   if (total === null) return { plazos: null, error: 'Escribe el precio en euros, por ejemplo 1200 o 1200,50.' };
   if (total === 0) return { plazos: null, error: 'El precio no puede ser 0 € (si no se cobra, déjalo vacío).' };
   const cobrado = e.filas.reduce((n, f) => n + sumaPagos(f.pagos), 0);
-  if (total < cobrado) return { plazos: null, error: `Ya se han cobrado ${formatoEuros(cobrado)}: el precio no puede ser menos.` };
+  if (totalEscrito(total, e.iva) < cobrado) return { plazos: null, error: `Ya se han cobrado ${formatoEuros(cobrado)}: el precio no puede ser menos.` };
   const filas = e.forma === 'medida' || hayPagos(e) ? e.filas : generar(e, entrega);
   if (filas.length === 0) return { plazos: null, error: 'Añade al menos un plazo.' };
   const plazos: Plazo[] = [];
@@ -105,11 +125,12 @@ export function validarPrecio(e: EstadoPrecio, entrega: FechaISO | null): { plaz
     const imp = centimosDeTexto(f.importe);
     if (imp === null) return { plazos: null, error: `El plazo ${i + 1} no tiene un importe válido.` };
     if (imp === 0) return { plazos: null, error: `El plazo ${i + 1} está a 0 €: quítalo.` };
-    if (imp < sumaPagos(f.pagos)) return { plazos: null, error: `Del plazo ${i + 1} ya se han cobrado ${formatoEuros(sumaPagos(f.pagos))}: no puede ser menos.` };
+    if (totalEscrito(imp, e.iva) < sumaPagos(f.pagos)) return { plazos: null, error: `Del plazo ${i + 1} ya se han cobrado ${formatoEuros(sumaPagos(f.pagos))}: no puede ser menos.` };
     if (!/^\d{4}-\d{2}-\d{2}$/.test(f.fecha)) return { plazos: null, error: `El plazo ${i + 1} no tiene fecha.` };
-    plazos.push(aPlazo(f));
+    plazos.push(aPlazo(f, e.iva));
   }
-  const suma = plazos.reduce((n, p) => n + p.importe, 0);
+  // Se compara como está escrito (con el IVA de cada plazo pueden bailar los céntimos).
+  const suma = filas.reduce((n, f) => n + (centimosDeTexto(f.importe) ?? 0), 0);
   if (suma !== total) return { plazos: null, error: `Los plazos suman ${formatoEuros(suma)} y el precio es ${formatoEuros(total)}.` };
   return { plazos, error: null };
 }
@@ -142,7 +163,7 @@ export function FormasPago({ formas, valor, onCambiar }: { formas: Forma[]; valo
 }
 
 /** Cómo quedan los plazos (sin tocar): una ficha por pago, con su importe y su día. */
-export function VistaPrecio({ filas, entrega }: { filas: FilaEditable[]; entrega: FechaISO | null }) {
+export function VistaPrecio({ filas, entrega, iva }: { filas: FilaEditable[]; entrega: FechaISO | null; iva: ModoIva }) {
   return (
     <div className="tira-plazos-pasos vista-precio">
       {filas.map((f, i) => (
@@ -153,7 +174,7 @@ export function VistaPrecio({ filas, entrega }: { filas: FilaEditable[]; entrega
             </span>
             {filas.length > 1 ? `Plazo ${i + 1}` : f.alEntregar ? 'Al entregar' : 'Pago único'}
           </span>
-          <b>{formatoEuros(centimosDeTexto(f.importe) ?? 0)}</b>
+          <b>{formatoEuros(totalEscrito(centimosDeTexto(f.importe) ?? 0, iva))}</b>
           <span className="paso-plazo-cuando">{f.alEntregar ? (entrega ? `Al entregar · ${diaConMes(entrega)}` : 'Al entregar') : diaConMes(f.fecha)}</span>
         </span>
       ))}
@@ -176,9 +197,14 @@ export function FilasPlazos({
   const total = centimosDeTexto(e.total);
   const suma = e.filas.reduce((n, f) => n + (centimosDeTexto(f.importe) ?? 0), 0);
   const cambiarFila = (id: Id, cambios: Partial<FilaEditable>) => onCambiar({ ...e, filas: e.filas.map((f) => (f.id === id ? { ...f, ...cambios } : f)) });
+  // Se cuadra como está escrito: lo cobrado de cada plazo, pasado a lo escrito.
   const ajustar = () => {
     if (total === null) return;
-    const { plazos } = ajustarTotal(e.filas.map(aPlazo), total);
+    const escritos = e.filas.map((f): Plazo => {
+      const cobrado = sumaPagos(f.pagos);
+      return { ...aPlazo(f, { pct: 0, incluido: false }), pagos: cobrado ? [{ fecha: f.fecha, importe: escritoDe(cobrado, e.iva), metodo: null }] : [] };
+    });
+    const { plazos } = ajustarTotal(escritos, total);
     const importes = new Map(plazos.map((p) => [p.id, p.importe]));
     onCambiar({ ...e, filas: e.filas.map((f) => ({ ...f, importe: textoDeCentimos(importes.get(f.id) ?? 0) })) });
   };
@@ -290,6 +316,8 @@ export function EditorPrecio({
           <input id="precio-total" inputMode="decimal" value={e.total} onChange={(ev) => onCambiar({ ...e, total: ev.target.value })} placeholder="0" />
           <span>€</span>
         </div>
+        <ElegirIva valor={e.iva} onCambiar={(iva) => onCambiar({ ...e, iva })} bloqueado={conPagos ? 'Ya hay algo cobrado: el IVA se queda como está.' : null} />
+        <LineaIva total={total !== null ? generadas.reduce((n, f) => n + totalEscrito(centimosDeTexto(f.importe) ?? 0, e.iva), 0) || totalEscrito(total, e.iva) : null} pct={e.iva.pct} />
       </div>
 
       {!e.total.trim() && e.filas.length > 0 && !conPagos && <p className="tenue pequeno">Sin precio: al guardar se quita lo que había que cobrar.</p>}
@@ -325,7 +353,7 @@ export function EditorPrecio({
           {e.forma === 'medida' || conPagos ? (
             <FilasPlazos valor={e} onCambiar={onCambiar} conEntrega={conEntrega} entrega={entrega} />
           ) : (
-            !sinVista && total !== null && total > 0 && <VistaPrecio filas={generadas} entrega={entrega} />
+            !sinVista && total !== null && total > 0 && <VistaPrecio filas={generadas} entrega={entrega} iva={e.iva} />
           )}
           {notaEntrega && (
             <p className="tenue pequeno">
@@ -340,20 +368,26 @@ export function EditorPrecio({
 
 // ---------- Cuotas mensuales ----------
 
+/** Un precio desde un mes, escrito como diga su IVA (cada cambio de precio lleva el suyo). */
 export interface FilaTramo {
   id: Id;
   desde: Mes;
   cuota: string;
+  iva: ModoIva;
 }
 
-export const tramosAFilas = (tramos: TramoCuota[]): FilaTramo[] => tramos.map((t) => ({ id: nuevoId(), desde: t.desde, cuota: textoDeCentimos(t.cuota) }));
+export const tramosAFilas = (tramos: TramoCuota[]): FilaTramo[] =>
+  tramos.map((t) => {
+    const iva = modoDe(t.cuota, t.iva);
+    return { id: nuevoId(), desde: t.desde, cuota: textoDeCentimos(escritoDe(t.cuota, iva)), iva };
+  });
 
 export function validarTramos(filas: FilaTramo[]): { tramos: TramoCuota[] | null; error: string | null } {
   const tramos: TramoCuota[] = [];
   for (const f of filas) {
     const cuota = centimosDeTexto(f.cuota);
     if (cuota === null) return { tramos: null, error: 'Alguna cuota no tiene un importe válido (0 si ese mes deja de cobrarse).' };
-    tramos.push({ desde: f.desde, cuota });
+    tramos.push({ desde: f.desde, cuota: totalEscrito(cuota, f.iva), iva: cuota > 0 ? f.iva.pct : 0 });
   }
   if (new Set(tramos.map((t) => t.desde)).size !== tramos.length) return { tramos: null, error: 'Hay dos precios desde el mismo mes.' };
   return { tramos: tramos.sort((a, b) => a.desde.localeCompare(b.desde)), error: null };
@@ -368,7 +402,25 @@ function mesesTramo(filas: FilaTramo[]): Mes[] {
   return res;
 }
 
-export function EditorTramos({ filas, onCambiar }: { filas: FilaTramo[]; onCambiar: (f: FilaTramo[]) => void }) {
+/** El IVA de un cambio de precio, en pequeño: «+ IVA», «IVA incl.» o «Sin IVA». */
+function SelectorIvaFila({ valor, pctNuevo, onCambiar }: { valor: ModoIva; pctNuevo: number; onCambiar: (m: ModoIva) => void }) {
+  const pct = valor.pct || pctNuevo || 21;
+  const actual = valor.pct <= 0 ? 'sin' : valor.incluido ? 'incluido' : 'mas';
+  return (
+    <select
+      className="selector-iva-fila"
+      aria-label="IVA"
+      value={actual}
+      onChange={(e) => onCambiar(e.target.value === 'sin' ? { pct: 0, incluido: false } : { pct, incluido: e.target.value === 'incluido' })}
+    >
+      <option value="mas">+ IVA {pct} %</option>
+      <option value="incluido">IVA incl.</option>
+      <option value="sin">Sin IVA</option>
+    </select>
+  );
+}
+
+export function EditorTramos({ filas, onCambiar, ivaNuevo }: { filas: FilaTramo[]; onCambiar: (f: FilaTramo[]) => void; ivaNuevo: ModoIva }) {
   const meses = useMemo(() => mesesTramo(filas), [filas]);
   const ordenadas = filas.slice().sort((a, b) => a.desde.localeCompare(b.desde));
   return (
@@ -376,9 +428,9 @@ export function EditorTramos({ filas, onCambiar }: { filas: FilaTramo[]; onCambi
       <span className="campo-etiqueta">Cuánto paga al mes</span>
       <ul className="lista-filas-plazo">
         {ordenadas.map((f, i) => (
-          <li key={f.id} className="fila-editar-plazo">
-            <span className="tenue pequeno">{i === 0 ? 'Desde' : 'Y desde'}</span>
-            <select value={f.desde} aria-label="Desde el mes" onChange={(e) => onCambiar(filas.map((x) => (x.id === f.id ? { ...x, desde: e.target.value } : x)))}>
+          <li key={f.id} className="fila-editar-plazo fila-tramo">
+            <span className="tenue pequeno tramo-desde">{i === 0 ? 'Desde' : 'Y desde'}</span>
+            <select className="tramo-mes" value={f.desde} aria-label="Desde el mes" onChange={(e) => onCambiar(filas.map((x) => (x.id === f.id ? { ...x, desde: e.target.value } : x)))}>
               {meses.map((m) => (
                 <option key={m} value={m}>
                   {nombreMesCapital(m)}
@@ -389,8 +441,12 @@ export function EditorTramos({ filas, onCambiar }: { filas: FilaTramo[]; onCambi
               <input inputMode="decimal" aria-label="Cuota al mes" value={f.cuota} onChange={(e) => onCambiar(filas.map((x) => (x.id === f.id ? { ...x, cuota: e.target.value } : x)))} />
               <span>€</span>
             </div>
-            {centimosDeTexto(f.cuota) === 0 && <span className="tenue pequeno">no se cobra</span>}
-            <button type="button" className="boton-icono" aria-label="Quitar" onClick={() => onCambiar(filas.filter((x) => x.id !== f.id))}>
+            {centimosDeTexto(f.cuota) === 0 ? (
+              <span className="tenue pequeno tramo-iva">no se cobra</span>
+            ) : (
+              <SelectorIvaFila valor={f.iva} pctNuevo={ivaNuevo.pct} onCambiar={(iva) => onCambiar(filas.map((x) => (x.id === f.id ? { ...x, iva } : x)))} />
+            )}
+            <button type="button" className="boton-icono tramo-quitar" aria-label="Quitar" onClick={() => onCambiar(filas.filter((x) => x.id !== f.id))}>
               <Icono nombre="cerrar" tam={16} />
             </button>
           </li>
@@ -402,7 +458,7 @@ export function EditorTramos({ filas, onCambiar }: { filas: FilaTramo[]; onCambi
             onClick={() => {
               const ultima = ordenadas.at(-1);
               const desde = ultima ? sumarMeses(ultima.desde > mesActual() ? ultima.desde : mesActual(), 1) : mesActual();
-              onCambiar([...filas, { id: nuevoId(), desde, cuota: ultima?.cuota ?? '' }]);
+              onCambiar([...filas, { id: nuevoId(), desde, cuota: ultima?.cuota ?? '', iva: ivaNuevo }]);
             }}
           >
             <Icono nombre="mas" tam={16} /> {ordenadas.length ? 'Cambio de precio' : 'Añadir cuota'}
@@ -411,14 +467,14 @@ export function EditorTramos({ filas, onCambiar }: { filas: FilaTramo[]; onCambi
             <button
               type="button"
               className="boton boton-suave boton-pequeno"
-              onClick={() => onCambiar([...filas, { id: nuevoId(), desde: sumarMeses(mesActual(), 1), cuota: '0' }])}
+              onClick={() => onCambiar([...filas, { id: nuevoId(), desde: sumarMeses(mesActual(), 1), cuota: '0', iva: ivaNuevo }])}
             >
               Dejar de cobrar
             </button>
           )}
         </li>
       </ul>
-      <p className="tenue pequeno">Lo que ya se ha cobrado no se toca. Con 0 €, desde ese mes no se cobra.</p>
+      <p className="tenue pequeno">Lo que ya se ha cobrado no se toca. Con 0 €, desde ese mes no se cobra. Cada precio lleva su IVA: lo de antes del IVA, «Sin IVA».</p>
     </div>
   );
 }

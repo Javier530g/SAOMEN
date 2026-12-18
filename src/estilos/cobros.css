@@ -9,6 +9,9 @@
   --por-cobrar: color-mix(in srgb, var(--cobrado) 16%, transparent);
   --por-cobrar-borde: color-mix(in srgb, var(--cobrado) 38%, transparent);
   --sin-cobrar: color-mix(in srgb, var(--peligro) 72%, transparent);
+  /* La parte del IVA (la de Hacienda). */
+  --iva: #d99a1e;
+  --iva-suave: #fbf0d9;
 }
 @media (prefers-color-scheme: dark) {
   :root {
@@ -16,6 +19,8 @@
     --cobrado-suave: #1d3326;
     --falta: #4a4541;
     --sobre-cobrado: #0d2616;
+    --iva: #e6b44c;
+    --iva-suave: #3a2f17;
   }
 }
 
@@ -458,7 +463,7 @@ button.fila-pago:disabled { cursor: default; opacity: 0.5; }
 /* Con la pregunta de las cuotas abierta, los avisos van arriba para no tapar los botones. */
 body:has(.decidir-cuotas) .avisos { top: calc(12px + var(--zona-hora)); bottom: auto; }
 .editor-tramos .fila-editar-plazo > select { flex: 1 1 100px; }
-.editor-tramos .entrada-euros-pequena { flex-basis: 100px; }
+.editor-tramos .entrada-euros-pequena { flex: 0 1 104px; }
 
 /* =========================================================
    Cobros en grande: fichas, calendario de cuotas y plazos
@@ -1291,3 +1296,72 @@ button.resumen-crear-fila:active { background: var(--superficie-2); }
 }
 .editor-precio > .campo.campo-formas { max-width: none; }
 .heroe-cobro-dibujo .dibujo-puntual > .ec-retrasado { background: color-mix(in srgb, var(--peligro) 60%, transparent) !important; }
+
+/* ---------- IVA ---------- */
+.chips-iva .chip-filtro { min-height: 34px; }
+.iva-fijo { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; margin: 0; }
+.iva-fijo-chip { padding: 4px 10px; border-radius: 99px; background: var(--superficie-2); font-size: 0.84rem; font-weight: 650; }
+.linea-iva { display: flex; flex-direction: column; gap: 6px; margin: 0; padding: 10px 12px; border-radius: 12px; background: var(--superficie-2); font-size: 0.88rem; color: var(--texto-2); }
+.linea-iva b { color: var(--texto); font-variant-numeric: tabular-nums; }
+.linea-iva-barra { display: flex; gap: 2px; height: 7px; }
+.linea-iva-barra > span { min-width: 3px; border-radius: 99px; }
+.linea-iva-base { background: var(--cobrado); }
+.linea-iva-iva { background: var(--iva); }
+.linea-iva-partes { display: flex; flex-wrap: wrap; gap: 2px 14px; font-size: 0.8rem; font-variant-numeric: tabular-nums; }
+.linea-iva-partes > span { display: inline-flex; align-items: center; gap: 5px; }
+.linea-iva-punto { width: 8px; height: 8px; border-radius: 50%; }
+.linea-iva-punto-base { background: var(--cobrado); }
+.linea-iva-punto-iva { background: var(--iva); }
+/* Un importe con su desglose debajo, en pequeño. */
+.desglose-iva { display: block; font-size: 0.78rem; font-weight: 500; color: var(--texto-3); font-variant-numeric: tabular-nums; }
+.editor-tramos .fila-editar-plazo > select.selector-iva-fila { flex: 0 1 118px; }
+.antes-despues-una > small { color: var(--texto-3); font-size: 0.75rem; font-weight: 550; }
+/* Cuotas de los planes: el IVA de lo nuevo y «otro precio». */
+.decidir-iva { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; padding: 10px 12px; border-radius: 12px; background: var(--superficie-2); }
+.decidir-iva .campo-etiqueta { margin: 0; }
+.opciones-decidir .chip-filtro { flex: 1 1 auto; justify-content: center; }
+.decidir-otro { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
+.decidir-otro .entrada-euros { flex: 0 1 220px; }
+.aviso-decidir { margin: 0; }
+/* Hucha del IVA (Resumen). */
+.hucha-iva { display: flex; flex-direction: column; gap: 14px; }
+.hucha-iva-cabecera { display: flex; align-items: center; gap: 12px; }
+.hucha-iva-cabecera h2 { margin: 0; }
+.hucha-iva-cabecera p { margin: 2px 0 0; }
+.dibujo-hucha { flex: none; width: 52px; height: 52px; }
+.hucha-tarro { fill: var(--iva-suave); stroke: var(--iva); stroke-width: 2.5; }
+.hucha-ranura { fill: var(--iva); }
+.hucha-nivel { fill: var(--iva); opacity: 0.55; }
+.hucha-moneda { fill: var(--iva); }
+.hucha-moneda-linea { stroke: var(--iva-suave); stroke-width: 2; stroke-linecap: round; }
+.hucha-iva-pagar { display: flex; flex-direction: column; gap: 4px; padding: 12px 14px; border-radius: 12px; background: var(--iva-suave); border: 1px solid color-mix(in srgb, var(--iva) 45%, transparent); }
+.hucha-iva-pagar b { font-size: 1.15rem; font-variant-numeric: tabular-nums; }
+.hucha-iva-limite { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; font-size: 0.88rem; color: var(--texto-2); }
+.hucha-iva-limite em { padding: 2px 8px; border-radius: 99px; background: var(--iva); color: #2a1c00; font-style: normal; font-size: 0.78rem; font-weight: 700; }
+.hucha-iva-ahora { display: flex; flex-direction: column; gap: 8px; }
+.hucha-iva-cifra { display: flex; flex-direction: column; gap: 2px; }
+.hucha-iva-cifra b { font-size: 1.6rem; font-variant-numeric: tabular-nums; letter-spacing: -0.01em; }
+.hucha-iva-cifra .tenue { font-size: 0.86rem; }
+
+/* Importes largos en las casillas de los meses (p. ej. 1.210,50) */
+.casilla-mes-importe.largo { font-size: 0.72rem; letter-spacing: -0.01em; }
+
+/* Cambios de precio en el móvil: en tarjeta, «desde» y el mes arriba; cuánto y el IVA debajo. */
+@media (max-width: 520px) {
+  .editor-tramos .fila-tramo {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto;
+    grid-template-areas:
+      'etq etq quitar'
+      'mes mes mes'
+      'eur iva iva';
+    align-items: center;
+    gap: 8px;
+  }
+  .editor-tramos .fila-tramo > .tramo-desde { grid-area: etq; font-weight: 600; }
+  .editor-tramos .fila-tramo > .tramo-mes { grid-area: mes; width: 100%; }
+  .editor-tramos .fila-tramo > .entrada-euros { grid-area: eur; width: 100%; }
+  .editor-tramos .fila-tramo > .selector-iva-fila,
+  .editor-tramos .fila-tramo > .tramo-iva { grid-area: iva; width: 100%; }
+  .editor-tramos .fila-tramo > .tramo-quitar { grid-area: quitar; margin: -6px -6px -6px 0; }
+}

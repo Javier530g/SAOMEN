@@ -8,6 +8,7 @@ import { Modal } from '../componentes/Modal';
 import { fechaLarga, hoyISO, mesActual, mesDeFecha, nombreMes, nombreMesCapital, sumarMeses } from '../logica/fechas';
 import {
   centimosDeTexto,
+  desgloseIva,
   cobradoDe,
   conPlazo,
   cuotaEn,
@@ -260,6 +261,7 @@ function Hoja({
             <Icono nombre={nada ? 'cerrar' : e === 'cobrado' ? 'check' : e === 'retrasado' ? 'alerta' : 'euro'} tam={26} />
           </span>
           <b>{nada ? formatoEuros(cuota) : formatoEuros(importe)}</b>
+          {!nada && actual.iva > 0 && <span className="desglose-iva">{desgloseIva(importe, actual.iva)}</span>}
           <span className="hoja-plazo-estado">{presupuesto ? 'Presupuesto: aún es una propuesta' : estadoTexto}</span>
           <span className="tenue hoja-plazo-fecha">
             <Icono nombre="calendario" tam={14} />
@@ -443,7 +445,8 @@ function Hoja({
                 ) : (
                   <div className="campo">
                     <label className="campo-etiqueta" htmlFor="importe-mes">
-                      Importe de {nombreDelMes} <span className="tenue">(la cuota normal es {formatoEuros(cuota)})</span>
+                      Importe de {nombreDelMes}
+                      {base.iva > 0 ? ', con IVA' : ''} <span className="tenue">(la cuota normal es {formatoEuros(cuota)})</span>
                     </label>
                     <div className="hoja-plazo-otro-fila">
                       <div className="entrada-euros">
