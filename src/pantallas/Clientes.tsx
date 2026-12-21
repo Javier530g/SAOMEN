@@ -17,6 +17,7 @@ import { conTecladoFisico } from '../componentes/useMedia';
 import { CampoResponsable } from '../componentes/Equipo';
 import { AltaCliente } from '../componentes/AltaCliente';
 import { useRevisarCuotas } from '../cobros/EstadoCobros';
+import { ResumenExtrasCorto } from './Extras';
 import { cobradoDe, formatoEuros } from '../logica/cobros';
 
 export function PantallaClientes() {
@@ -174,6 +175,7 @@ export function PantallaClientes() {
                     ]}
                   />
                 </div>
+                <ResumenExtrasCorto clienteId={c.id} />
                 {piezas.length > 0 ? (
                   <BarraProgreso piezas={piezas} compacta />
                 ) : (

@@ -10,6 +10,7 @@ import type {
   EstadoPieza,
   EstadoProyecto,
   Evento,
+  Extra,
   FechaSenalada,
   FechaWeb,
   MiembroEquipo,
@@ -28,6 +29,7 @@ import type {
   TarifasWeb,
   TramoCuota,
   TipoEvento,
+  TipoExtra,
   TipoFechaWeb,
   TipoPieza,
   TipoProyecto,
@@ -41,6 +43,7 @@ import {
   ORIGENES_COBRO,
   RELEVANCIAS,
   TIPOS_EVENTO,
+  TIPOS_EXTRA,
   TIPOS_FECHA_WEB,
   TIPOS_PIEZA,
   TIPOS_PROYECTO,
@@ -348,6 +351,27 @@ function cobro(v: unknown): Cobro | null {
   };
 }
 
+function extra(v: unknown): Extra | null {
+  if (!esObj(v)) return null;
+  const c = txt(v.clienteId);
+  const m = mes(v.mes);
+  if (!c || !m) return null;
+  return {
+    id: txt(v.id) || nuevoId(),
+    clienteId: c,
+    mes: m,
+    tipo: enumerado<TipoExtra>(v.tipo, TIPOS_EXTRA, 'otro'),
+    descripcion: txt(v.descripcion),
+    cantidad: Math.min(999, Math.max(1, Math.round(num(v.cantidad, 1)))),
+    precio: precio(v.precio),
+    piezaId: txt(v.piezaId) || null,
+    cobroId: txt(v.cobroId) || null,
+    regalo: bool(v.regalo),
+    creadoEn: txt(v.creadoEn) || ahora(),
+    actualizadoEn: txt(v.actualizadoEn) || ahora(),
+  };
+}
+
 function tarifasWeb(v: unknown): TarifasWeb {
   const t = esObj(v) ? v : {};
   const p = esObj(t.proyecto) ? t.proyecto : {};
@@ -384,6 +408,8 @@ function ajustes(v: unknown): Ajustes {
   base.tarifasWeb = tarifasWeb(v.tarifasWeb);
   const iva = esObj(v.iva) ? v.iva : {};
   base.iva = { porDefecto: typeof iva.porDefecto === 'number' ? pctIva(iva.porDefecto) : AJUSTES_INICIALES.iva.porDefecto, criterioCaja: bool(iva.criterioCaja, false) };
+  const pe = esObj(v.preciosExtra) ? v.preciosExtra : {};
+  base.preciosExtra = Object.fromEntries(TIPOS_EXTRA.map((t) => [t, precio(pe[t])])) as Ajustes['preciosExtra'];
   base.equipo = lista(v.equipo)
     .map((m): MiembroEquipo | null => (esObj(m) && txt(m.nombre).trim() ? { id: txt(m.id) || nuevoId(), nombre: txt(m.nombre).trim() } : null))
     .filter((m): m is MiembroEquipo => m !== null);
@@ -409,6 +435,7 @@ export function normalizarDatos(d: Partial<Record<keyof DatosApp, unknown>>): Da
     packs: limpiar(d.packs, pack),
     tiempos: limpiar(d.tiempos, tiempo),
     cobros: limpiar(d.cobros, cobro),
+    extras: limpiar(d.extras, extra),
     ajustes: ajustes(d.ajustes),
   };
 }

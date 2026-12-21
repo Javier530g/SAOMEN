@@ -63,6 +63,7 @@ const TRAZOS = {
   euro: 'M18 6.6A7 7 0 1 0 18 17.4M4 10h9M4 14h9',
   cartera: 'M3 7h16a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H3zM3 7V5.5A1.5 1.5 0 0 1 4.5 4H17v3M16.5 13.5h.01',
   factura: 'M6 3h9l4 4v14H6zM15 3v4h4M9 11h7M9 15h7M9 18h4',
+  estrella: 'M11 3c.6 4.6 2.4 6.4 7 7-4.6.6-6.4 2.4-7 7-.6-4.6-2.4-6.4-7-7 4.6-.6 6.4-2.4 7-7zM18.5 14.5c.3 2 1 2.7 3 3-2 .3-2.7 1-3 3-.3-2-1-2.7-3-3 2-.3 2.7-1 3-3z',
 } as const;
 
 export type NombreIcono = keyof typeof TRAZOS;

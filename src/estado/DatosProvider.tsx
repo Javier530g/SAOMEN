@@ -1,5 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import type { Ajustes, Cliente, Cobro, DatosApp, Evento, Id, Mes, MesCliente, Nota, Pieza, Plan, ProyectoWeb } from '../modelo/tipos';
+import type { Ajustes, Cliente, Cobro, DatosApp, Evento, Extra, Id, Mes, MesCliente, Nota, Pieza, Plan, ProyectoWeb } from '../modelo/tipos';
 import { crearRepositorio, type Repositorio } from '../datos';
 import { COLECCIONES } from '../datos/Repositorio';
 import { queFalta, totalFaltan } from '../datos/combinar';
@@ -38,9 +38,9 @@ interface Acciones {
   eliminarProyecto(id: Id): void;
   guardarCobro(c: Cobro): void;
   eliminarCobro(id: Id): void;
-  /** Varios a la vez (para borrar o deshacer de golpe). */
-  guardarCobros(cs: Cobro[]): void;
-  eliminarCobros(ids: Id[]): void;
+  /** Contenido extra de los clientes de redes (uno o varios a la vez). */
+  guardarExtras(xs: Extra[]): void;
+  eliminarExtras(ids: Id[]): void;
   reemplazarTodo(d: DatosApp): Promise<void>;
   /** Añade lo de `d` que no exista aún, sin borrar ni pisar nada. Devuelve cuánto ha añadido. */
   anadirQueFalte(d: DatosApp): Promise<number>;
@@ -168,9 +168,11 @@ export function DatosProvider({ children, repositorio }: { children: ReactNode; 
         const eventos = d.eventos.filter((e) => e.clienteId === id).map((e) => e.id);
         const deCliente = (c: Cobro) => c.parte === 'redes' && c.clienteId === id;
         const cobros = d.cobros.filter(deCliente).map((c) => c.id);
+        const extras = d.extras.filter((x) => x.clienteId === id).map((x) => x.id);
         cambiar((d) => ({
           ...d,
           clientes: d.clientes.filter((c) => c.id !== id),
+          extras: d.extras.filter((x) => x.clienteId !== id),
           piezas: d.piezas.filter((p) => p.clienteId !== id),
           meses: d.meses.filter((m) => m.clienteId !== id),
           eventos: d.eventos.filter((e) => e.clienteId !== id),
@@ -183,6 +185,7 @@ export function DatosProvider({ children, repositorio }: { children: ReactNode; 
             repo.meses.eliminarVarios(meses),
             repo.eventos.eliminarVarios(eventos),
             repo.cobros.eliminarVarios(cobros),
+            repo.extras.eliminarVarios(extras),
           ]),
         );
       },
@@ -323,18 +326,18 @@ export function DatosProvider({ children, repositorio }: { children: ReactNode; 
         cambiar((d) => ({ ...d, cobros: d.cobros.filter((c) => c.id !== id) }));
         persistir(repo.cobros.eliminar(id));
       },
-      guardarCobros(cs) {
-        if (cs.length === 0) return;
+      guardarExtras(xs) {
+        if (xs.length === 0) return;
         const t = ahora();
-        const qs = cs.map((c) => ({ ...c, actualizadoEn: t }));
-        cambiar((d) => ({ ...d, cobros: upsertVarios(d.cobros, qs) }));
-        persistir(repo.cobros.guardarVarios(qs));
+        const qs = xs.map((x) => ({ ...x, actualizadoEn: t }));
+        cambiar((d) => ({ ...d, extras: upsertVarios(d.extras, qs) }));
+        persistir(repo.extras.guardarVarios(qs));
       },
-      eliminarCobros(ids) {
+      eliminarExtras(ids) {
         if (ids.length === 0) return;
         const fuera = new Set(ids);
-        cambiar((d) => ({ ...d, cobros: d.cobros.filter((c) => !fuera.has(c.id)) }));
-        persistir(repo.cobros.eliminarVarios(ids));
+        cambiar((d) => ({ ...d, extras: d.extras.filter((x) => !fuera.has(x.id)) }));
+        persistir(repo.extras.eliminarVarios(ids));
       },
       async reemplazarTodo(nuevos) {
         await repo.reemplazarTodo(nuevos);

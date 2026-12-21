@@ -15,14 +15,16 @@ import { GuionesMes } from '../componentes/GuionesMes';
 import { VistaCalendario } from '../componentes/VistaCalendario';
 import { MenuExportar } from '../componentes/MenuExportar';
 import { FormularioCliente } from './Clientes';
+import { ExtrasCliente, ResumenExtrasCorto, useExtrasCliente } from './Extras';
 import { enCuadricula, mesDeFecha, nombreMesCapital, sumarMeses } from '../logica/fechas';
 import { cantidadesDelMes, generarMes, inicioGenerar } from '../logica/piezas';
 
-type Pestana = 'tabla' | 'calendario' | 'guiones';
+type Pestana = 'tabla' | 'calendario' | 'guiones' | 'extras';
 
 /**
  * El mes de un cliente: sustituye al "MENSUAL DICIEMBRE" de Google Docs.
- * Tres vistas de las mismas piezas: tabla (como el doc), calendario y guiones.
+ * Tres vistas de las mismas piezas: tabla (como el doc), calendario y guiones;
+ * y aparte, el contenido extra que se le ha hecho (para cobrárselo).
  */
 export function PantallaClienteMes() {
   const { id } = useParams();
@@ -39,6 +41,8 @@ export function PantallaClienteMes() {
   const listo = useMesesListos(mes, sumarMeses(mes, 1));
   const ir = useIr();
   const claveCobros = useClaveCobros('redes', id ?? '');
+  const { resumen: extras } = useExtrasCliente(id ?? '');
+  const extrasPendientes = extras.nPorCobrar + extras.nSinPrecio;
 
   // La raya de la pestaña elegida se desliza hasta la nueva (con transform: lo
   // mueve la tarjeta gráfica). La primera vez se coloca sin animar.
@@ -142,6 +146,7 @@ export function PantallaClienteMes() {
           <button className={`boton ${infoMes?.notas ? 'boton-suave' : ''}`} onClick={() => setVerNotas((v) => !v)}>
             <Icono nombre="editar" tam={18} /> Notas del mes
           </button>
+          {pestana !== 'extras' && <ResumenExtrasCorto clienteId={cliente.id} onClick={() => cambiarPestana('extras')} />}
         </div>
         {verNotas && (
           <TextoAuto
@@ -163,6 +168,7 @@ export function PantallaClienteMes() {
             ['tabla', 'Tabla', 'lista'],
             ['calendario', 'Calendario', 'calendario'],
             ['guiones', 'Guiones', 'guion'],
+            ['extras', 'Extras', 'estrella'],
           ] as const
         ).map(([valor, texto, icono]) => (
           <button
@@ -173,6 +179,7 @@ export function PantallaClienteMes() {
             onClick={() => cambiarPestana(valor)}
           >
             <Icono nombre={icono} tam={18} /> {texto}
+            {valor === 'extras' && extrasPendientes > 0 && <span className="contador-pestana">{extrasPendientes}</span>}
           </button>
         ))}
         {pestana === 'tabla' && piezas.length > 0 && (
@@ -187,7 +194,7 @@ export function PantallaClienteMes() {
         )}
       </div>
 
-      {piezas.length === 0 && pestana !== 'calendario' ? (
+      {pestana === 'extras' ? null : piezas.length === 0 && pestana !== 'calendario' ? (
         <Vacio titulo={`${nombreMesCapital(mes)} está vacío`}>
           {plan ? (
             <>
@@ -209,7 +216,9 @@ export function PantallaClienteMes() {
           )}
         </Vacio>
       ) : null}
-      {piezas.length === 0 && pestana !== 'calendario' ? (
+      {pestana === 'extras' ? (
+        <ExtrasCliente cliente={cliente} mes={mes} />
+      ) : piezas.length === 0 && pestana !== 'calendario' ? (
         <TablaMes piezas={[]} clienteId={cliente.id} mes={mes} />
       ) : pestana === 'tabla' ? (
         <TablaMes piezas={piezas} clienteId={cliente.id} mes={mes} compacta={compacta} />

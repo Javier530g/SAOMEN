@@ -49,6 +49,7 @@ export const AJUSTES_INICIALES: Ajustes = {
   equipo: [],
   tarifasWeb: { hora: null, proyecto: { web: null, ecommerce: null, landing: null, otro: null } },
   iva: { porDefecto: 21, criterioCaja: false },
+  preciosExtra: { reel: null, carrusel: null, post: null, historia: null, otro: null },
 };
 
 export function datosIniciales(): DatosApp {
@@ -65,6 +66,7 @@ export function datosIniciales(): DatosApp {
     packs: [],
     tiempos: [],
     cobros: [],
+    extras: [],
     ajustes: structuredClone(AJUSTES_INICIALES),
   };
 }

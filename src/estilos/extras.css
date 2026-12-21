@@ -1,0 +1,306 @@
+/* ---------- Contenido extra (clientes de redes) ---------- */
+
+:root {
+  --extra-por-cobrar: #b8740a;
+  --extra-por-cobrar-suave: #fdf1dc;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --extra-por-cobrar: #f0b44f;
+    --extra-por-cobrar-suave: #3a2c14;
+  }
+}
+
+.extras-cliente { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
+
+/* Arriba: lo que queda por cobrar, en grande */
+.heroe-extras {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 12px 16px;
+}
+.heroe-extras-cifras { display: flex; flex-direction: column; min-width: 0; }
+.heroe-extras-cifras > b { font-size: 2.1rem; line-height: 1.1; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.heroe-extras-cifras > b small { color: var(--texto-3); font-size: 0.9rem; font-weight: 600; letter-spacing: 0; }
+.heroe-extras .heroe-cliente-datos { grid-column: 1 / -1; }
+.extras-sin-precio { color: var(--extra-por-cobrar); font-weight: 650; }
+@media (max-width: 520px) {
+  .heroe-extras { grid-template-columns: auto minmax(0, 1fr); }
+  .heroe-extras-cobrar { grid-column: 1 / -1; justify-content: center; }
+  .heroe-extras-cifras > b { font-size: 1.8rem; }
+}
+
+.dibujo-extras { flex: none; }
+.dibujo-extras-atras { fill: var(--superficie-2); stroke: var(--borde-fuerte); stroke-width: 1.5; }
+.dibujo-extras-medio { fill: var(--superficie); stroke: var(--borde-fuerte); stroke-width: 1.5; }
+.dibujo-extras-delante { fill: var(--marca-suave); stroke: var(--marca); stroke-width: 1.8; }
+.dibujo-extras-play { fill: var(--marca); }
+.dibujo-extras-chispa { fill: var(--extra-por-cobrar); stroke: var(--superficie); stroke-width: 1.5; }
+
+.punto-estado-extra { display: inline-block; width: 9px; height: 9px; border-radius: 50%; }
+.punto-estado-extra.be-en-cobros { background: var(--marca); }
+.punto-estado-extra.be-cobrado { background: var(--cobrado); }
+.punto-estado-extra.be-regalo { background: var(--texto-3); }
+
+/* El mes lleva más de lo que incluye el plan */
+.aviso-de-mas {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 12px;
+  padding: 12px 14px;
+  border: 1px solid color-mix(in srgb, var(--extra-por-cobrar) 35%, transparent);
+  border-radius: var(--radio);
+  background: var(--extra-por-cobrar-suave);
+}
+.aviso-de-mas-icono { flex: none; display: grid; place-items: center; width: 36px; height: 36px; border-radius: 50%; background: var(--superficie); color: var(--extra-por-cobrar); }
+.aviso-de-mas-texto { flex: 1 1 220px; display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.aviso-de-mas-texto > span { color: var(--texto-2); font-size: 0.88rem; line-height: 1.4; }
+.aviso-de-mas > .boton { margin-left: auto; }
+
+.barra-extras { display: flex; flex-wrap: wrap; gap: 8px; }
+
+.vacio-extras { display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 28px 16px; text-align: center; }
+.vacio-extras > b { font-size: 1.1rem; }
+.vacio-extras > p { max-width: 380px; margin: 0; line-height: 1.5; }
+
+/* Los extras de cada mes, en baldosas */
+.extras-mes { display: flex; flex-direction: column; gap: 10px; }
+.extras-mes-titulo { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; margin: 4px 0 0; font-size: 1rem; }
+.extras-mes-titulo > span { color: var(--texto-2); font-size: 0.9rem; font-weight: 650; font-variant-numeric: tabular-nums; }
+.baldosas-extras { display: grid; grid-template-columns: repeat(auto-fill, minmax(136px, 1fr)); gap: 10px; }
+
+.baldosa-extra {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 3px;
+  min-width: 0;
+  min-height: 136px;
+  padding: 12px;
+  border: 1.5px solid var(--borde);
+  border-radius: 14px;
+  background: var(--superficie);
+  color: var(--texto);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: transform 0.12s, border-color 0.15s;
+}
+.baldosa-extra:active { transform: scale(0.96); }
+@media (hover: hover) {
+  .baldosa-extra:hover { border-color: var(--borde-fuerte); }
+}
+.baldosa-extra-arriba { display: flex; align-items: flex-start; justify-content: space-between; gap: 6px; margin-bottom: 6px; }
+.baldosa-extra-icono {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 11px;
+  background: color-mix(in srgb, var(--color-cliente, var(--marca)) 14%, var(--superficie));
+  color: var(--color-cliente, var(--marca));
+}
+.baldosa-extra-estado {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 3px 8px;
+  border-radius: 99px;
+  background: var(--superficie-2);
+  color: var(--texto-2);
+  font-size: 0.7rem;
+  font-weight: 700;
+  white-space: nowrap;
+}
+.baldosa-extra-tipo { color: var(--texto-2); font-size: 0.72rem; font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase; }
+.baldosa-extra-que {
+  display: -webkit-box;
+  overflow: hidden;
+  font-size: 0.92rem;
+  font-weight: 600;
+  line-height: 1.3;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow-wrap: anywhere;
+}
+.baldosa-extra-importe { margin-top: auto; padding-top: 6px; font-size: 1.25rem; font-weight: 750; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.baldosa-extra-importe.tachado { color: var(--texto-3); text-decoration: line-through; }
+
+.baldosa-extra.be-por-cobrar { border-color: color-mix(in srgb, var(--extra-por-cobrar) 55%, transparent); }
+.baldosa-extra.be-por-cobrar .baldosa-extra-estado { background: var(--extra-por-cobrar-suave); color: var(--extra-por-cobrar); }
+.baldosa-extra.be-sin-precio { border-style: dashed; }
+.baldosa-extra.be-sin-precio .baldosa-extra-importe { color: var(--extra-por-cobrar); font-size: 0.95rem; }
+.baldosa-extra.be-en-cobros .baldosa-extra-estado { background: var(--marca-suave); color: var(--marca); }
+.baldosa-extra.be-cobrado { border-color: transparent; background: var(--cobrado); color: var(--sobre-cobrado); }
+.baldosa-extra.be-cobrado .baldosa-extra-tipo { color: color-mix(in srgb, var(--sobre-cobrado) 80%, transparent); }
+.baldosa-extra.be-cobrado .baldosa-extra-estado { background: color-mix(in srgb, var(--sobre-cobrado) 22%, transparent); color: var(--sobre-cobrado); }
+.baldosa-extra.be-cobrado .baldosa-extra-icono { background: color-mix(in srgb, var(--sobre-cobrado) 22%, transparent); color: var(--sobre-cobrado); }
+.baldosa-extra.be-regalo {
+  border-style: dashed;
+  background: repeating-linear-gradient(-45deg, transparent, transparent 6px, var(--superficie-2) 6px, var(--superficie-2) 12px);
+}
+.baldosa-extra.be-regalo .baldosa-extra-que { color: var(--texto-2); }
+
+/* Formularios */
+.pasos-extra { display: flex; flex-direction: column; gap: 22px; min-width: 0; }
+.tipos-extra { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 8px; }
+.tipo-extra {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  padding: 12px 4px 10px;
+  border: 1.5px solid var(--borde);
+  border-radius: 12px;
+  background: var(--superficie);
+  color: var(--texto-2);
+  font: inherit;
+  font-size: 0.8rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: transform 0.12s;
+}
+.tipo-extra > span { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tipo-extra:active { transform: scale(0.95); }
+.tipo-extra.activo { border-color: var(--marca); background: color-mix(in srgb, var(--marca) 7%, var(--superficie)); color: var(--marca); box-shadow: inset 0 0 0 1px var(--marca); }
+@media (max-width: 400px) {
+  .tipos-extra { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+.extra-de-pieza { display: flex; align-items: center; gap: 6px; margin: 0; }
+
+.fila-extra { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 16px 24px; align-items: start; }
+@media (max-width: 400px) {
+  .fila-extra { grid-template-columns: minmax(0, 1fr); }
+}
+.valor-fijo { margin: 0; font-size: 1.3rem; font-weight: 700; font-variant-numeric: tabular-nums; }
+.linea-total-extra { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; margin: -12px 0 0; font-variant-numeric: tabular-nums; }
+.linea-total-extra > b { font-size: 1.1rem; }
+
+.opcion-extra-icono { display: grid; place-items: center; width: 40px; height: 40px; margin-bottom: 8px; border-radius: 50%; background: var(--superficie-2); color: var(--texto-2); }
+.opcion-extra.activo .opcion-extra-icono { background: var(--marca-suave); color: var(--marca); }
+
+.extra-en-cobro {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 10px;
+  padding: 12px 14px;
+  border-radius: var(--radio);
+  background: var(--marca-suave);
+  color: var(--marca);
+}
+.extra-en-cobro > span { flex: 1 1 180px; color: var(--texto); }
+.extra-en-cobro.be-cobrado { background: var(--cobrado-suave); color: var(--cobrado); }
+
+/* Elegir piezas o extras (con su casilla) */
+.lista-elegir-piezas { display: flex; flex-direction: column; gap: 8px; margin: 0; padding: 0; list-style: none; }
+.elegir-pieza {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  min-height: 60px;
+  padding: 8px 12px;
+  border: 1.5px solid var(--borde);
+  border-radius: 12px;
+  background: var(--superficie);
+  color: var(--texto);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: transform 0.12s;
+}
+.elegir-pieza:active { transform: scale(0.98); }
+.elegir-pieza.activo { border-color: var(--marca); background: color-mix(in srgb, var(--marca) 5%, var(--superficie)); }
+.elegir-pieza.apagada:not(.activo) { opacity: 0.6; }
+.elegir-pieza-check { flex: none; display: grid; place-items: center; width: 24px; height: 24px; border: 2px solid var(--borde-fuerte); border-radius: 7px; color: var(--marca-texto); }
+.elegir-pieza.activo .elegir-pieza-check { border-color: var(--marca); background: var(--marca); }
+.elegir-pieza-texto { flex: 1; display: flex; flex-direction: column; gap: 1px; min-width: 0; }
+.elegir-pieza-texto > b { overflow: hidden; font-size: 0.94rem; text-overflow: ellipsis; white-space: nowrap; }
+.elegir-pieza-texto > span { color: var(--texto-2); font-size: 0.8rem; }
+.elegir-pieza-precio { flex: none; font-weight: 700; font-variant-numeric: tabular-nums; white-space: nowrap; }
+
+/* Precios de siempre */
+.lista-precios-extra { display: flex; flex-direction: column; gap: 10px; margin: 0; padding: 0; list-style: none; }
+.lista-precios-extra > li { display: flex; align-items: center; gap: 12px; }
+.lista-precios-extra-nombre { flex: 1; min-width: 0; font-weight: 600; }
+.lista-precios-extra .entrada-euros { flex: 0 1 130px; }
+
+/* «3 extras por cobrar · 180 €» en la tarjeta del cliente y en su mes */
+.chip-extras {
+  display: inline-flex;
+  align-items: center;
+  align-self: flex-start;
+  gap: 6px;
+  min-height: 32px;
+  padding: 4px 12px;
+  border: none;
+  border-radius: 99px;
+  background: var(--extra-por-cobrar-suave);
+  color: var(--extra-por-cobrar);
+  font: inherit;
+  font-size: 0.84rem;
+  font-weight: 650;
+}
+.chip-extras > b { color: var(--texto); font-variant-numeric: tabular-nums; }
+button.chip-extras { min-height: var(--toque); cursor: pointer; }
+
+/* En la ficha de una pieza */
+.extra-pieza {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  padding: 10px 12px;
+  border: 1.5px solid var(--borde);
+  border-radius: 12px;
+  background: var(--superficie);
+  color: var(--texto-2);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.extra-pieza-nueva { border-style: dashed; }
+.extra-pieza-texto { flex: 1; display: flex; flex-direction: column; gap: 1px; min-width: 0; }
+.extra-pieza-texto > b { color: var(--texto); font-size: 0.94rem; }
+.extra-pieza-texto > span { font-size: 0.82rem; }
+.extra-pieza.be-por-cobrar, .extra-pieza.be-sin-precio { border-color: color-mix(in srgb, var(--extra-por-cobrar) 55%, transparent); background: var(--extra-por-cobrar-suave); }
+.extra-pieza.be-en-cobros { border-color: transparent; background: var(--marca-suave); }
+.extra-pieza.be-cobrado { border-color: transparent; background: var(--cobrado-suave); }
+.extra-pieza .baldosa-extra-icono { background: var(--superficie-2); color: var(--extra-por-cobrar); }
+
+/* La pestaña «Extras» con lo pendiente */
+.contador-pestana {
+  display: inline-grid;
+  place-items: center;
+  min-width: 20px;
+  height: 20px;
+  padding: 0 6px;
+  border-radius: 99px;
+  background: var(--extra-por-cobrar);
+  color: var(--superficie);
+  font-size: 0.72rem;
+  font-weight: 750;
+}
+
+/* Planes: el precio de lo de más */
+.tarjeta-precios-extra { margin-top: 16px; cursor: pointer; }
+.tarjeta-precios-extra h2 { display: flex; align-items: center; gap: 8px; color: var(--texto); }
+.tarjeta-precios-extra h2 > svg { color: var(--extra-por-cobrar); }
+
+/* En el ordenador, todo en una fila: dibujo, cifra, lo demás y «Cobrar». */
+@media (min-width: 760px) {
+  .heroe-extras { grid-template-columns: auto minmax(0, 1fr) auto auto; }
+  .heroe-extras .heroe-cliente-datos { grid-column: 3; grid-row: 1; justify-content: flex-end; }
+  .heroe-extras-cobrar { grid-column: 4; grid-row: 1; }
+}
+
+/* Móviles estrechos: las cuatro pestañas del cliente caben sin desplazar. */
+@media (max-width: 380px) {
+  .pestanas.con-raya button[role='tab'] { flex: 1 1 auto; justify-content: center; padding: 0 6px; font-size: 0.88rem; }
+  .pestanas.con-raya .contador-pestana { min-width: 8px; width: 8px; height: 8px; padding: 0; font-size: 0; }
+}

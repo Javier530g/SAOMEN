@@ -188,6 +188,8 @@ export interface Ajustes {
   equipo: MiembroEquipo[];
   tarifasWeb: TarifasWeb;
   iva: AjustesIva;
+  /** Precio de cada pieza de contenido extra, en céntimos y sin IVA (para rellenar lo nuevo). */
+  preciosExtra: Record<TipoExtra, number | null>;
 }
 
 /** El IVA de los cobros. */
@@ -416,6 +418,36 @@ export interface Cobro {
   actualizadoEn: string;
 }
 
+/** Lo que se le puede hacer de más a un cliente de redes: las piezas de siempre u otra cosa. */
+export const TIPOS_EXTRA = ['reel', 'carrusel', 'post', 'historia', 'otro'] as const;
+export type TipoExtra = (typeof TIPOS_EXTRA)[number];
+
+/**
+ * Contenido extra: lo que se le hace a un cliente de redes de más (fuera de
+ * su plan), apuntado para cobrárselo. Al cobrarlo se crea un cobro en Cobros
+ * y el extra lo recuerda en `cobroId`; si ese cobro se borra, vuelve a estar
+ * por cobrar.
+ */
+export interface Extra {
+  id: Id;
+  clienteId: Id;
+  /** De qué mes es (cuándo se hizo). */
+  mes: Mes;
+  tipo: TipoExtra;
+  descripcion: string;
+  cantidad: number;
+  /** Precio de cada una, en céntimos y sin IVA; null = aún sin precio. */
+  precio: number | null;
+  /** La pieza del calendario de la que sale, si sale de una. */
+  piezaId: Id | null;
+  /** El cobro de Cobros en el que se cobra. */
+  cobroId: Id | null;
+  /** Se ha hecho de más, pero no se cobra (un detalle con el cliente). */
+  regalo: boolean;
+  creadoEn: string;
+  actualizadoEn: string;
+}
+
 export interface DatosApp {
   planes: Plan[];
   clientes: Cliente[];
@@ -429,6 +461,7 @@ export interface DatosApp {
   packs: PackHoras[];
   tiempos: RegistroTiempo[];
   cobros: Cobro[];
+  extras: Extra[];
   ajustes: Ajustes;
 }
 

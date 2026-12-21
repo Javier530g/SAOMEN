@@ -14,6 +14,9 @@ import { conTecladoFisico } from '../componentes/useMedia';
 import { nuevoId } from '../logica/util';
 import { centimosDeTexto, formatoEuros, textoDeCentimos } from '../logica/cobros';
 import { useRevisarCuotas } from '../cobros/EstadoCobros';
+import { PreciosExtra } from './Extras';
+import { ETIQUETA_EXTRA } from '../logica/extras';
+import { TIPOS_EXTRA } from '../modelo/tipos';
 
 const CANTIDADES: { clave: keyof Plan['incluye']; etiqueta: string; singular: string; ayuda?: string; icono: NombreIcono }[] = [
   { clave: 'publicaciones', etiqueta: 'Publicaciones', singular: 'publicación', ayuda: 'Reel, carrusel o publicación', icono: 'reel' },
@@ -26,6 +29,8 @@ export function PantallaPlanes() {
   const confirmar = useConfirmar();
   const aviso = useAviso();
   const [editando, setEditando] = useState<Plan | null>(null);
+  const [preciosExtra, setPreciosExtra] = useState(false);
+  const conPrecio = TIPOS_EXTRA.filter((t) => datos.ajustes.preciosExtra[t] !== null);
 
   const nuevo = (): Plan => ({
     id: nuevoId(),
@@ -117,7 +122,36 @@ export function PantallaPlanes() {
           })}
         </div>
       )}
+      <section className="tarjeta tarjeta-precios-extra" onClick={() => setPreciosExtra(true)}>
+        <div className="tarjeta-plan-cabecera">
+          <div>
+            <h2>
+              <Icono nombre="estrella" tam={18} /> Contenido extra
+            </h2>
+            <p className="tenue">Lo que cobráis por cada pieza de más, fuera del plan (sin IVA).</p>
+          </div>
+          <button
+            className="boton boton-suave"
+            onClick={(e) => {
+              e.stopPropagation();
+              setPreciosExtra(true);
+            }}
+          >
+            {conPrecio.length ? 'Cambiar' : 'Poner precios'}
+          </button>
+        </div>
+        {conPrecio.length > 0 && (
+          <ul className="plan-incluye">
+            {conPrecio.map((t) => (
+              <li key={t}>
+                {t === 'otro' ? 'Otra cosa' : ETIQUETA_EXTRA[t]} <b>{formatoEuros(datos.ajustes.preciosExtra[t]!)}</b>
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
       <FormularioPlan plan={editando} onCerrar={() => setEditando(null)} />
+      {preciosExtra && <PreciosExtra onCerrar={() => setPreciosExtra(false)} />}
     </div>
   );
 }

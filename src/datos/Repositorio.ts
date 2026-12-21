@@ -5,6 +5,7 @@ import type {
   Cobro,
   DatosApp,
   Evento,
+  Extra,
   FechaWeb,
   Id,
   Mes,
@@ -31,6 +32,7 @@ export const COLECCIONES = [
   'packs',
   'tiempos',
   'cobros',
+  'extras',
 ] as const satisfies readonly Exclude<keyof DatosApp, 'ajustes'>[];
 export type NombreColeccion = (typeof COLECCIONES)[number];
 
@@ -63,6 +65,7 @@ export interface Repositorio {
   packs: Coleccion<PackHoras>;
   tiempos: Coleccion<RegistroTiempo>;
   cobros: Coleccion<Cobro>;
+  extras: Coleccion<Extra>;
   obtenerAjustes(): Promise<Ajustes>;
   guardarAjustes(ajustes: Ajustes): Promise<void>;
   /**

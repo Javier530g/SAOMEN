@@ -14,6 +14,7 @@ import { fechaLarga } from '../logica/fechas';
 import { cambiosGrabar, conEstado, conFecha, estadoAlMenos, estadosDe, nuevaPieza, ordenarPiezas, seGraba, tituloVisible } from '../logica/piezas';
 import { copiarTexto } from '../logica/util';
 import { CampoResponsable } from '../componentes/Equipo';
+import { ExtraDePieza } from './Extras';
 
 const LIMITE_COPY = 2200; // límite de caracteres de Instagram
 
@@ -316,6 +317,8 @@ export function FichaPieza() {
             </div>
           )}
         </div>
+
+        <ExtraDePieza pieza={p} />
 
         <div className="ficha-acciones">
           <button className="boton" onClick={() => moverPieza(p.id)}>

@@ -7,6 +7,7 @@ import { useAviso } from '../componentes/Avisos';
 import { Icono } from '../componentes/Icono';
 import { Menu, type OpcionMenu } from '../componentes/Menu';
 import { Modal, useConfirmar } from '../componentes/Modal';
+import { ExtrasDelCobro } from '../pantallas/Extras';
 import { hoyISO, mesActual, mesDeFecha, nombreMes, sumarMeses } from '../logica/fechas';
 import {
   cambiarCuota,
@@ -315,6 +316,8 @@ function DetalleCobro({ visto, guardado, presupuesto }: { visto: Cobro; guardado
           </section>
         )
       )}
+
+      <ExtrasDelCobro cobroId={visto.id} />
 
       {pagos.length > 0 && (
         <section className="seccion-cobros">
