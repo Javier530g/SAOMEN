@@ -26,6 +26,7 @@ import { BarraCobro, GraficoCobros, useMarcarPlazo } from './comunes';
 import { csvCobros } from './exportar';
 import { HojaPlazo } from './HojaPlazo';
 import { CrearCobro } from './CrearCobro';
+import { BorrarPruebas } from './BorrarPruebas';
 import { BaldosaPlazo } from './visual';
 import { HuchaIva } from './HuchaIva';
 
@@ -55,6 +56,7 @@ export function PantallaCobros() {
   const revisarCuotas = useRevisarCuotas();
   const marcar = useMarcarPlazo();
   const [nuevo, setNuevo] = useState(false);
+  const [borrar, setBorrar] = useState(false);
   const [abierto, setAbierto] = useState<{ cobroId: string; plazoId: string } | null>(null);
   const hoy = hoyISO();
   const mes = mesActual();
@@ -121,6 +123,8 @@ export function PantallaCobros() {
                 icono: 'descargar',
                 alPulsar: () => descargar(`﻿${csvCobros(c)}`, `cobros-${hoy}.csv`, 'text/csv;charset=utf-8'),
               },
+              // PROVISIONAL, para las pruebas.
+              { texto: 'Borrar para hacer pruebas…', icono: 'papelera', peligro: true, alPulsar: () => setBorrar(true) },
             ]}
           />
         </div>
@@ -256,6 +260,7 @@ export function PantallaCobros() {
         </>
       )}
 
+      {borrar && <BorrarPruebas onCerrar={() => setBorrar(false)} />}
       {nuevo && <CrearCobro onCerrar={() => setNuevo(false)} onCreado={(id) => ir(`/cobros/${id}`)} />}
       {abierto && <HojaPlazo cobroId={abierto.cobroId} plazoId={abierto.plazoId} conEnlace onCerrar={() => setAbierto(null)} />}
     </div>
