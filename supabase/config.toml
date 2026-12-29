@@ -1,0 +1,9 @@
+# Supabase: solo lo necesario para publicar las funciones con la CLI:
+#   npx supabase functions deploy avisos --project-ref cnltfzbzrlsuhfjaesjc --no-verify-jwt --use-api
+project_id = "cnltfzbzrlsuhfjaesjc"
+
+[functions.avisos]
+# La llama la tarea programada, que no tiene sesión: la función comprueba ella
+# misma quién llama (la contraseña guardada en Vault o la sesión de alguien
+# que esté en la tabla `acceso`).
+verify_jwt = false
