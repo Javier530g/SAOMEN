@@ -7,6 +7,8 @@ import { hoyISO, mesActual, MESES, nombreMes, partesMes } from '../logica/fechas
 import { diaConMes } from '../web/comunesWeb';
 import { ivaQueLlega } from '../logica/cuentaIva';
 import {
+  clientesDeCobros,
+  condicionesDe,
   desmarcarCobrado,
   estaCobrado,
   eurosCortos,
@@ -77,12 +79,13 @@ export function useMarcarPlazo() {
       const ya = estaCobrado(p);
       // El dinero no puede haber llegado mañana.
       const dia = llego > hoyISO() ? hoyISO() : llego;
-      const nuevo = ya ? desmarcarCobrado(c, p) : marcarCobrado(c, p, dia);
+      const metodo = condicionesDe(c, clientesDeCobros(datos.clientes, datos.clientesWeb), datos.condicionesCobro)?.metodo ?? null;
+      const nuevo = ya ? desmarcarCobrado(c, p) : marcarCobrado(c, p, dia, metodo);
       acciones.guardarCobro(nuevo);
       const cuando = dia === hoyISO() ? '' : ` · llegó el ${diaConMes(dia).replace(/^\S+ /, '')}`;
       aviso(ya ? 'Vuelve a estar sin cobrar' : conIvaAparte(`Cobrado: ${formatoEuros(pendienteDe(p))}${cuando}`, ivaQueLlega(c, nuevo)), 'ok', () => acciones.guardarCobro(c));
     },
-    [datos.cobros, acciones, aviso],
+    [datos.cobros, datos.clientes, datos.clientesWeb, datos.condicionesCobro, acciones, aviso],
   );
 }
 

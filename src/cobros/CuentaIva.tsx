@@ -14,6 +14,7 @@ import { useCobros } from './EstadoCobros';
 import { colorCliente } from './comunes';
 import { ayer, ElegirFecha, Seccion } from './PiezasCobro';
 import { diaYMes } from './visual';
+import { DibujoCuentas } from './dibujosIva';
 
 /**
  * Cuentas separadas: lo vuestro y lo del IVA. De cada pago que llega con IVA,
@@ -28,20 +29,6 @@ export function useCuentaIva(): CuentaIva {
   return useMemo(() => cuentaIva([...c.vivos, ...c.presupuestos], datos.traspasosIva), [c.vivos, c.presupuestos, datos.traspasosIva]);
 }
 
-/** Dos huchas, la vuestra y la del IVA, con una moneda pasando de una a otra. */
-export function DibujoCuentas() {
-  return (
-    <svg className="dibujo-cuentas" viewBox="0 0 64 64" aria-hidden="true">
-      <path className="cuentas-flecha" d="M17 17 C 24 6, 40 6, 47 17" />
-      <path className="cuentas-flecha" d="M42 15.5 L47.5 17.5 L48.5 11.5" />
-      <circle className="cuentas-moneda" cx="32" cy="9" r="4.5" />
-      <rect className="cuenta-vuestra" x="4" y="23" width="26" height="34" rx="8" />
-      <rect className="cuenta-vuestra-nivel" x="8.5" y="34" width="17" height="18.5" rx="4.5" />
-      <rect className="cuenta-iva" x="34" y="23" width="26" height="34" rx="8" />
-      <rect className="cuenta-iva-nivel" x="38.5" y="43" width="17" height="9.5" rx="4.5" />
-    </svg>
-  );
-}
 
 /**
  * Lo vuestro y lo del IVA de lo que ha llegado en un mes, y cuánto falta

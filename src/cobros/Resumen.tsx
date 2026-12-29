@@ -136,13 +136,13 @@ export function PantallaCobros() {
           <span>
             <b>
               {c.porRevisar.length === 1
-                ? `La cuota de ${c.porRevisar[0].cliente.nombreComercial} está por revisar`
-                : `${c.porRevisar.length} cuotas de redes por revisar`}
+                ? `Falta decidir qué paga ${c.porRevisar[0].cliente.nombreComercial} cada mes`
+                : `Falta decidir qué pagan ${c.porRevisar.length} clientes de redes cada mes`}
             </b>{' '}
-            Ha cambiado el precio de un plan, el plan de un cliente o se ha archivado.
+            Ha cambiado un plan o su precio, o algún cliente se ha archivado o ha vuelto. Se decide en un momento, con preguntas.
           </span>
-          <button className="boton boton-pequeno" onClick={() => revisarCuotas(undefined, { preguntar: true })}>
-            Revisar
+          <button className="boton boton-pequeno boton-primario" onClick={() => revisarCuotas()}>
+            Decidir
           </button>
         </div>
       )}
@@ -256,7 +256,7 @@ export function PantallaCobros() {
             )}
           </section>
 
-          <HuchaIva cobros={c.vivos} hoy={hoy} criterioCaja={datos.ajustes.iva.criterioCaja} />
+          <HuchaIva cobros={c.vivos} presupuestos={c.presupuestos} hoy={hoy} criterioCaja={datos.ajustes.iva.criterioCaja} />
         </>
       )}
 

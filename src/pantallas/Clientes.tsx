@@ -16,7 +16,7 @@ import { ahora, normalizar, nuevoId } from '../logica/util';
 import { conTecladoFisico } from '../componentes/useMedia';
 import { CampoResponsable } from '../componentes/Equipo';
 import { AltaCliente } from '../componentes/AltaCliente';
-import { useRevisarCuotas } from '../cobros/EstadoCobros';
+import { useCambiarPlan, useRevisarCuotas } from '../cobros/EstadoCobros';
 import { ResumenExtrasCorto } from './Extras';
 import { cobradoDe, formatoEuros } from '../logica/cobros';
 
@@ -28,6 +28,7 @@ export function PantallaClientes() {
   const aviso = useAviso();
   const ir = useIr();
   const revisarCuotas = useRevisarCuotas();
+  const cambiarPlan = useCambiarPlan();
   const [editando, setEditando] = useState<Cliente | null>(null);
   const [alta, setAlta] = useState<Cliente | null>(null);
   const [verArchivados, setVerArchivados] = usePorSesion('clientes:archivados', false);
@@ -170,6 +171,7 @@ export function PantallaClientes() {
                   <Menu
                     opciones={[
                       { texto: 'Editar', icono: 'editar', alPulsar: () => setEditando(c) },
+                      { texto: 'Plan y cuota', icono: 'planes', alPulsar: () => cambiarPlan(c.id) },
                       { texto: c.activo ? 'Archivar' : 'Reactivar', icono: 'archivo', alPulsar: () => archivar(c) },
                       { texto: 'Eliminar', icono: 'papelera', peligro: true, alPulsar: () => eliminar(c) },
                     ]}
@@ -197,7 +199,16 @@ export function PantallaClientes() {
       )}
 
       <FormularioCliente cliente={editando} onCerrar={() => setEditando(null)} onCreado={setAlta} />
-      {alta && <AltaCliente cliente={alta} onTerminar={() => setAlta(null)} />}
+      {alta && (
+        <AltaCliente
+          cliente={alta}
+          onTerminar={() => {
+            setAlta(null);
+            // Al acabar el alta, se pregunta qué paga cada mes (si su plan tiene precio).
+            revisarCuotas([alta.id]);
+          }}
+        />
+      )}
     </div>
   );
 }
@@ -230,8 +241,8 @@ export function FormularioCliente({
     if (!c || !c.nombreComercial.trim()) return;
     const guardado = { ...c, nombreComercial: c.nombreComercial.trim() };
     acciones.guardarCliente(guardado);
-    // Cuota mensual según su plan: nueva desde este mes, o se pregunta si cambia.
-    revisarCuotas([guardado.id]);
+    // Si cambia algo de lo que paga (el plan, archivarlo…), se pregunta. Al crearlo, al acabar el alta.
+    if (!esNuevo) revisarCuotas([guardado.id]);
     onCerrar();
     if (esNuevo) onCreado?.(guardado);
   }
@@ -281,7 +292,15 @@ export function FormularioCliente({
             <input type="color" value={c.color} onChange={(e) => set({ color: e.target.value })} aria-label="Otro color" />
           </div>
         </Campo>
-        <Campo etiqueta="Plan contratado" ancho="completo" ayuda={plan ? `Incluye: ${resumenPlan(plan)}` : undefined}>
+        <Campo
+          etiqueta="Plan contratado"
+          ancho="completo"
+          ayuda={
+            [plan ? `Incluye: ${resumenPlan(plan)}.` : '', !esNuevo && cliente && c.planId !== cliente.planId ? 'Al guardar, os preguntará qué paga cada mes con el plan nuevo.' : '']
+              .filter(Boolean)
+              .join(' ') || undefined
+          }
+        >
           <select value={c.planId ?? ''} onChange={(e) => set({ planId: e.target.value || null })}>
             <option value="">Sin plan</option>
             {datos.planes.map((p) => (

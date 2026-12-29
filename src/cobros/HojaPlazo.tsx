@@ -29,6 +29,7 @@ import { useCobros } from './EstadoCobros';
 import { ChipsMetodo, colorCliente, conIvaAparte, ETIQUETA_METODO, textoPlazo } from './comunes';
 import { diaYMes, estadoVisual } from './visual';
 import { ivaDePagos, ivaQueLlega } from '../logica/cuentaIva';
+import { useCondiciones } from './Condiciones';
 
 /**
  * Un plazo o la cuota de un mes, en grande, con lo que se suele hacer a un
@@ -53,6 +54,7 @@ export function HojaPlazo({
 }) {
   const { datos } = useDatos();
   const c = useCobros();
+  const cond = useCondiciones();
   const guardado = datos.cobros.find((x) => x.id === cobroId);
   const visto = c.vivos.find((x) => x.id === cobroId) ?? c.presupuestos.find((x) => x.id === cobroId) ?? guardado;
   const mes = mesDeCuota(plazoId);
@@ -70,6 +72,7 @@ export function HojaPlazo({
       cliente={c.clienteDe(visto)}
       presupuesto={presupuesto}
       conEnlace={conEnlace}
+      metodoHabitual={cond.metodoDe(c.claveDe(guardado))}
       onCerrar={onCerrar}
     />
   );
@@ -84,6 +87,7 @@ function Hoja({
   cliente,
   presupuesto,
   conEnlace,
+  metodoHabitual,
   onCerrar,
 }: {
   guardado: Cobro;
@@ -96,6 +100,8 @@ function Hoja({
   cliente: ClienteCobro | undefined;
   presupuesto: boolean;
   conEnlace: boolean;
+  /** Cómo suele pagar el cliente: se pone al apuntar un pago. */
+  metodoHabitual: MetodoPago | null;
   onCerrar: () => void;
 }) {
   const { acciones } = useDatos();
@@ -179,7 +185,7 @@ function Hoja({
   };
   /** Cobrado lo que falta, con el día en que llegó (y cuánto de eso es IVA). */
   const cobradoEl = (dia: FechaISO) =>
-    guardarCon({ pagos: [...pagos, { fecha: dia, importe: falta, metodo: null }] }, (nuevo) =>
+    guardarCon({ pagos: [...pagos, { fecha: dia, importe: falta, metodo: metodoHabitual }] }, (nuevo) =>
       conIvaAparte(`Cobrado: ${formatoEuros(falta)}${dia !== hoy ? ` · llegó el ${diaYMes(dia)}` : ''}`, ivaQueLlega(guardado, nuevo)),
     );
   const ivasPagos = ivaDePagos({ ...actual, pagos });
@@ -441,7 +447,7 @@ function Hoja({
             ) : (
               falta > 0 &&
               !presupuesto && (
-                <button className="boton boton-suave boton-pequeno" onClick={() => setNuevo({ importe: textoDeCentimos(falta), fecha: hoy, metodo: null })}>
+                <button className="boton boton-suave boton-pequeno" onClick={() => setNuevo({ importe: textoDeCentimos(falta), fecha: hoy, metodo: metodoHabitual })}>
                   <Icono nombre="mas" tam={16} /> Apuntar otra cantidad u otra fecha
                 </button>
               )

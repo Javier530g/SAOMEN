@@ -187,7 +187,7 @@ function FormularioPlan({ plan, onCerrar }: { plan: Plan | null; onCerrar: () =>
     if (!p || !p.nombre.trim() || precioMal) return;
     acciones.guardarPlan({ ...p, nombre: p.nombre.trim(), precio: centimos });
     // Los clientes con este plan: se pregunta uno a uno (a los de siempre se les puede dejar otro precio).
-    if (centimos !== antes) revisarCuotas(datos.clientes.filter((c) => c.planId === p.id).map((c) => c.id), { preguntar: true });
+    if (centimos !== antes) revisarCuotas(datos.clientes.filter((c) => c.planId === p.id).map((c) => c.id));
     onCerrar();
   }
 

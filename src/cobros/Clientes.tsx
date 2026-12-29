@@ -8,6 +8,7 @@ import { useEsMovil } from '../componentes/useMedia';
 import { hoyISO, mesActual, nombreMes, sumarMeses } from '../logica/fechas';
 import { normalizar } from '../logica/util';
 import {
+  cuotaDePlan,
   cuotaEn,
   cuotaFinal,
   estaCobrado,
@@ -22,7 +23,10 @@ import {
 import type { Cobro } from '../modelo/tipos';
 import { diaConMes } from '../web/comunesWeb';
 import { Monograma } from '../web/visual';
-import { useCobros } from './EstadoCobros';
+import { useCambiarPlan, useCobros } from './EstadoCobros';
+import { EditarCondiciones, textoIvaCorto, useCondiciones } from './Condiciones';
+import { DibujoIvaDentro, DibujoMasIva, DibujoSinIva } from './dibujosIva';
+import { ETIQUETA_METODO } from './comunes';
 import { AnilloCobro, colorCliente } from './comunes';
 import { HojaPlazo } from './HojaPlazo';
 import { EditarCobro } from './EditarCobro';
@@ -382,6 +386,8 @@ function ClienteCobros({ cuenta }: { cuenta: CuentaCliente }) {
   const [abierto, setAbierto] = useState<{ cobroId: string; plazoId: string; presupuesto: boolean } | null>(null);
   const [verTerminados, setVerTerminados] = useState(false);
   const [editando, setEditando] = useState<Cobro | null>(null);
+  const [condiciones, setCondiciones] = useState(false);
+  const cambiarPlan = useCambiarPlan();
   const hoy = hoyISO();
   const mes = mesActual();
   const { cliente } = cuenta;
@@ -393,7 +399,8 @@ function ClienteCobros({ cuenta }: { cuenta: CuentaCliente }) {
 
   const redes = cliente.redesId ? datos.clientes.find((x) => x.id === cliente.redesId) : undefined;
   const plan = redes?.planId ? datos.planes.find((p) => p.id === redes.planId) : undefined;
-  const sinPrecio = redes?.activo && plan && plan.precio === null && mensuales.length === 0;
+  const cuotaPlan = redes ? cuotaDePlan(datos.cobros, redes.id) : null;
+  const sinPrecio = redes?.activo && plan && plan.precio === null && !cuotaPlan;
   const sinNada = cuenta.cobros.length === 0 && presupuestos.length === 0;
 
   const abrir = (cobro: Cobro, presupuesto = false) => (p: { id: string }) => setAbierto({ cobroId: cobro.id, plazoId: p.id, presupuesto });
@@ -456,9 +463,21 @@ function ClienteCobros({ cuenta }: { cuenta: CuentaCliente }) {
 
       {!sinNada && <HeroeCliente cuenta={cuenta} />}
 
+      <CondicionesCliente
+        cliente={cliente}
+        plan={redes ? (plan?.nombre ?? 'Sin plan') : null}
+        cuota={cuotaPlan ? cuotaEn(cuotaPlan, mes) || cuotaFinal(cuotaPlan) : 0}
+        onCondiciones={() => setCondiciones(true)}
+        onPlan={redes ? () => cambiarPlan(redes.id) : undefined}
+      />
+
       {sinPrecio && (
         <p className="aviso-suave">
-          Su plan, <b>{plan.nombre}</b>, no tiene precio. <Link to="/planes" state={CON_ATRAS}>Ponle precio en Planes</Link> y se le añadirá la cuota.
+          Su plan, <b>{plan.nombre}</b>, aún no tiene precio. Ponédselo en <Link to="/planes" state={CON_ATRAS}>Planes</Link>, o ponedle a él su propio precio en{' '}
+          <button type="button" className="boton-enlace" onClick={() => cambiarPlan(redes!.id)}>
+            Plan y cuota
+          </button>
+          .
         </p>
       )}
 
@@ -527,10 +546,86 @@ function ClienteCobros({ cuenta }: { cuenta: CuentaCliente }) {
       )}
 
       {nuevo && <CrearCobro cliente={cliente} tipo={nuevo === 'elegir' ? undefined : nuevo} onCerrar={() => setNuevo(null)} />}
+      {condiciones && <EditarCondiciones cliente={cliente} onCerrar={() => setCondiciones(false)} />}
       {editando && <EditarGuardado id={editando.id} onCerrar={() => setEditando(null)} />}
       {abierto && (
         <HojaPlazo cobroId={abierto.cobroId} plazoId={abierto.plazoId} presupuesto={abierto.presupuesto} onCerrar={() => setAbierto(null)} />
       )}
     </div>
+  );
+}
+
+/**
+ * Cómo se le cobra a un cliente, en tres baldosas: su IVA de siempre, cómo
+ * suele pagar y (si es de redes) su plan y lo que paga al mes. Tocando cada
+ * una se cambia.
+ */
+function CondicionesCliente({
+  cliente,
+  plan,
+  cuota,
+  onCondiciones,
+  onPlan,
+}: {
+  cliente: ClienteCobro;
+  /** El nombre de su plan (null si no es de redes). */
+  plan: string | null;
+  cuota: number;
+  onCondiciones: () => void;
+  onPlan?: () => void;
+}) {
+  const cond = useCondiciones();
+  const modo = cond.ivaDe(cliente.clave);
+  const propio = cond.de(cliente.clave);
+  const metodo = propio?.metodo ?? null;
+  const Dibujo = modo.pct <= 0 ? DibujoSinIva : modo.incluido ? DibujoIvaDentro : DibujoMasIva;
+  const conPlan = plan !== null && !!onPlan;
+  return (
+    <section className={`condiciones-cliente ${conPlan ? 'tres' : ''}`} aria-label="Cómo se le cobra">
+      <button type="button" className="condicion" onClick={onCondiciones} aria-label={`IVA: ${textoIvaCorto(modo)}. Cambiar`}>
+        <span className="condicion-dibujo">
+          <Dibujo />
+        </span>
+        <span className="condicion-texto">
+          <span className="condicion-etiqueta">IVA</span>
+          <b>{textoIvaCorto(modo)}</b>
+          <span className="tenue pequeno">
+            {modo.pct > 0 ? `${modo.pct}\u00a0% · ` : ''}
+            {propio?.iva ? 'el suyo' : 'como todos'}
+          </span>
+        </span>
+        <span className="condicion-lapiz" aria-hidden="true">
+          <Icono nombre="lapiz" tam={13} />
+        </span>
+      </button>
+      <button type="button" className="condicion" onClick={onCondiciones} aria-label={`Suele pagar: ${metodo ? ETIQUETA_METODO[metodo] : 'sin decir'}. Cambiar`}>
+        <span className="condicion-dibujo condicion-icono">
+          <Icono nombre="cartera" tam={20} />
+        </span>
+        <span className="condicion-texto">
+          <span className="condicion-etiqueta">Suele pagar</span>
+          <b>{metodo ? ETIQUETA_METODO[metodo] : 'Sin decir'}</b>
+          <span className="tenue pequeno">{metodo ? 'se pone solo' : 'toca para elegir'}</span>
+        </span>
+        <span className="condicion-lapiz" aria-hidden="true">
+          <Icono nombre="lapiz" tam={13} />
+        </span>
+      </button>
+      {conPlan && (
+        <button type="button" className="condicion" onClick={onPlan} aria-label={`Plan: ${plan}. Cambiar el plan o la cuota`}>
+          <span className="condicion-dibujo condicion-icono">
+            <Icono nombre="planes" tam={20} />
+          </span>
+          <span className="condicion-texto">
+            <span className="condicion-etiqueta">Plan</span>
+            <b>{plan}</b>
+            <span className="tenue pequeno">{cuota > 0 ? `${formatoEuros(cuota)} al mes` : 'sin cuota'}</span>
+          </span>
+          <span className="condicion-lapiz" aria-hidden="true">
+            <Icono nombre="lapiz" tam={13} />
+          </span>
+        </button>
+      )}
+    </section>
   );
 }

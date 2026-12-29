@@ -2,6 +2,7 @@ import { useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from '
 import { Navigate, useParams, useSearchParams } from 'react-router-dom';
 import { Atras, useIr } from '../estado/Navegacion';
 import { useClaveCobros } from '../cobros/Bloques';
+import { useCambiarPlan } from '../cobros/EstadoCobros';
 import type { Cliente, Mes } from '../modelo/tipos';
 import { useDatos, useMesesListos } from '../estado/DatosProvider';
 import { useTrabajo } from '../estado/Trabajo';
@@ -41,6 +42,7 @@ export function PantallaClienteMes() {
   const listo = useMesesListos(mes, sumarMeses(mes, 1));
   const ir = useIr();
   const claveCobros = useClaveCobros('redes', id ?? '');
+  const cambiarPlan = useCambiarPlan();
   const { resumen: extras } = useExtrasCliente(id ?? '');
   const extrasPendientes = extras.nPorCobrar + extras.nSinPrecio;
 
@@ -117,6 +119,7 @@ export function PantallaClienteMes() {
           <Menu
             opciones={[
               { texto: 'Editar cliente', icono: 'editar', alPulsar: () => setEditando(cliente) },
+              { texto: 'Plan y cuota', icono: 'planes', alPulsar: () => cambiarPlan(cliente.id) },
               ...(claveCobros ? [{ texto: 'Ver sus cobros', icono: 'euro' as const, alPulsar: () => ir(`/cobros/clientes/${claveCobros}`) }] : []),
               { texto: 'Copiar este mes a…', icono: 'copiar', alPulsar: () => setCopiando(true) },
               { texto: 'Rehacer desde el plan', icono: 'planes', alPulsar: () => rehacer(cliente, mes) },
@@ -210,7 +213,7 @@ export function PantallaClienteMes() {
               </div>
             </>
           ) : (
-            <button className="boton boton-primario" onClick={() => setEditando(cliente)}>
+            <button className="boton boton-primario" onClick={() => cambiarPlan(cliente.id)}>
               <Icono nombre="planes" /> Asignar plan
             </button>
           )}

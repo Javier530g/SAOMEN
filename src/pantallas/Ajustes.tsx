@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type ReactElement } from 'react';
 import { Atras } from '../estado/Navegacion';
 import type { Ajustes, CampoOpcional, TipoPieza } from '../modelo/tipos';
 import { CAMPOS_OPCIONALES, TIPOS_PIEZA, TIPOS_PROYECTO } from '../modelo/tipos';
@@ -21,6 +21,8 @@ import type { DatosApp } from '../modelo/tipos';
 import { useZonaDeInicio, ZONAS, type Zona } from '../estado/Zona';
 import { centimosDeTexto, textoDeCentimos } from '../logica/cobros';
 import { ETIQUETA_TIPO_PROYECTO } from '../web/catalogoWeb';
+import { DibujoAlCobrar, DibujoAlFacturar, DibujoHucha } from '../cobros/dibujosIva';
+import { BotonGuiaIva } from '../cobros/GuiaIva';
 
 const CLAVE_ULTIMA_COPIA = 'saomen:ultimaCopia';
 
@@ -367,15 +369,22 @@ function SeccionIva() {
   const { datos, acciones } = useDatos();
   const a = datos.ajustes;
   const guardar = (iva: Partial<Ajustes['iva']>) => acciones.guardarAjustes({ ...a, iva: { ...a.iva, ...iva } });
+  const cuando: { caja: boolean; Dibujo: () => ReactElement; titulo: string; texto: string }[] = [
+    { caja: false, Dibujo: DibujoAlFacturar, titulo: 'Al facturar (lo normal)', texto: 'El IVA de cada cuota cuenta en su trimestre, aunque el cliente aún no haya pagado.' },
+    { caja: true, Dibujo: DibujoAlCobrar, titulo: 'Al cobrar (criterio de caja)', texto: 'Solo cuenta lo cobrado. Hay que estar dado de alta en ese régimen.' },
+  ];
   return (
-    <section className="tarjeta seccion">
-      <h2>IVA de los cobros</h2>
-      <p className="tenue pequeno">
-        Los precios se escriben sin IVA y la app se lo suma (en cada cobro se puede elegir «IVA incluido» o «Sin IVA»). Lo que ya estaba apuntado antes se
-        queda sin IVA.
-      </p>
+    <section className="tarjeta seccion seccion-iva">
+      <header className="seccion-iva-cabecera">
+        <DibujoHucha />
+        <div>
+          <h2>IVA de los cobros</h2>
+          <p className="tenue pequeno">Escribís vuestros precios sin IVA y la app se lo suma. Lo que ya estaba apuntado se queda como estaba.</p>
+        </div>
+      </header>
+      <BotonGuiaIva />
       <div className="campo">
-        <span className="campo-etiqueta">IVA de lo nuevo</span>
+        <span className="campo-etiqueta">¿Qué IVA lleváis normalmente?</span>
         <div className="chips-filtro" role="radiogroup" aria-label="IVA de lo nuevo">
           {TIPOS_IVA.map((pct) => (
             <button
@@ -386,20 +395,31 @@ function SeccionIva() {
               className={`chip-filtro ${a.iva.porDefecto === pct ? 'activo' : ''}`}
               onClick={() => guardar({ porDefecto: pct })}
             >
-              {pct ? `${pct} %` : 'Sin IVA'}
+              {pct ? `${pct} %${pct === 21 ? ' · el general' : ''}` : 'Sin IVA'}
             </button>
           ))}
         </div>
+        <span className="campo-ayuda">
+          Para redes y webs, el general (21 %). Si a un cliente le cobráis distinto (con el IVA incluido o sin IVA), ponedlo en su ficha de Cobros.
+        </span>
       </div>
       <div className="campo">
         <span className="campo-etiqueta">¿Cuándo pagáis el IVA a Hacienda?</span>
-        <div className="chips-filtro" role="radiogroup" aria-label="Cuándo se paga el IVA">
-          <button type="button" role="radio" aria-checked={!a.iva.criterioCaja} className={`chip-filtro ${!a.iva.criterioCaja ? 'activo' : ''}`} onClick={() => guardar({ criterioCaja: false })}>
-            Al facturar (lo normal)
-          </button>
-          <button type="button" role="radio" aria-checked={a.iva.criterioCaja} className={`chip-filtro ${a.iva.criterioCaja ? 'activo' : ''}`} onClick={() => guardar({ criterioCaja: true })}>
-            Al cobrar (criterio de caja)
-          </button>
+        <div className="opciones-grandes" role="radiogroup" aria-label="Cuándo se paga el IVA">
+          {cuando.map((o) => (
+            <button
+              key={o.titulo}
+              type="button"
+              role="radio"
+              aria-checked={a.iva.criterioCaja === o.caja}
+              className={`opcion-grande ${a.iva.criterioCaja === o.caja ? 'activo' : ''}`}
+              onClick={() => guardar({ criterioCaja: o.caja })}
+            >
+              <o.Dibujo />
+              <b>{o.titulo}</b>
+              <span>{o.texto}</span>
+            </button>
+          ))}
         </div>
         <span className="campo-ayuda">Sirve para la hucha del IVA de Cobros: qué entra en cada trimestre. Si no lo sabéis seguro, preguntad a la gestoría.</span>
       </div>

@@ -22,7 +22,7 @@ import {
   textoDeCentimos,
 } from '../logica/cobros';
 import { EditorPrecio, estadoPrecioInicial, validarPrecio, type EstadoPrecio } from '../cobros/Formularios';
-import { useIvaNuevo } from '../cobros/PiezasCobro';
+import { useIvaCliente } from '../cobros/Condiciones';
 import type { Cobro, Plazo } from '../modelo/tipos';
 import { ETIQUETA_ESTADO_PROYECTO, ETIQUETA_TIPO_PROYECTO, ICONO_PROYECTO } from './catalogoWeb';
 
@@ -216,7 +216,8 @@ export function FormularioProyecto({
   const [entrega, setEntrega] = useState<FechaISO>('');
   const [horasTexto, setHorasTexto] = useState('');
   const guardarCobroDe = useGuardarCobroDe();
-  const ivaNuevo = useIvaNuevo();
+  // Lo nuevo, con el IVA de siempre de su cliente.
+  const ivaNuevo = useIvaCliente('web', proyecto?.clienteId);
   const cobroDe = (x: ProyectoWeb | null) => (x ? datos.cobros.find((c) => c.id === idCobroProyecto(x.id)) : undefined);
   const [precio, setPrecio] = useState<EstadoPrecio>(() => estadoPrecioInicial(cobroDe(proyecto)?.plazos ?? [], 'mitad', ivaNuevo));
   if (proyecto !== previo) {
@@ -394,7 +395,8 @@ export function FormularioPack({ pack, onCerrar }: { pack: PackHoras | null; onC
   const [previo, setPrevio] = useState(pack);
   const [horasTexto, setHorasTexto] = useState('');
   const guardarCobroDe = useGuardarCobroDe();
-  const ivaNuevo = useIvaNuevo();
+  // Lo nuevo, con el IVA de siempre de su cliente.
+  const ivaNuevo = useIvaCliente('web', pack?.clienteId);
   const inicial = (x: PackHoras | null): EstadoPrecio => ({
     ...estadoPrecioInicial((x && datos.cobros.find((c) => c.id === idCobroPack(x.id))?.plazos) || [], 'unico', ivaNuevo),
     ...(x && !datos.cobros.some((c) => c.id === idCobroPack(x.id)) ? { inicio: x.compradoEn } : {}),

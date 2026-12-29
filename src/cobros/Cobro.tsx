@@ -35,14 +35,15 @@ import {
   type ItemPlazo,
 } from '../logica/cobros';
 import { Monograma } from '../web/visual';
-import { useCobros } from './EstadoCobros';
+import { useCambiarPlan, useCobros } from './EstadoCobros';
+import { useCondiciones } from './Condiciones';
 import { AnilloCobro, ChipsMetodo, colorCliente, conIvaAparte, ETIQUETA_METODO, mesCorto, textoPlazo } from './comunes';
 import { ivaDePagos, ivaQueLlega } from '../logica/cuentaIva';
 import { HojaPlazo } from './HojaPlazo';
 import { EditarCobro } from './EditarCobro';
 import { CalendarioCuotas, diaYMes, estadoVisual, LeyendaCuotas, TiraPlazos } from './visual';
 import { DibujoMensual } from './dibujos';
-import { ayer, ElegirFecha, ElegirIva, ElegirMes, LineaIva, Seccion, useIvaNuevo } from './PiezasCobro';
+import { ayer, ElegirFecha, ElegirIva, ElegirMes, LineaIva, Seccion } from './PiezasCobro';
 
 /** Un cobro: cuánto se ha cobrado, sus plazos o cuotas y apuntar pagos. */
 export function PantallaCobro() {
@@ -59,6 +60,7 @@ export function PantallaCobro() {
 function DetalleCobro({ visto, guardado, presupuesto }: { visto: Cobro; guardado: Cobro; presupuesto: boolean }) {
   const { datos, acciones } = useDatos();
   const c = useCobros();
+  const cambiarPlan = useCambiarPlan();
   const ir = useIr();
   const confirmar = useConfirmar();
   const aviso = useAviso();
@@ -76,6 +78,7 @@ function DetalleCobro({ visto, guardado, presupuesto }: { visto: Cobro; guardado
 
   const origen: OpcionMenu[] = [];
   if (visto.origen === 'plan') {
+    origen.push({ texto: 'Plan y cuota', icono: 'planes', alPulsar: () => cambiarPlan(visto.clienteId) });
     origen.push({ texto: 'Ver la ficha de redes', icono: 'clientes', alPulsar: () => ir(`/clientes/${visto.clienteId}`) });
     origen.push({ texto: 'Ver los planes', icono: 'planes', alPulsar: () => ir('/planes') });
   } else if (visto.origen === 'proyecto' && visto.refId) {
@@ -396,12 +399,15 @@ function DetalleCobro({ visto, guardado, presupuesto }: { visto: Cobro; guardado
 function ApuntarPago({ cobro, guardado, onCerrar }: { cobro: Cobro; guardado: Cobro; onCerrar: () => void }) {
   const { acciones } = useDatos();
   const aviso = useAviso();
+  const c = useCobros();
+  const cond = useCondiciones();
   const hoy = hoyISO();
   const r = resumenCobro(cobro, hoy);
   const sugerido = r.retrasado || (r.siguiente ? pendienteDe(r.siguiente) : r.pendiente);
   const [importe, setImporte] = useState(textoDeCentimos(sugerido || null));
   const [fecha, setFecha] = useState<FechaISO>(hoy);
-  const [metodo, setMetodo] = useState<MetodoPago | null>(null);
+  // Cómo suele pagar este cliente (si se ha dicho).
+  const [metodo, setMetodo] = useState<MetodoPago | null>(() => cond.metodoDe(c.claveDe(cobro)));
 
   const centimos = centimosDeTexto(importe);
   const resultado = centimos && centimos > 0 ? registrarPago(cobro, centimos, fecha, metodo) : null;
@@ -513,10 +519,13 @@ function ApuntarPago({ cobro, guardado, onCerrar }: { cobro: Cobro; guardado: Co
 function CambiarCuota({ cobro, onCerrar }: { cobro: Cobro; onCerrar: () => void }) {
   const { acciones } = useDatos();
   const aviso = useAviso();
+  const c = useCobros();
+  const cond = useCondiciones();
   const mes = mesActual();
   const pagadoEsteMes = plazosDe(cobro, mes).some((p) => p.id === idCuota(mes) && cobradoDe(p) > 0);
   const [desde, setDesde] = useState<Mes>(pagadoEsteMes ? sumarMeses(mes, 1) : mes);
-  const ivaNuevo = useIvaNuevo();
+  // Lo nuevo, con el IVA de siempre de este cliente.
+  const ivaNuevo = cond.ivaDe(c.claveDe(cobro));
   // Se escribe con el IVA de ahora (lo de antes del IVA, sin IVA); se puede cambiar.
   const fin = cuotaFinal(cobro);
   const modoAhora = fin > 0 ? modoDe(fin, ivaFinal(cobro)) : ivaNuevo;

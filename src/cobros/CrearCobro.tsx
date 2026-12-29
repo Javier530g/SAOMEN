@@ -14,7 +14,8 @@ import { useCobros } from './EstadoCobros';
 import { estadoPrecioInicial, fechaMasMeses, FilasPlazos, validarPrecio, type EstadoPrecio } from './Formularios';
 import { ChipsMetodo } from './comunes';
 import { DibujoIguales, DibujoMedida, DibujoMensual, DibujoPagado, DibujoPendiente, DibujoUnPago } from './dibujos';
-import { AsiQuedaraMeses, ayer, ChipsDia, ChipsDuracion, ElegirFecha, ElegirIva, ElegirMes, finDeMes, FraseCuota, LineaIva, Seccion, useIvaNuevo, VistaPlazos } from './PiezasCobro';
+import { AsiQuedaraMeses, ayer, ChipsDia, ChipsDuracion, ElegirFecha, ElegirIva, ElegirMes, finDeMes, FraseCuota, LineaIva, Seccion, VistaPlazos } from './PiezasCobro';
+import { useCondiciones } from './Condiciones';
 import { diaYMes } from './visual';
 
 /** Cómo se cobra un cobro nuevo: la misma cuota cada mes, todo de una vez o en varios pagos. */
@@ -107,8 +108,9 @@ export function CrearCobro({
   const tipo = tipoElegido ?? 'mensual';
   const [concepto, setConcepto] = useState('');
   const [importe, setImporte] = useState('');
-  // Se escribe sin IVA y se le suma (lo normal), con el IVA incluido o sin IVA.
-  const [iva, setIva] = useState<ModoIva>(useIvaNuevo());
+  // Se escribe sin IVA y se le suma (lo normal), con el IVA incluido o sin IVA: lo de siempre de ese cliente.
+  const cond = useCondiciones();
+  const [iva, setIva] = useState<ModoIva>(() => cond.ivaDe(cliente?.clave));
   // Cada mes
   const [inicio, setInicio] = useState<Mes>(actual);
   const [dia, setDia] = useState(1);
@@ -123,7 +125,7 @@ export function CrearCobro({
   const [medida, setMedida] = useState<EstadoPrecio | null>(null);
   // Al final
   const [marcas, setMarcas] = useState<{ firma: string; m: ReadonlyMap<string, Marca> }>({ firma: '', m: new Map() });
-  const [metodo, setMetodo] = useState<MetodoPago | null>(null);
+  const [metodo, setMetodo] = useState<MetodoPago | null>(() => cond.metodoDe(cliente?.clave));
   const [notas, setNotas] = useState('');
   const [conNota, setConNota] = useState(false);
 
@@ -207,7 +209,21 @@ export function CrearCobro({
   // ---------- Cada paso ----------
   let contenido: ReactNode;
   if (paso === 'cliente') {
-    contenido = <PasoCliente clave={clave} onElegir={(k) => (setClave(k), irA(pasos[n + 1]))} />;
+    contenido = (
+      <PasoCliente
+        clave={clave}
+        onElegir={(k) => {
+          // Con otro cliente, su IVA y su forma de pago de siempre.
+          if (k !== clave) {
+            setIva(cond.ivaDe(k));
+            setMetodo(cond.metodoDe(k));
+            setMedida(null);
+          }
+          setClave(k);
+          irA(pasos[n + 1]);
+        }}
+      />
+    );
   } else if (paso === 'tipo') {
     contenido = (
       <>

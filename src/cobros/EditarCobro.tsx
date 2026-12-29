@@ -12,8 +12,9 @@ import { useCobros } from './EstadoCobros';
 import { EditorPrecio, EditorTramos, estadoPrecioInicial, tramosAFilas, validarPrecio, validarTramos, type EstadoPrecio, type FilaTramo } from './Formularios';
 import { ChipsMetodo } from './comunes';
 import { DibujoMensual, DibujoVarios } from './dibujos';
-import { AsiQuedaraMeses, ChipsDia, ChipsDuracion, ElegirIva, ElegirMes, LineaIva, Seccion, useIvaNuevo, VistaPlazos } from './PiezasCobro';
+import { AsiQuedaraMeses, ChipsDia, ChipsDuracion, ElegirIva, ElegirMes, LineaIva, Seccion, VistaPlazos } from './PiezasCobro';
 import { estadoVisual } from './visual';
+import { useCondiciones } from './Condiciones';
 
 type TipoCobro = 'mensual' | 'puntual';
 
@@ -57,7 +58,9 @@ export function EditarCobro({ cobro, onCerrar }: { cobro: Cobro; onCerrar: () =>
   // Una cuota con cambios de precio por el camino se edita cambio a cambio.
   const [porTramos] = useState(cobro.mensual && cobro.tramos.length > 0 && !sencilla);
 
-  const ivaNuevo = useIvaNuevo();
+  // Lo nuevo, con el IVA de siempre de este cliente.
+  const cond = useCondiciones();
+  const ivaNuevo = cond.ivaDe(claveOriginal);
   const [tipo, setTipo] = useState<TipoCobro>(cobro.mensual ? 'mensual' : 'puntual');
   const [clave, setClave] = useState(claveOriginal);
   const [concepto, setConcepto] = useState(cobro.concepto);
@@ -72,7 +75,7 @@ export function EditarCobro({ cobro, onCerrar }: { cobro: Cobro; onCerrar: () =>
   const [notas, setNotas] = useState(cobro.notas);
   // Lo que se toca en «Así quedará»: meses o plazos ya cobrados, meses que no se cobran.
   const [marcas, setMarcas] = useState<ReadonlyMap<string, Marca>>(new Map());
-  const [metodo, setMetodo] = useState<MetodoPago | null>(null);
+  const [metodo, setMetodo] = useState<MetodoPago | null>(() => cond.metodoDe(claveOriginal));
   const cambiarTipo = (t: TipoCobro) => {
     setTipo(t);
     setMarcas(new Map());

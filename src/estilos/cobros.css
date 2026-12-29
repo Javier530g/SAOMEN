@@ -60,6 +60,8 @@
   font-size: 0.9rem;
 }
 .aviso-suave b { color: var(--texto); }
+.aviso-suave:has(> svg) { display: flex; align-items: flex-start; gap: 8px; }
+.aviso-suave > svg { flex: none; margin-top: 2px; }
 
 .vacio-botones { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin-top: 12px; }
 
@@ -1438,3 +1440,275 @@ button.resumen-crear-fila:active { background: var(--superficie-2); }
   .cuenta-caja b { font-size: 1.2rem; }
   .fila-pasar-iva .monograma { display: none; }
 }
+
+/* ---------- IVA visual: la cuenta, las barritas y las formas del IVA ---------- */
+
+/* Lo vuestro + IVA = lo que paga el cliente. */
+.ecuacion-iva {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 0.8fr) auto minmax(0, 1.1fr);
+  align-items: stretch;
+  gap: 6px;
+}
+.ecuacion-iva.sin-iva { grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); }
+.ecuacion-caja {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  padding: 10px 10px 9px;
+  border-radius: 14px;
+  background: var(--superficie-2);
+}
+.ecuacion-caja > b { font-size: 1.02rem; font-variant-numeric: tabular-nums; letter-spacing: -0.01em; white-space: nowrap; }
+.ecuacion-caja > span:last-child { color: var(--texto-2); font-size: 0.74rem; line-height: 1.25; }
+.ecuacion-vuestro { background: var(--cobrado-suave); }
+.ecuacion-iva-caja { background: var(--iva-suave); }
+.ecuacion-total { box-shadow: inset 0 0 0 1.5px var(--borde-fuerte); background: var(--superficie); }
+.ecuacion-barra { display: flex; gap: 2px; height: 6px; margin-bottom: 5px; }
+.ecuacion-barra > i { flex: 1 1 0; border-radius: 99px; }
+.eb-base { background: var(--cobrado); }
+.eb-iva { background: var(--iva); }
+.ecuacion-signo { align-self: center; color: var(--texto-3); font-size: 1.15rem; font-weight: 700; }
+@media (max-width: 380px) {
+  .ecuacion-iva { gap: 4px; }
+  .ecuacion-caja { padding: 8px 7px 7px; border-radius: 12px; }
+  .ecuacion-caja > b { font-size: 0.9rem; }
+  .ecuacion-caja > span:last-child { font-size: 0.68rem; }
+  .ecuacion-signo { font-size: 1rem; }
+}
+
+/* Barritas de lo que paga cada mes (en las opciones). */
+.mini-barras { position: relative; display: flex; align-items: flex-end; gap: 4px; width: 100%; max-width: 150px; height: 30px; margin-bottom: 10px; }
+.mini-barra { flex: 1 1 0; height: var(--alto); min-height: 4px; border-radius: 5px 5px 3px 3px; }
+.mb-antes { background: var(--falta); }
+.mb-nuevo { background: var(--marca); }
+.mb-vacio { height: 4px; background: none; border-bottom: 2px dashed var(--borde-fuerte); border-radius: 0; }
+.mini-barras-icono {
+  position: absolute;
+  right: -6px;
+  top: -6px;
+  display: grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: var(--superficie);
+  box-shadow: 0 0 0 1.5px var(--borde-fuerte);
+  color: var(--texto-2);
+}
+.opcion-grande.activo .mini-barras-icono { box-shadow: 0 0 0 1.5px var(--marca); color: var(--marca); }
+
+/* Las tres formas de poner el IVA. */
+.dibujo-modo-iva { display: flex; align-items: center; gap: 4px; width: 100%; max-width: 150px; height: 16px; margin-bottom: 10px; }
+.dibujo-modo-iva > span:not(.dmi-mas) { flex-basis: 0; align-self: stretch; border-radius: 99px; }
+.dmi-base { background: var(--cobrado); }
+.dmi-iva { background: var(--iva); }
+.dmi-mas { flex: none; color: var(--texto-3); font-weight: 800; line-height: 1; }
+.dmi-cerrado { gap: 2px; padding: 3px; height: 22px; border-radius: 99px; box-shadow: inset 0 0 0 1.5px var(--borde-fuerte); }
+
+/* Lo que pagará unos meses alrededor del cambio. */
+.linea-meses { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 6px; padding: 12px 10px 8px; border-radius: 14px; background: var(--superficie-2); }
+.linea-mes { display: flex; flex-direction: column; align-items: center; gap: 4px; min-width: 0; }
+.linea-mes-cifra { color: var(--texto-3); font-size: 0.72rem; font-weight: 650; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.linea-mes-hueco { display: flex; align-items: flex-end; justify-content: center; width: 100%; height: 56px; border-bottom: 1.5px solid var(--borde); }
+.linea-mes-barra { width: min(28px, 70%); border-radius: 7px 7px 2px 2px; background: var(--falta); }
+.linea-mes.cambia .linea-mes-barra { background: var(--marca); }
+.linea-mes.cambia .linea-mes-cifra { color: var(--texto); }
+.linea-mes-nombre { color: var(--texto-2); font-size: 0.76rem; }
+.linea-mes.actual .linea-mes-nombre { color: var(--marca); font-weight: 700; }
+
+/* Cuándo se paga el IVA (Ajustes). */
+.dibujo-cuando-iva { position: relative; display: flex; gap: 4px; width: 100%; max-width: 120px; height: 22px; margin-bottom: 10px; }
+.dci-mes { flex: 1 1 0; border-radius: 6px; border: 1.5px solid var(--borde-fuerte); }
+.dci-lleno { border-color: transparent; background: var(--iva); }
+.dci-icono { position: absolute; right: -10px; top: -8px; display: grid; place-items: center; width: 22px; height: 22px; border-radius: 50%; background: var(--superficie); box-shadow: 0 0 0 1.5px var(--borde-fuerte); color: var(--texto-2); }
+
+/* ---------- Cómo se le cobra a cada cliente ---------- */
+
+.opciones-tres { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+@media (max-width: 560px) {
+  .opciones-tres { grid-template-columns: minmax(0, 1fr); }
+  .opciones-tres .opcion-grande { display: grid; grid-template-columns: 92px minmax(0, 1fr); column-gap: 12px; align-items: center; }
+  .opciones-tres .opcion-grande > :first-child { grid-row: span 2; margin: 0; }
+}
+.ejemplo-iva { display: flex; flex-direction: column; gap: 6px; }
+.pregunta-segunda { margin-top: 8px; font-size: 1.2rem; }
+
+/* Tres baldosas en fila: el dibujo arriba y el texto debajo; con sitio, el dibujo a un lado. */
+.condiciones-cliente { container-type: inline-size; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.condiciones-cliente.tres { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.condicion {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+  min-width: 0;
+  padding: 12px;
+  border: 1px solid var(--borde);
+  border-radius: 16px;
+  background: var(--superficie);
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: transform 0.15s ease-out, border-color 0.15s;
+}
+.condicion:hover { border-color: var(--borde-fuerte); }
+.condicion:active { transform: scale(0.98); }
+.condicion-dibujo { flex: none; display: grid; place-items: center start; width: 48px; height: 36px; }
+.condicion-dibujo .dibujo-modo-iva { margin: 0; }
+.condicion-icono { place-items: center; width: 40px; border-radius: 12px; background: var(--marca-suave); color: var(--marca); }
+.condicion-texto { display: flex; flex-direction: column; gap: 1px; min-width: 0; width: 100%; }
+.condicion-texto > * { overflow-wrap: break-word; -webkit-hyphens: auto; hyphens: auto; }
+.condicion-texto b { font-size: 0.95rem; line-height: 1.2; }
+.condicion-etiqueta { color: var(--texto-3); font-size: 0.72rem; font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase; }
+.condicion-lapiz { position: absolute; top: 10px; right: 10px; color: var(--texto-3); }
+@container (min-width: 600px) {
+  .condicion { flex-direction: row; align-items: center; gap: 12px; padding: 12px 14px; }
+  .condicion-dibujo { place-items: center; }
+}
+
+/* ---------- Guía del IVA ---------- */
+
+.guia-pasos { display: flex; flex-direction: column; gap: 18px; margin: 0; padding: 0; list-style: none; }
+.guia-paso { display: grid; grid-template-columns: 64px minmax(0, 1fr); gap: 14px; align-items: start; }
+.guia-paso-dibujo { position: relative; display: grid; place-items: center; width: 64px; height: 64px; border-radius: 18px; background: var(--superficie-2); }
+.guia-paso-dibujo .dibujo-modo-iva { width: 44px; margin: 0; }
+.guia-paso-dibujo .dibujo-cuentas, .guia-paso-dibujo .dibujo-hucha { width: 48px; height: 48px; }
+.guia-paso-n { position: absolute; left: -6px; top: -6px; display: grid; place-items: center; width: 22px; height: 22px; border-radius: 50%; background: var(--marca); color: #fff; font-size: 0.75rem; font-weight: 800; }
+.guia-paso-texto { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+.guia-paso-texto h3 { margin: 0; font-size: 1.02rem; }
+.guia-paso-texto p { margin: 0; color: var(--texto-2); line-height: 1.45; }
+.guia-moneda { display: grid; place-items: center; width: 40px; height: 40px; border-radius: 50%; background: var(--iva); color: #2a1c00; font-size: 1.2rem; font-weight: 800; }
+.guia-titulo { margin: 26px 0 10px; font-size: 1.05rem; }
+.guia-casos { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 10px; }
+.guia-caso { display: flex; flex-direction: column; gap: 4px; padding: 14px; border-radius: 16px; background: var(--superficie-2); }
+.guia-caso p { margin: 0; line-height: 1.4; }
+.guia-caso-icono { display: grid; place-items: center; width: 30px; height: 30px; margin-bottom: 8px; border-radius: 50%; background: var(--superficie); color: var(--texto-2); }
+@media (max-width: 380px) {
+  .guia-paso { grid-template-columns: 52px minmax(0, 1fr); gap: 10px; }
+  .guia-paso-dibujo { width: 52px; height: 52px; border-radius: 15px; }
+}
+
+.boton-guia-iva {
+  display: inline-flex;
+  align-items: center;
+  align-self: flex-start;
+  gap: 8px;
+  padding: 6px 12px 6px 6px;
+  border: none;
+  border-radius: 99px;
+  background: var(--iva-suave);
+  color: inherit;
+  font: inherit;
+  font-size: 0.85rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: transform 0.15s ease-out;
+}
+.boton-guia-iva:active { transform: scale(0.97); }
+.boton-guia-iva-icono { display: grid; place-items: center; width: 22px; height: 22px; border-radius: 50%; background: var(--iva); color: #2a1c00; font-weight: 800; }
+
+/* ---------- Asistente de cuotas ---------- */
+
+.dibujo-plan { display: flex; flex-wrap: wrap; gap: 3px; min-height: 9px; }
+.dibujo-plan > i { width: 9px; height: 9px; }
+.dp-pub { border-radius: 2px; background: var(--marca); }
+.dp-his { border-radius: 50%; background: color-mix(in srgb, var(--marca) 45%, var(--falta)); }
+
+.opciones-planes { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 10px; }
+.opcion-plan {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+  padding: 14px;
+  border: 1.5px solid var(--borde);
+  border-radius: 16px;
+  background: var(--superficie);
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: transform 0.15s ease-out, border-color 0.15s;
+}
+.opcion-plan:active { transform: scale(0.98); }
+.opcion-plan.activo { border-color: var(--marca); background: color-mix(in srgb, var(--marca) 7%, var(--superficie)); box-shadow: inset 0 0 0 1px var(--marca); }
+.opcion-plan-arriba { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.opcion-plan-arriba b { font-size: 1.05rem; }
+.opcion-plan-precio { font-variant-numeric: tabular-nums; }
+.opcion-plan-ninguno { justify-content: center; }
+.etiqueta-ahora { flex: none; padding: 2px 8px; border-radius: 99px; background: var(--marca-suave); color: var(--marca); font-size: 0.72rem; font-weight: 700; }
+
+.grupo-cabecera { display: flex; flex-direction: column; gap: 8px; }
+.grupo-cabecera p { margin: 0; }
+.grupo-precio { font-size: 1.05rem; line-height: 1.5; }
+.grupo-precio-cambio { display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; }
+.grupo-precio s { color: var(--texto-3); }
+.grupo-precio svg { color: var(--texto-3); }
+.grupo-clientes { display: flex; flex-wrap: wrap; gap: 6px; }
+.grupo-cliente { display: inline-flex; align-items: center; gap: 6px; max-width: 100%; padding: 3px 10px 3px 3px; border-radius: 99px; background: var(--superficie-2); font-size: 0.85rem; }
+.grupo-cliente > span:last-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+.elegir-desde { display: flex; flex-direction: column; gap: 10px; }
+
+.cliente-cuota-cabecera { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 12px; padding: 12px; border-radius: 16px; background: var(--superficie-2); }
+.cliente-cuota-cabecera > div { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.cliente-cuota-ahora { display: flex; flex-direction: column; align-items: flex-end; text-align: right; }
+.cliente-cuota-ahora b { font-size: 1.15rem; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.cliente-cuota-ahora.sin b { color: var(--texto-3); }
+@media (max-width: 420px) {
+  .cliente-cuota-cabecera { grid-template-columns: auto minmax(0, 1fr); }
+  .cliente-cuota-ahora { grid-column: 1 / -1; flex-direction: row; align-items: baseline; justify-content: flex-start; gap: 6px; padding-top: 8px; border-top: 1px solid var(--borde); text-align: left; }
+}
+
+.detalle-precio { display: flex; flex-direction: column; gap: 10px; padding: 12px; border-radius: 16px; background: color-mix(in srgb, var(--marca) 5%, var(--superficie)); }
+.detalle-precio .entrada-euros-enorme { max-width: 100%; }
+
+.lista-resumen-cuotas { display: flex; flex-direction: column; gap: 6px; margin: 0; padding: 0; list-style: none; }
+.resumen-cuota {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  padding: 10px 12px;
+  border: 1px solid var(--borde);
+  border-radius: 14px;
+  background: var(--superficie);
+  color: inherit;
+  font: inherit;
+  text-align: left;
+}
+button.resumen-cuota { cursor: pointer; transition: transform 0.15s ease-out; }
+button.resumen-cuota:active { transform: scale(0.98); }
+button.resumen-cuota > svg { flex: none; color: var(--texto-3); }
+.resumen-cuota-texto { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.resumen-cuota-texto > span { font-size: 0.86rem; }
+.resumen-cuota-cifras { flex: none; display: flex; flex-direction: column; align-items: flex-end; font-variant-numeric: tabular-nums; }
+.resumen-cuota-cifras s { color: var(--texto-3); font-size: 0.8rem; }
+.resumen-cuota-cifras.cambia b { color: var(--marca); }
+.resumen-cuota-base { color: var(--texto-3); font-size: 0.75rem; white-space: nowrap; }
+
+.resumen-plan { display: flex; align-items: center; justify-content: center; gap: 12px; }
+.resumen-plan > svg { flex: none; color: var(--texto-3); }
+.resumen-plan-caja { display: flex; flex-direction: column; align-items: center; gap: 2px; min-width: 0; padding: 10px 16px; border-radius: 14px; background: var(--superficie-2); }
+.resumen-plan-caja b { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.resumen-plan-caja.nuevo { background: color-mix(in srgb, var(--marca) 9%, var(--superficie)); box-shadow: inset 0 0 0 1.5px var(--marca); }
+
+.hucha-iva-adelantar { display: flex; align-items: flex-start; gap: 8px; padding: 10px 12px; border-radius: 12px; background: var(--iva-suave); font-size: 0.85rem; line-height: 1.4; }
+.hucha-iva-adelantar > svg { flex: none; margin-top: 1px; color: var(--iva); }
+.guia-iva-hucha, .guia-iva-paso { margin-top: 2px; }
+
+.seccion-iva { display: flex; flex-direction: column; gap: 16px; }
+.seccion-iva-cabecera { display: flex; align-items: center; gap: 12px; }
+.seccion-iva-cabecera h2 { margin: 0; }
+.seccion-iva-cabecera p { margin: 2px 0 0; }
+.seccion-iva-cabecera .dibujo-hucha { flex: none; width: 48px; height: 48px; }
+
+.dibujo-uno-a-uno { display: flex; flex-direction: column; gap: 4px; width: 100%; max-width: 150px; margin-bottom: 10px; }
+.dua-fila { display: flex; align-items: center; gap: 6px; }
+.dua-punto { flex: none; width: 8px; height: 8px; border-radius: 50%; background: var(--marca); }
+.dua-barra { height: 6px; border-radius: 99px; background: var(--falta); }
+.pie-error.pie-ayuda { color: var(--texto-2); font-weight: 500; }

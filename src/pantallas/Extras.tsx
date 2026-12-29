@@ -31,6 +31,7 @@ import { hoyISO, mesActual, nombreMes, nombreMesCapital, sumarMeses } from '../l
 import { ordenarPiezas, tituloVisible } from '../logica/piezas';
 import { nuevoId } from '../logica/util';
 import { diaConMes } from '../web/comunesWeb';
+import { useIvaCliente } from '../cobros/Condiciones';
 
 /**
  * Contenido extra de un cliente de redes: lo que se le hace de más, apuntado
@@ -510,7 +511,9 @@ function CobrarExtras({ cliente, onCerrar }: { cliente: Cliente; onCerrar: () =>
   const sinPrecio = todos.filter((x) => estadoExtra(x, datos.cobros) === 'sin-precio');
   const [elegidos, setElegidos] = useState<Set<string>>(() => new Set(porCobrar.map((x) => x.id)));
   const [concepto, setConcepto] = useState<string | null>(null);
-  const [iva, setIva] = useState(datos.ajustes.iva.porDefecto);
+  // Los precios de los extras van sin IVA: se les suma el de siempre de este cliente.
+  const ivaCliente = useIvaCliente('redes', cliente.id);
+  const [iva, setIva] = useState(ivaCliente.pct);
   const [fecha, setFecha] = useState(hoy);
 
   const sel = porCobrar.filter((x) => elegidos.has(x.id));

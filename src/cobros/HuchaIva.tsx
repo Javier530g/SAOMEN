@@ -4,6 +4,9 @@ import { formatoEuros, ivaDelTrimestre, limiteTrimestre, mesesTrimestre, trimest
 import { mesCorto } from './comunes';
 import { diaYMes } from './visual';
 import { FranjaPasar, useCuentaIva } from './CuentaIva';
+import { DibujoHucha } from './dibujosIva';
+import { BotonGuiaIva } from './GuiaIva';
+import { Icono } from '../componentes/Icono';
 
 /** Días de una fecha a otra. */
 function diasEntre(a: FechaISO, b: FechaISO): number {
@@ -23,29 +26,16 @@ function mesesDe(t: Trimestre): string {
   return `${mesCorto(desde)} – ${mesCorto(hasta)}`;
 }
 
-/** Una hucha con una moneda entrando: el dinero que no es vuestro, apartado. */
-function DibujoHucha() {
-  return (
-    <svg className="dibujo-hucha" viewBox="0 0 64 64" aria-hidden="true">
-      <circle className="hucha-moneda" cx="32" cy="11" r="7" />
-      <path className="hucha-moneda-linea" d="M29 11h6" />
-      <rect className="hucha-tarro" x="12" y="22" width="40" height="34" rx="10" />
-      <rect className="hucha-ranura" x="24" y="21" width="16" height="4" rx="2" />
-      <rect className="hucha-nivel" x="16" y="40" width="32" height="12" rx="6" />
-    </svg>
-  );
-}
-
 /**
  * La hucha del IVA: lo que hay que apartar para Hacienda este trimestre y,
  * hasta que se paga, el del trimestre que acaba de terminar. Solo sale si hay
  * algo con IVA (lo de antes no lleva).
  */
-export function HuchaIva({ cobros, hoy, criterioCaja }: { cobros: Cobro[]; hoy: FechaISO; criterioCaja: boolean }) {
+export function HuchaIva({ cobros, presupuestos = [], hoy, criterioCaja }: { cobros: Cobro[]; presupuestos?: Cobro[]; hoy: FechaISO; criterioCaja: boolean }) {
   const actual = trimestreDe(hoy);
   const anterior = trimestreAnterior(actual);
-  const ahora = ivaDelTrimestre(cobros, actual, criterioCaja);
-  const antes = ivaDelTrimestre(cobros, anterior, criterioCaja);
+  const ahora = ivaDelTrimestre(cobros, actual, criterioCaja, presupuestos);
+  const antes = ivaDelTrimestre(cobros, anterior, criterioCaja, presupuestos);
   const limiteAntes = limiteTrimestre(anterior);
   const porPagar = antes.iva > 0 && hoy <= limiteAntes;
   const cuenta = useCuentaIva();
@@ -77,6 +67,7 @@ export function HuchaIva({ cobros, hoy, criterioCaja }: { cobros: Cobro[]; hoy: 
       <CifraTrimestre t={actual} r={ahora} criterioCaja={criterioCaja} />
 
       {(cuenta.cobrado > 0 || cuenta.pasado > 0) && <FranjaPasar cuenta={cuenta} />}
+      <BotonGuiaIva clase="guia-iva-hucha" />
     </section>
   );
 }
@@ -104,6 +95,14 @@ function CifraTrimestre({ t, r, criterioCaja }: { t: Trimestre; r: IvaTrimestre;
               <i className="linea-iva-punto linea-iva-punto-iva" /> {formatoEuros(r.iva)} de IVA
             </span>
           </span>
+          {r.sinCobrar > 0 && (
+            <span className="hucha-iva-adelantar">
+              <Icono nombre="alerta" tam={15} />
+              <span>
+                De ese IVA, <b>{formatoEuros(r.sinCobrar)}</b> es de lo que los clientes aún no han pagado: a Hacienda se le paga igual, así que hay que adelantarlo.
+              </span>
+            </span>
+          )}
           {!criterioCaja && r.sinFactura > 0 && (
             <span className="tenue pequeno">De ese IVA, {formatoEuros(r.sinFactura)} es de cobros que aún no tienen la factura marcada.</span>
           )}
