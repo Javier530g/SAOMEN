@@ -30,6 +30,7 @@ import type {
   TramoCuota,
   TipoEvento,
   TipoExtra,
+  TraspasoIva,
   TipoFechaWeb,
   TipoPieza,
   TipoProyecto,
@@ -372,6 +373,20 @@ function extra(v: unknown): Extra | null {
   };
 }
 
+function traspasoIva(v: unknown): TraspasoIva | null {
+  if (!esObj(v)) return null;
+  const fecha = fechaONull(v.fecha);
+  const importe = centimos(v.importe);
+  if (!fecha || !importe) return null;
+  return {
+    id: txt(v.id) || nuevoId(),
+    fecha,
+    importe,
+    creadoEn: txt(v.creadoEn) || ahora(),
+    actualizadoEn: txt(v.actualizadoEn) || ahora(),
+  };
+}
+
 function tarifasWeb(v: unknown): TarifasWeb {
   const t = esObj(v) ? v : {};
   const p = esObj(t.proyecto) ? t.proyecto : {};
@@ -436,6 +451,7 @@ export function normalizarDatos(d: Partial<Record<keyof DatosApp, unknown>>): Da
     tiempos: limpiar(d.tiempos, tiempo),
     cobros: limpiar(d.cobros, cobro),
     extras: limpiar(d.extras, extra),
+    traspasosIva: limpiar(d.traspasosIva, traspasoIva),
     ajustes: ajustes(d.ajustes),
   };
 }

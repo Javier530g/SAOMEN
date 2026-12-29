@@ -21,16 +21,27 @@ export function BorrarPruebas({ onCerrar }: { onCerrar: () => void }) {
   // El contenido extra de Redes no se toca: el que estaba en un cobro vuelve a estar por cobrar.
   const idsCobros = new Set(cobros.map((c) => c.id));
   const extrasEnCobros = datos.extras.filter((x) => x.cobroId && idsCobros.has(x.cobroId)).length;
+  // Lo pasado a la cuenta del IVA es de esos pagos: se va con ellos.
+  const traspasos = datos.traspasosIva;
 
   function borrar() {
     const antes = cobros;
+    if (!que) return;
+    acciones.eliminarTraspasosIva(traspasos.map((t) => t.id));
+    const volverTraspasos = () => acciones.guardarTraspasosIva(traspasos);
     if (que === 'pagos') {
       const tocados = cobros.filter((c) => tienePagos(c) || c.plazos.some((p) => p.facturado));
       acciones.guardarCobros(tocados.map(sinPagos));
-      aviso(`Pagos quitados (${nPagos})`, 'ok', () => acciones.guardarCobros(tocados));
-    } else if (que === 'todo') {
+      aviso(`Pagos quitados (${nPagos})`, 'ok', () => {
+        acciones.guardarCobros(tocados);
+        volverTraspasos();
+      });
+    } else {
       acciones.eliminarCobros(antes.map((c) => c.id));
-      aviso(`Cobros borrados (${antes.length})`, 'ok', () => acciones.guardarCobros(antes));
+      aviso(`Cobros borrados (${antes.length})`, 'ok', () => {
+        acciones.guardarCobros(antes);
+        volverTraspasos();
+      });
     }
     onCerrar();
   }
@@ -69,7 +80,7 @@ export function BorrarPruebas({ onCerrar }: { onCerrar: () => void }) {
             role="radio"
             aria-checked={que === 'pagos'}
             className={`opcion-borrar ${que === 'pagos' ? 'activo' : ''}`}
-            disabled={nPagos === 0}
+            disabled={nPagos === 0 && traspasos.length === 0}
             onClick={() => setQue('pagos')}
           >
             <span className="opcion-borrar-icono">
@@ -77,8 +88,11 @@ export function BorrarPruebas({ onCerrar }: { onCerrar: () => void }) {
             </span>
             <span className="opcion-borrar-textos">
               <b>Quitar todos los pagos</b>
-              <span>Todo vuelve a estar por cobrar. Se quedan las cuotas, los cobros y los precios de proyectos y packs.</span>
-              <span className="opcion-borrar-cuenta">{nPagos ? `${n(nPagos, 'pago', 'pagos')} en ${n(conPagos.length, 'cobro', 'cobros')}` : 'No hay ningún pago apuntado'}</span>
+              <span>Todo vuelve a estar por cobrar{traspasos.length > 0 && ', y se quita lo pasado a la cuenta del IVA'}. Se quedan las cuotas, los cobros y los precios de proyectos y packs.</span>
+              <span className="opcion-borrar-cuenta">
+                {nPagos ? `${n(nPagos, 'pago', 'pagos')} en ${n(conPagos.length, 'cobro', 'cobros')}` : 'No hay ningún pago apuntado'}
+                {traspasos.length > 0 && ` · ${n(traspasos.length, 'traspaso al IVA', 'traspasos al IVA')}`}
+              </span>
             </span>
           </button>
           <button
@@ -95,7 +109,7 @@ export function BorrarPruebas({ onCerrar }: { onCerrar: () => void }) {
             <span className="opcion-borrar-textos">
               <b>Borrar todos los cobros</b>
               <span>
-                Cobros vacío: cuotas, cobros sueltos y pagos.
+                Cobros vacío: cuotas, cobros sueltos{traspasos.length > 0 ? ', pagos y lo pasado a la cuenta del IVA' : ' y pagos'}.
                 {conPrecioWeb > 0 && ' Los proyectos y packs web se quedan, pero sin precio.'} Las cuotas de los planes se vuelven a crear con «Revisar».
                 {extrasEnCobros > 0 && ' El contenido extra de los clientes no se borra: vuelve a estar por cobrar.'}
               </span>

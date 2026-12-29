@@ -15,6 +15,8 @@ import { useCobros } from './EstadoCobros';
 import { colorCliente, ETIQUETA_METODO, GraficoCobros, mesCorto } from './comunes';
 import { HojaPlazo } from './HojaPlazo';
 import { plazoCorto } from './visual';
+import { clavePago, ivaDePagos } from '../logica/cuentaIva';
+import { TarjetaCuentas, useCuentaIva } from './CuentaIva';
 
 /** Un pago que ha llegado, con el plazo y el cobro de los que es. */
 interface PagoLlegado {
@@ -23,6 +25,8 @@ interface PagoLlegado {
   /** Su posición entre los pagos del plazo (para la clave). */
   n: number;
   presupuesto: boolean;
+  /** La parte del pago que es IVA. */
+  iva: number;
 }
 
 type FiltroMetodo = MetodoPago | 'todos' | 'sin';
@@ -40,6 +44,7 @@ export function PantallaPagos() {
   const [busca, setBusca] = useState('');
   const [metodo, setMetodo] = useState<FiltroMetodo>('todos');
   const [abierto, setAbierto] = useState<{ cobroId: string; plazoId: string; presupuesto: boolean } | null>(null);
+  const cuenta = useCuentaIva();
 
   const todos = useMemo(() => {
     const res: PagoLlegado[] = [];
@@ -51,7 +56,10 @@ export function PantallaPagos() {
       const ultimo = lista
         .flatMap((x) => x.plazos.filter((p) => p.pagos.length > 0).map((p) => mesDeCuota(p.id) ?? mesDeFecha(p.fecha)))
         .reduce((a, b) => (b > a ? b : a), mes);
-      for (const item of todosLosPlazos(lista, ultimo)) item.plazo.pagos.forEach((pago, n) => res.push({ item, pago, n, presupuesto }));
+      for (const item of todosLosPlazos(lista, ultimo)) {
+        const ivas = ivaDePagos(item.plazo);
+        item.plazo.pagos.forEach((pago, n) => res.push({ item, pago, n, presupuesto, iva: ivas[n] }));
+      }
     }
     return res.sort((a, b) => b.pago.fecha.localeCompare(a.pago.fecha));
   }, [c.vivos, c.presupuestos, mes]);
@@ -66,14 +74,15 @@ export function PantallaPagos() {
 
   // Por meses, del más nuevo al más viejo.
   const grupos = useMemo(() => {
-    const res: { mes: Mes; pagos: PagoLlegado[]; total: number }[] = [];
+    const res: { mes: Mes; pagos: PagoLlegado[]; total: number; iva: number }[] = [];
     for (const x of visibles) {
       const m = mesDeFecha(x.pago.fecha);
       const g = res.at(-1);
       if (g && g.mes === m) {
         g.pagos.push(x);
         g.total += x.pago.importe;
-      } else res.push({ mes: m, pagos: [x], total: x.pago.importe });
+        g.iva += x.iva;
+      } else res.push({ mes: m, pagos: [x], total: x.pago.importe, iva: x.iva });
     }
     return res;
   }, [visibles]);
@@ -89,7 +98,9 @@ export function PantallaPagos() {
     return [...meses.values()];
   }, [visibles, mes]);
 
-  const esteMes = todos.filter((x) => mesDeFecha(x.pago.fecha) === mes).reduce((n, x) => n + x.pago.importe, 0);
+  const delMes = todos.filter((x) => mesDeFecha(x.pago.fecha) === mes);
+  const esteMes = delMes.reduce((n, x) => n + x.pago.importe, 0);
+  const ivaEsteMes = delMes.reduce((n, x) => n + x.iva, 0);
   const esteAnio = todos.filter((x) => x.pago.fecha.startsWith(anio)).reduce((n, x) => n + x.pago.importe, 0);
   const metodosUsados = METODOS_PAGO.filter((m) => todos.some((x) => x.pago.metodo === m));
   const haySinMetodo = todos.some((x) => x.pago.metodo === null);
@@ -117,6 +128,8 @@ export function PantallaPagos() {
             <Cifra icono="check" valor={eurosCortos(esteMes)} texto={`ha llegado en ${nombreMes(mes, false)}`} tono="ok" onPulsar={() => irAlMes(mes)} />
             <Cifra icono="calendario" valor={eurosCortos(esteAnio)} texto={`en ${anio}`} tono="azul" onPulsar={() => irAlMes(mes)} />
           </div>
+
+          <TarjetaCuentas mes={mes} total={esteMes} iva={ivaEsteMes} />
 
           <section className="tarjeta tarjeta-grafico-cobros">
             <header className="grafico-cobros-cabecera">
@@ -154,12 +167,17 @@ export function PantallaPagos() {
                 <h2>{nombreMesCapital(g.mes)}</h2>
                 <span className="grupo-pagos-total">
                   <b>{formatoEuros(g.total)}</b>
-                  <span className="tenue">{g.pagos.length === 1 ? '1 pago' : `${g.pagos.length} pagos`}</span>
+                  <span className="tenue">
+                    {g.pagos.length === 1 ? '1 pago' : `${g.pagos.length} pagos`}
+                    {g.iva > 0 && ` · ${formatoEuros(g.iva)} de IVA`}
+                  </span>
                 </span>
               </header>
               <ul className="tarjeta lista-pagos-llegados">
                 {g.pagos.map((x) => {
                   const cliente = c.clienteDe(x.item.cobro);
+                  const enCuenta = x.iva > 0 ? cuenta.porClave.get(clavePago(x.item.cobro.id, x.item.plazo.id, x.n)) : undefined;
+                  const ivaPasado = !!enCuenta && enCuenta.pasado >= enCuenta.iva;
                   return (
                     <li key={`${x.item.cobro.id}-${x.item.plazo.id}-${x.n}`}>
                       <button
@@ -181,6 +199,12 @@ export function PantallaPagos() {
                         </span>
                         <span className="pago-llegado-importe">
                           <b>+{formatoEuros(x.pago.importe)}</b>
+                          {x.iva > 0 && (
+                            <span className={`pago-iva ${ivaPasado ? 'pago-iva-pasado' : ''}`} title={ivaPasado ? 'Su IVA ya está en la cuenta del IVA' : 'Su IVA aún no está en la cuenta del IVA'}>
+                              {ivaPasado ? <Icono nombre="check" tam={12} /> : <i className="linea-iva-punto linea-iva-punto-iva" />}
+                              {formatoEuros(x.iva)} IVA
+                            </span>
+                          )}
                           {x.pago.metodo && <span className="tenue">{ETIQUETA_METODO[x.pago.metodo]}</span>}
                         </span>
                       </button>

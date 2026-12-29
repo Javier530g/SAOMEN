@@ -448,6 +448,19 @@ export interface Extra {
   actualizadoEn: string;
 }
 
+/**
+ * Dinero pasado a la cuenta del IVA. El IVA de cada pago que llega no es
+ * vuestro: lo que falta por pasar es todo el IVA cobrado menos estos.
+ */
+export interface TraspasoIva {
+  id: Id;
+  fecha: FechaISO;
+  /** En céntimos. */
+  importe: number;
+  creadoEn: string;
+  actualizadoEn: string;
+}
+
 export interface DatosApp {
   planes: Plan[];
   clientes: Cliente[];
@@ -462,6 +475,7 @@ export interface DatosApp {
   tiempos: RegistroTiempo[];
   cobros: Cobro[];
   extras: Extra[];
+  traspasosIva: TraspasoIva[];
   ajustes: Ajustes;
 }
 

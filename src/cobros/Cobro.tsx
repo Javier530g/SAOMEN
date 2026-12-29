@@ -36,7 +36,8 @@ import {
 } from '../logica/cobros';
 import { Monograma } from '../web/visual';
 import { useCobros } from './EstadoCobros';
-import { AnilloCobro, ChipsMetodo, colorCliente, ETIQUETA_METODO, mesCorto, textoPlazo } from './comunes';
+import { AnilloCobro, ChipsMetodo, colorCliente, conIvaAparte, ETIQUETA_METODO, mesCorto, textoPlazo } from './comunes';
+import { ivaDePagos, ivaQueLlega } from '../logica/cuentaIva';
 import { HojaPlazo } from './HojaPlazo';
 import { EditarCobro } from './EditarCobro';
 import { CalendarioCuotas, diaYMes, estadoVisual, LeyendaCuotas, TiraPlazos } from './visual';
@@ -118,8 +119,12 @@ function DetalleCobro({ visto, guardado, presupuesto }: { visto: Cobro; guardado
       })();
   // Todo lo que ha llegado de este cobro, lo último primero.
   const pagos = todosLosPlazos([visto], sumarMeses(mes, 60))
-    .flatMap((item) => item.plazo.pagos.map((pago, k) => ({ item, pago, k })))
+    .flatMap((item) => {
+      const ivas = ivaDePagos(item.plazo);
+      return item.plazo.pagos.map((pago, k) => ({ item, pago, k, iva: ivas[k] }));
+    })
     .sort((a, b) => b.pago.fecha.localeCompare(a.pago.fecha));
+  const ivaLlegado = pagos.reduce((n, x) => n + x.iva, 0);
 
   return (
     <div className="pantalla pantalla-cobro" style={colorCliente(cliente)}>
@@ -325,6 +330,7 @@ function DetalleCobro({ visto, guardado, presupuesto }: { visto: Cobro; guardado
             <h2>Lo que ha llegado</h2>
             <span className="tenue pequeno">
               {pagos.length === 1 ? '1 pago' : `${pagos.length} pagos`} · {formatoEuros(pagos.reduce((n, x) => n + x.pago.importe, 0))}
+              {ivaLlegado > 0 && ` · ${formatoEuros(ivaLlegado)} de IVA`}
             </span>
           </div>
           <ul className="tarjeta lista-pagos-llegados">
@@ -347,6 +353,12 @@ function DetalleCobro({ visto, guardado, presupuesto }: { visto: Cobro; guardado
                   </span>
                   <span className="pago-llegado-importe">
                     <b>+{formatoEuros(x.pago.importe)}</b>
+                    {x.iva > 0 && (
+                      <span className="pago-iva pago-iva-neutro">
+                        <i className="linea-iva-punto linea-iva-punto-iva" />
+                        {formatoEuros(x.iva)} IVA
+                      </span>
+                    )}
                   </span>
                 </button>
               </li>
@@ -421,7 +433,7 @@ function ApuntarPago({ cobro, guardado, onCerrar }: { cobro: Cobro; guardado: Co
     if (error || !resultado) return;
     acciones.guardarCobro(comoGuardado(guardado, resultado.cobro));
     onCerrar();
-    aviso(`Apuntado: ${formatoEuros(centimos!)}`, 'ok', () => acciones.guardarCobro(guardado));
+    aviso(conIvaAparte(`Apuntado: ${formatoEuros(centimos!)}`, ivaQueLlega(cobro, resultado.cobro)), 'ok', () => acciones.guardarCobro(guardado));
   }
 
   return (

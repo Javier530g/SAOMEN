@@ -5,6 +5,7 @@ import { useDatos } from '../estado/DatosProvider';
 import { useAviso } from '../componentes/Avisos';
 import { hoyISO, mesActual, MESES, nombreMes, partesMes } from '../logica/fechas';
 import { diaConMes } from '../web/comunesWeb';
+import { ivaQueLlega } from '../logica/cuentaIva';
 import {
   desmarcarCobrado,
   estaCobrado,
@@ -76,13 +77,17 @@ export function useMarcarPlazo() {
       const ya = estaCobrado(p);
       // El dinero no puede haber llegado mañana.
       const dia = llego > hoyISO() ? hoyISO() : llego;
-      acciones.guardarCobro(ya ? desmarcarCobrado(c, p) : marcarCobrado(c, p, dia));
+      const nuevo = ya ? desmarcarCobrado(c, p) : marcarCobrado(c, p, dia);
+      acciones.guardarCobro(nuevo);
       const cuando = dia === hoyISO() ? '' : ` · llegó el ${diaConMes(dia).replace(/^\S+ /, '')}`;
-      aviso(ya ? 'Vuelve a estar sin cobrar' : `Cobrado: ${formatoEuros(pendienteDe(p))}${cuando}`, 'ok', () => acciones.guardarCobro(c));
+      aviso(ya ? 'Vuelve a estar sin cobrar' : conIvaAparte(`Cobrado: ${formatoEuros(pendienteDe(p))}${cuando}`, ivaQueLlega(c, nuevo)), 'ok', () => acciones.guardarCobro(c));
     },
     [datos.cobros, acciones, aviso],
   );
 }
+
+/** El texto de un aviso de cobro, con cuánto de eso es IVA (para pasarlo a su cuenta). */
+export const conIvaAparte = (texto: string, iva: number) => (iva > 0 ? `${texto} · ${formatoEuros(iva)} son IVA` : texto);
 
 /** Anillo con lo cobrado de un total (verde), y lo que va con retraso en rojo. */
 export function AnilloCobro({ cobrado, total, retrasado = 0, tam = 84, grosor = 3.5 }: { cobrado: number; total: number; retrasado?: number; tam?: number; grosor?: number }) {

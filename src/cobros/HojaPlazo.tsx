@@ -26,8 +26,9 @@ import {
 import { diaConMes } from '../web/comunesWeb';
 import { Monograma } from '../web/visual';
 import { useCobros } from './EstadoCobros';
-import { ChipsMetodo, colorCliente, ETIQUETA_METODO, textoPlazo } from './comunes';
+import { ChipsMetodo, colorCliente, conIvaAparte, ETIQUETA_METODO, textoPlazo } from './comunes';
 import { diaYMes, estadoVisual } from './visual';
+import { ivaDePagos, ivaQueLlega } from '../logica/cuentaIva';
 
 /**
  * Un plazo o la cuota de un mes, en grande, con lo que se suele hacer a un
@@ -170,14 +171,18 @@ function Hoja({
   };
 
   /** Los botones grandes: guardan al momento (con lo que se haya cambiado) y se puede deshacer. */
-  const guardarCon = (p: Partial<Plazo>, texto: string) => {
-    acciones.guardarCobro(conPlazo(guardado, { ...base, fecha, pagos, facturado, importe, ...p }));
+  const guardarCon = (p: Partial<Plazo>, texto: string | ((nuevo: Cobro) => string)) => {
+    const nuevo = conPlazo(guardado, { ...base, fecha, pagos, facturado, importe, ...p });
+    acciones.guardarCobro(nuevo);
     onCerrar();
-    aviso(texto, 'ok', () => acciones.guardarCobro(guardado));
+    aviso(typeof texto === 'string' ? texto : texto(nuevo), 'ok', () => acciones.guardarCobro(guardado));
   };
-  /** Cobrado lo que falta, con el día en que llegó. */
+  /** Cobrado lo que falta, con el día en que llegó (y cuánto de eso es IVA). */
   const cobradoEl = (dia: FechaISO) =>
-    guardarCon({ pagos: [...pagos, { fecha: dia, importe: falta, metodo: null }] }, `Cobrado: ${formatoEuros(falta)}${dia !== hoy ? ` · llegó el ${diaYMes(dia)}` : ''}`);
+    guardarCon({ pagos: [...pagos, { fecha: dia, importe: falta, metodo: null }] }, (nuevo) =>
+      conIvaAparte(`Cobrado: ${formatoEuros(falta)}${dia !== hoy ? ` · llegó el ${diaYMes(dia)}` : ''}`, ivaQueLlega(guardado, nuevo)),
+    );
+  const ivasPagos = ivaDePagos({ ...actual, pagos });
 
   function guardar() {
     if (errorOtro || nuevo || cambiando || !cambiado) return;
@@ -396,6 +401,12 @@ function Hoja({
                             Llegó el {diaConMes(x.fecha).toLowerCase()}
                             {x.metodo && ` · ${ETIQUETA_METODO[x.metodo]}`}
                           </span>
+                          {ivasPagos[i] > 0 && (
+                            <span className="fila-pago-iva">
+                              <i className="linea-iva-punto linea-iva-punto-base" /> {formatoEuros(x.importe - ivasPagos[i])} vuestro
+                              <i className="linea-iva-punto linea-iva-punto-iva" /> {formatoEuros(ivasPagos[i])} IVA
+                            </span>
+                          )}
                         </span>
                         <span className="fila-pago-cambiar">
                           <Icono nombre="editar" tam={15} /> Cambiar

@@ -1365,3 +1365,76 @@ button.resumen-crear-fila:active { background: var(--superficie-2); }
   .editor-tramos .fila-tramo > .tramo-iva { grid-area: iva; width: 100%; }
   .editor-tramos .fila-tramo > .tramo-quitar { grid-area: quitar; margin: -6px -6px -6px 0; }
 }
+
+/* ---------- Cuentas separadas: lo vuestro y lo del IVA ---------- */
+
+.tarjeta-cuentas { display: flex; flex-direction: column; gap: 14px; }
+.tarjeta-cuentas-cabecera { display: flex; align-items: center; gap: 12px; }
+.tarjeta-cuentas-cabecera h2 { margin: 0; }
+.tarjeta-cuentas-cabecera p { margin: 2px 0 0; }
+.dibujo-cuentas { flex: none; width: 52px; height: 52px; }
+.cuenta-vuestra { fill: var(--cobrado-suave); stroke: var(--cobrado); stroke-width: 2.5; }
+.cuenta-vuestra-nivel { fill: var(--cobrado); opacity: 0.55; }
+.cuenta-iva { fill: var(--iva-suave); stroke: var(--iva); stroke-width: 2.5; }
+.cuenta-iva-nivel { fill: var(--iva); opacity: 0.6; }
+.cuentas-flecha { fill: none; stroke: var(--texto-3); stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
+.cuentas-moneda { fill: var(--iva); }
+
+.cuentas-mes { display: flex; flex-direction: column; gap: 8px; }
+.cuentas-mes-titulo { color: var(--texto-2); font-size: 0.84rem; font-weight: 650; }
+.cuentas-dos { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.cuenta-caja { display: flex; flex-direction: column; gap: 2px; min-width: 0; padding: 12px 14px; border-radius: 14px; }
+.cuenta-caja b { overflow: hidden; font-size: 1.45rem; font-variant-numeric: tabular-nums; letter-spacing: -0.01em; text-overflow: ellipsis; white-space: nowrap; }
+.cuenta-caja-nombre { display: inline-flex; align-items: center; gap: 6px; color: var(--texto-2); font-size: 0.84rem; font-weight: 650; }
+.cuenta-caja-vuestra { background: var(--cobrado-suave); }
+.cuenta-caja-vuestra b { color: var(--cobrado); }
+.cuenta-caja-iva { background: var(--iva-suave); }
+.cuenta-caja-iva b { color: color-mix(in srgb, var(--iva) 78%, var(--texto)); }
+.cuentas-mes .linea-iva-barra { height: 8px; }
+
+.cuentas-estado { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 12px; margin: 0; padding: 10px 12px; border-radius: 12px; font-size: 0.9rem; }
+.cuentas-estado-texto { display: inline-flex; align-items: center; gap: 8px; min-width: 0; }
+.cuentas-estado b { font-variant-numeric: tabular-nums; }
+.cuentas-estado-falta { background: var(--iva-suave); border: 1px solid color-mix(in srgb, var(--iva) 45%, transparent); }
+.cuentas-estado-flecha { flex: none; display: grid; place-items: center; width: 26px; height: 26px; border-radius: 50%; background: var(--iva); color: #2a1c00; }
+.cuentas-estado-ok, .cuentas-estado-nada { background: var(--cobrado-suave); }
+.cuentas-estado-ok > .cuentas-estado-texto > svg, .cuentas-estado-nada > svg { flex: none; color: var(--cobrado); }
+.cuentas-estado-nada { justify-content: flex-start; gap: 8px; color: var(--texto-2); }
+.cuentas-estado-de-mas { background: color-mix(in srgb, var(--peligro) 12%, transparent); }
+.cuentas-estado-de-mas > .cuentas-estado-texto > svg { flex: none; color: var(--peligro); }
+.boton.boton-iva { border-color: transparent; background: var(--iva); color: #2a1c00; font-weight: 700; }
+@media (hover: hover) { .boton.boton-iva:hover { background: color-mix(in srgb, var(--iva) 88%, #000); } }
+
+/* Cada pago: la parte de IVA (por pasar, en ámbar; ya pasada, con un check). */
+.pago-iva { display: inline-flex; align-items: center; gap: 4px; margin: 1px 0; padding: 1px 7px; border-radius: 99px; background: var(--iva-suave); color: color-mix(in srgb, var(--iva) 72%, var(--texto)); font-size: 0.74rem; font-weight: 650; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.pago-iva .linea-iva-punto { width: 6px; height: 6px; }
+.pago-iva-pasado, .pago-iva-neutro { padding-inline: 0; background: none; color: var(--texto-3); }
+.fila-pago-iva { display: inline-flex; align-items: center; gap: 5px; color: var(--texto-2); font-size: 0.78rem; font-variant-numeric: tabular-nums; }
+.fila-pago-iva .linea-iva-punto { flex: none; width: 7px; height: 7px; }
+.fila-pago-iva .linea-iva-punto-iva { margin-left: 6px; }
+
+/* Pasar a la cuenta del IVA */
+.pasar-iva { display: flex; flex-direction: column; gap: 22px; }
+.pasar-iva-heroe { display: flex; align-items: center; gap: 14px; padding: 14px 16px; border-radius: 16px; background: var(--iva-suave); }
+.pasar-iva-heroe > div { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.pasar-iva-heroe b { font-size: 1.8rem; font-variant-numeric: tabular-nums; letter-spacing: -0.01em; }
+.pasar-iva-heroe-ok { background: var(--cobrado-suave); }
+.pasar-iva .dibujo-cuentas { width: 60px; height: 60px; }
+.lista-pasar-iva, .lista-traspasos { display: flex; flex-direction: column; gap: 6px; margin: 0; padding: 0; list-style: none; }
+.fila-pasar-iva { display: flex; align-items: center; gap: 10px; padding: 8px 10px; border-radius: 12px; background: var(--superficie-2); }
+.fila-pasar-iva-textos { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.fila-pasar-iva-textos > * { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.fila-pasar-iva-textos .tenue { font-size: 0.8rem; }
+.fila-pasar-iva-importe { flex: none; display: flex; flex-direction: column; align-items: flex-end; }
+.fila-pasar-iva-importe b { color: color-mix(in srgb, var(--iva) 78%, var(--texto)); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.fila-pasar-iva-importe .tenue { font-size: 0.74rem; white-space: nowrap; }
+.fila-traspaso { display: flex; align-items: center; gap: 10px; padding: 6px 6px 6px 10px; border-radius: 12px; background: var(--superficie-2); }
+.fila-traspaso-icono { flex: none; display: grid; place-items: center; width: 26px; height: 26px; border-radius: 50%; background: var(--iva); color: #2a1c00; }
+.fila-traspaso-textos { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.fila-traspaso-textos b { font-variant-numeric: tabular-nums; }
+.fila-traspaso-textos .tenue { font-size: 0.8rem; }
+@media (max-width: 380px) {
+  .cuenta-caja { padding: 10px 12px; }
+  .cuenta-caja b { font-size: 1.2rem; }
+  .fila-pasar-iva .monograma { display: none; }
+}

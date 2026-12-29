@@ -3,6 +3,7 @@ import { partesFecha } from '../logica/fechas';
 import { formatoEuros, ivaDelTrimestre, limiteTrimestre, mesesTrimestre, trimestreAnterior, trimestreDe, type IvaTrimestre, type Trimestre } from '../logica/cobros';
 import { mesCorto } from './comunes';
 import { diaYMes } from './visual';
+import { FranjaPasar, useCuentaIva } from './CuentaIva';
 
 /** Días de una fecha a otra. */
 function diasEntre(a: FechaISO, b: FechaISO): number {
@@ -47,7 +48,8 @@ export function HuchaIva({ cobros, hoy, criterioCaja }: { cobros: Cobro[]; hoy: 
   const antes = ivaDelTrimestre(cobros, anterior, criterioCaja);
   const limiteAntes = limiteTrimestre(anterior);
   const porPagar = antes.iva > 0 && hoy <= limiteAntes;
-  if (ahora.iva === 0 && !porPagar) return null;
+  const cuenta = useCuentaIva();
+  if (ahora.iva === 0 && !porPagar && cuenta.porPasar === 0) return null;
   const dias = diasEntre(hoy, limiteAntes);
 
   return (
@@ -73,6 +75,8 @@ export function HuchaIva({ cobros, hoy, criterioCaja }: { cobros: Cobro[]; hoy: 
       )}
 
       <CifraTrimestre t={actual} r={ahora} criterioCaja={criterioCaja} />
+
+      {(cuenta.cobrado > 0 || cuenta.pasado > 0) && <FranjaPasar cuenta={cuenta} />}
     </section>
   );
 }

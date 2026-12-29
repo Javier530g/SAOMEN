@@ -1,5 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import type { Ajustes, Cliente, Cobro, DatosApp, Evento, Extra, Id, Mes, MesCliente, Nota, Pieza, Plan, ProyectoWeb } from '../modelo/tipos';
+import type { Ajustes, Cliente, Cobro, DatosApp, Evento, Extra, Id, Mes, MesCliente, Nota, Pieza, Plan, ProyectoWeb, TraspasoIva } from '../modelo/tipos';
 import { crearRepositorio, type Repositorio } from '../datos';
 import { COLECCIONES } from '../datos/Repositorio';
 import { queFalta, totalFaltan } from '../datos/combinar';
@@ -44,6 +44,9 @@ interface Acciones {
   /** Contenido extra de los clientes de redes (uno o varios a la vez). */
   guardarExtras(xs: Extra[]): void;
   eliminarExtras(ids: Id[]): void;
+  /** Dinero pasado a la cuenta del IVA (uno o varios a la vez). */
+  guardarTraspasosIva(ts: TraspasoIva[]): void;
+  eliminarTraspasosIva(ids: Id[]): void;
   reemplazarTodo(d: DatosApp): Promise<void>;
   /** Añade lo de `d` que no exista aún, sin borrar ni pisar nada. Devuelve cuánto ha añadido. */
   anadirQueFalte(d: DatosApp): Promise<number>;
@@ -354,6 +357,19 @@ export function DatosProvider({ children, repositorio }: { children: ReactNode; 
         const fuera = new Set(ids);
         cambiar((d) => ({ ...d, extras: d.extras.filter((x) => !fuera.has(x.id)) }));
         persistir(repo.extras.eliminarVarios(ids));
+      },
+      guardarTraspasosIva(ts) {
+        if (ts.length === 0) return;
+        const t = ahora();
+        const qs = ts.map((x) => ({ ...x, actualizadoEn: t }));
+        cambiar((d) => ({ ...d, traspasosIva: upsertVarios(d.traspasosIva, qs) }));
+        persistir(repo.traspasosIva.guardarVarios(qs));
+      },
+      eliminarTraspasosIva(ids) {
+        if (ids.length === 0) return;
+        const fuera = new Set(ids);
+        cambiar((d) => ({ ...d, traspasosIva: d.traspasosIva.filter((x) => !fuera.has(x.id)) }));
+        persistir(repo.traspasosIva.eliminarVarios(ids));
       },
       async reemplazarTodo(nuevos) {
         await repo.reemplazarTodo(nuevos);
