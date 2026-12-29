@@ -6,6 +6,7 @@ import { RepositorioSupabase, type EstadoConexion } from '../datos/RepositorioSu
 import { copiaIndexedDB } from '../datos/copiaLocal';
 import { Isotipo } from '../componentes/Isotipo';
 import { ESPACIO, supabaseConfig } from '../datos/supabaseConfig';
+import { desactivarAlSalir } from '../notificaciones/notificaciones';
 
 /**
  * Decide de dónde salen los datos:
@@ -51,6 +52,9 @@ function supabase() {
   });
   return cliente;
 }
+
+/** El cliente de Supabase (null en modo local), para lo que no son los datos: las notificaciones. */
+export const clienteSupabase = supabase;
 
 /** Última cuenta a la que Supabase confirmó el acceso en este dispositivo. */
 const CLAVE_ACCESO = 'saomen:acceso';
@@ -185,7 +189,8 @@ export function Acceso({ children }: { children: (repo: Repositorio) => ReactNod
       return;
     if (repo instanceof RepositorioSupabase) repo.cerrar();
     olvidarDispositivo();
-    void sb?.auth.signOut();
+    // Este dispositivo deja de recibir notificaciones (antes de cerrar la sesión, que hace falta para quitarlo).
+    void desactivarAlSalir(sb).finally(() => sb?.auth.signOut());
   };
   const entrar = async () => {
     if (!sb) return;

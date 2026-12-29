@@ -23,6 +23,7 @@ import { centimosDeTexto, textoDeCentimos } from '../logica/cobros';
 import { ETIQUETA_TIPO_PROYECTO } from '../web/catalogoWeb';
 import { DibujoAlCobrar, DibujoAlFacturar, DibujoHucha } from '../cobros/dibujosIva';
 import { BotonGuiaIva } from '../cobros/GuiaIva';
+import { SeccionNotificaciones } from '../notificaciones/SeccionNotificaciones';
 
 const CLAVE_ULTIMA_COPIA = 'saomen:ultimaCopia';
 
@@ -34,6 +35,7 @@ export function PantallaAjustes() {
         <h1>Ajustes</h1>
       </header>
       <SeccionCuenta />
+      <SeccionNotificaciones />
       <SeccionInicio />
       <SeccionEquipo />
       <SeccionCampos />

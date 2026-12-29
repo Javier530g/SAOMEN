@@ -13,6 +13,7 @@ import './estilos/pantallas.css';
 import './estilos/web.css';
 import './estilos/cobros.css';
 import './estilos/extras.css';
+import './estilos/notificaciones.css';
 import { aplicarNavidad } from './logica/navidad';
 import { aplicarZonaDeInicio } from './estado/Zona';
 

@@ -38,6 +38,7 @@ import { PantallaCobros } from './cobros/Resumen';
 import { PantallaClientesCobros, PantallaClienteCobros } from './cobros/Clientes';
 import { PantallaCobro } from './cobros/Cobro';
 import { PantallaPagos } from './cobros/Pagos';
+import { AbrirNotificacion } from './notificaciones/AbrirNotificacion';
 
 type Pestana = { a: string; texto: string; icono: NombreIcono };
 
@@ -97,6 +98,7 @@ export default function App() {
         <EstadoCobrosProvider>
           <MemoriaNavegacion />
           <AvisoDePantallaNueva />
+          <AbrirNotificacion />
           <div className="app">
             <nav className="nav" aria-label="Principal" style={{ '--pestanas': NAV_ZONA.length } as CSSProperties}>
               {/* Móvil: la píldora detrás del icono de la pestaña activa, que se desliza al cambiar. */}
