@@ -1,5 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import type { Ajustes, Cliente, Cobro, DatosApp, Evento, Extra, Id, Mes, MesCliente, Nota, Pieza, Plan, ProyectoWeb, TraspasoIva } from '../modelo/tipos';
+import type { Ajustes, Cliente, Cobro, CondicionesCobro, DatosApp, Evento, Extra, Id, Mes, MesCliente, Nota, Pieza, Plan, ProyectoWeb, TraspasoIva } from '../modelo/tipos';
 import { crearRepositorio, type Repositorio } from '../datos';
 import { COLECCIONES } from '../datos/Repositorio';
 import { queFalta, totalFaltan } from '../datos/combinar';
@@ -47,6 +47,8 @@ interface Acciones {
   /** Dinero pasado a la cuenta del IVA (uno o varios a la vez). */
   guardarTraspasosIva(ts: TraspasoIva[]): void;
   eliminarTraspasosIva(ids: Id[]): void;
+  /** Cómo se le cobra normalmente a un cliente de Cobros (IVA y forma de pago). */
+  guardarCondiciones(c: CondicionesCobro): void;
   reemplazarTodo(d: DatosApp): Promise<void>;
   /** Añade lo de `d` que no exista aún, sin borrar ni pisar nada. Devuelve cuánto ha añadido. */
   anadirQueFalte(d: DatosApp): Promise<number>;
@@ -370,6 +372,11 @@ export function DatosProvider({ children, repositorio }: { children: ReactNode; 
         const fuera = new Set(ids);
         cambiar((d) => ({ ...d, traspasosIva: d.traspasosIva.filter((x) => !fuera.has(x.id)) }));
         persistir(repo.traspasosIva.eliminarVarios(ids));
+      },
+      guardarCondiciones(c) {
+        const q = { ...c, actualizadoEn: ahora() };
+        cambiar((d) => ({ ...d, condicionesCobro: upsert(d.condicionesCobro, q) }));
+        persistir(repo.condicionesCobro.guardar(q));
       },
       async reemplazarTodo(nuevos) {
         await repo.reemplazarTodo(nuevos);

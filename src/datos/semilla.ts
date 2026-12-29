@@ -68,6 +68,7 @@ export function datosIniciales(): DatosApp {
     cobros: [],
     extras: [],
     traspasosIva: [],
+    condicionesCobro: [],
     ajustes: structuredClone(AJUSTES_INICIALES),
   };
 }

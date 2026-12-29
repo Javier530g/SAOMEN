@@ -179,7 +179,7 @@ describe('IVA: trimestres', () => {
     expect(trimestreDe('2026-12-17')).toEqual({ anio: 2026, n: 4 });
     expect(trimestreDe('2027-04-01')).toEqual({ anio: 2027, n: 2 });
     expect(trimestreAnterior({ anio: 2027, n: 1 })).toEqual({ anio: 2026, n: 4 });
-    expect(limiteTrimestre({ anio: 2026, n: 4 })).toBe('2027-01-30');
+    expect(limiteTrimestre({ anio: 2026, n: 4 })).toBe('2027-02-01');
     expect(limiteTrimestre({ anio: 2027, n: 1 })).toBe('2027-04-20');
     expect(limiteTrimestre({ anio: 2027, n: 3 })).toBe('2027-10-20');
   });

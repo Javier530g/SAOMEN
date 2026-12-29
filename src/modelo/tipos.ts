@@ -461,6 +461,21 @@ export interface TraspasoIva {
   actualizadoEn: string;
 }
 
+/**
+ * Cómo se le cobra normalmente a un cliente de Cobros: con qué IVA y cómo
+ * suele pagar. Solo sirve para rellenar lo nuevo (lo ya apuntado no cambia).
+ * El id es la clave del cliente en Cobros («redes-…» o «web-…»).
+ */
+export interface CondicionesCobro {
+  id: string;
+  /** Su IVA de siempre: % y si sus precios llevan el IVA dentro; null = el de Ajustes. */
+  iva: { pct: number; incluido: boolean } | null;
+  /** Cómo suele pagar; null = no se sabe. */
+  metodo: MetodoPago | null;
+  creadoEn: string;
+  actualizadoEn: string;
+}
+
 export interface DatosApp {
   planes: Plan[];
   clientes: Cliente[];
@@ -476,6 +491,7 @@ export interface DatosApp {
   cobros: Cobro[];
   extras: Extra[];
   traspasosIva: TraspasoIva[];
+  condicionesCobro: CondicionesCobro[];
   ajustes: Ajustes;
 }
 

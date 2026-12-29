@@ -31,6 +31,7 @@ import type {
   TipoEvento,
   TipoExtra,
   TraspasoIva,
+  CondicionesCobro,
   TipoFechaWeb,
   TipoPieza,
   TipoProyecto,
@@ -387,6 +388,20 @@ function traspasoIva(v: unknown): TraspasoIva | null {
   };
 }
 
+function condicionesCobro(v: unknown): CondicionesCobro | null {
+  if (!esObj(v)) return null;
+  const id = txt(v.id);
+  if (!/^(redes|web)-.+/.test(id)) return null;
+  const iva = esObj(v.iva) && typeof v.iva.pct === 'number' && v.iva.pct >= 0 && v.iva.pct < 100 ? { pct: v.iva.pct, incluido: v.iva.pct > 0 && v.iva.incluido === true } : null;
+  return {
+    id,
+    iva,
+    metodo: METODOS_PAGO.includes(v.metodo as MetodoPago) ? (v.metodo as MetodoPago) : null,
+    creadoEn: txt(v.creadoEn) || ahora(),
+    actualizadoEn: txt(v.actualizadoEn) || ahora(),
+  };
+}
+
 function tarifasWeb(v: unknown): TarifasWeb {
   const t = esObj(v) ? v : {};
   const p = esObj(t.proyecto) ? t.proyecto : {};
@@ -452,6 +467,7 @@ export function normalizarDatos(d: Partial<Record<keyof DatosApp, unknown>>): Da
     cobros: limpiar(d.cobros, cobro),
     extras: limpiar(d.extras, extra),
     traspasosIva: limpiar(d.traspasosIva, traspasoIva),
+    condicionesCobro: limpiar(d.condicionesCobro, condicionesCobro),
     ajustes: ajustes(d.ajustes),
   };
 }

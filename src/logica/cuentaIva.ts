@@ -1,5 +1,7 @@
-import type { Cobro, FechaISO, Id, Plazo, TraspasoIva } from '../modelo/tipos';
-import { cobradoDe, ivaDentro } from './cobros';
+import type { Cobro, FechaISO, Id, TraspasoIva } from '../modelo/tipos';
+import { cobradoDe, ivaDePagos, ivaDentro } from './cobros';
+
+export { ivaDePagos };
 
 /**
  * Cuentas separadas: de cada pago que llega, una parte es vuestra y otra es
@@ -9,22 +11,9 @@ import { cobradoDe, ivaDentro } from './cobros';
  * de qué pagos falta pasar el IVA.
  */
 
-/** El IVA de cada pago de un plazo, repartido para que juntos sumen el IVA de todo lo cobrado (sin céntimos sueltos). */
-export function ivaDePagos(p: Plazo): number[] {
-  if (p.iva <= 0) return p.pagos.map(() => 0);
-  let suma = 0;
-  let antes = 0;
-  return p.pagos.map((x) => {
-    suma += x.importe;
-    const iva = ivaDentro(suma, p.iva);
-    const parte = iva - antes;
-    antes = iva;
-    return parte;
-  });
-}
-
-/** Todo el IVA que ha llegado en esos cobros. */
-export const ivaCobradoDe = (cobros: Cobro[]) => cobros.reduce((n, c) => n + c.plazos.reduce((m, p) => m + ivaDentro(cobradoDe(p), p.iva), 0), 0);
+/** Todo el IVA que ha llegado en esos cobros (lo pagado de más no es IVA: se devuelve). */
+export const ivaCobradoDe = (cobros: Cobro[]) =>
+  cobros.reduce((n, c) => n + c.plazos.reduce((m, p) => m + ivaDentro(Math.min(cobradoDe(p), Math.max(0, p.importe)), p.iva), 0), 0);
 
 /** El IVA que llega al pasar de un cobro a otro (al apuntar un pago): para avisar de cuánto hay que pasar. */
 export const ivaQueLlega = (antes: Cobro, despues: Cobro) => Math.max(0, ivaCobradoDe([despues]) - ivaCobradoDe([antes]));

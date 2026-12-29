@@ -2,6 +2,7 @@ import type {
   Cliente,
   ClienteWeb,
   Cobro,
+  CondicionesCobro,
   EstadoProyecto,
   FechaISO,
   Id,
@@ -14,7 +15,7 @@ import type {
   Plazo,
   TramoCuota,
 } from '../modelo/tipos';
-import { diasDelMes, mesDeFecha, sumarMeses } from './fechas';
+import { diaSemana, diasDelMes, mesDeFecha, sumarDias, sumarMeses } from './fechas';
 import { ahora } from './util';
 
 /**
@@ -113,6 +114,33 @@ export const escritoDe = (total: number, m: ModoIva) => (m.incluido || m.pct <= 
 export function modoDe(total: number, pct: number): ModoIva {
   if (pct <= 0) return SIN_IVA;
   return { pct, incluido: total > 0 && total % 100 === 0 && baseDe(total, pct) % 100 !== 0 };
+}
+
+/**
+ * Lo que cubre cada pago de un plazo: lo pagado de más (más que el importe)
+ * no cuenta, ni para lo cobrado ni para el IVA.
+ */
+export function cubiertoPorPagos(p: Plazo): number[] {
+  let suma = 0;
+  return p.pagos.map((x) => {
+    const antes = suma;
+    suma = Math.min(Math.max(0, p.importe), suma + x.importe);
+    return suma - antes;
+  });
+}
+
+/** El IVA de cada pago de un plazo, repartido para que juntos sumen el IVA de todo lo cobrado (sin céntimos sueltos). */
+export function ivaDePagos(p: Plazo): number[] {
+  if (p.iva <= 0) return p.pagos.map(() => 0);
+  let suma = 0;
+  let antes = 0;
+  return cubiertoPorPagos(p).map((parte) => {
+    suma += parte;
+    const iva = ivaDentro(suma, p.iva);
+    const res = iva - antes;
+    antes = iva;
+    return res;
+  });
 }
 
 /** «300 € + 63 € de IVA»; null si no lleva IVA. */
@@ -642,8 +670,14 @@ export function clientesDeCobros(clientes: Cliente[], clientesWeb: ClienteWeb[])
   return [...res.values()].sort((a, b) => a.nombre.localeCompare(b.nombre, 'es'));
 }
 
+/** Cómo se le cobra normalmente al cliente de un cobro (su IVA y cómo suele pagar), si se ha dicho. */
+export function condicionesDe(c: Pick<Cobro, 'parte' | 'clienteId'>, lista: ClienteCobro[], condiciones: CondicionesCobro[]): CondicionesCobro | null {
+  const clave = claveDeCobro(c, lista);
+  return condiciones.find((x) => x.id === clave) ?? null;
+}
+
 /** A qué cliente de la lista pertenece un cobro. */
-export function claveDeCobro(c: Cobro, lista: ClienteCobro[]): string {
+export function claveDeCobro(c: Pick<Cobro, 'parte' | 'clienteId'>, lista: ClienteCobro[]): string {
   const propio = claveCliente(c.parte, c.clienteId);
   if (c.parte === 'web') return lista.find((x) => x.webId === c.clienteId)?.clave ?? propio;
   return propio;
@@ -661,7 +695,8 @@ export function cuotaSegunPlan(cliente: Cliente, plan: Plan | undefined): number
   return cliente.activo && plan?.precio ? plan.precio : 0;
 }
 
-const vistoDe = (cliente: Cliente, plan: Plan | undefined): PlanVisto => ({
+/** Cómo está el cliente ahora (lo que se apunta al decidir su cuota). */
+export const vistoDe = (cliente: Cliente, plan: Plan | undefined): PlanVisto => ({
   planId: plan ? plan.id : null,
   precio: plan?.precio ?? null,
   activo: cliente.activo,
@@ -688,9 +723,53 @@ export interface CambioCuota {
   visto: PlanVisto;
 }
 
+/**
+ * Una cuota de plan vacía: solo recuerda lo que se decidió (no cobrarle) y no
+ * tiene nada que enseñar (ni cuotas ni nada cobrado).
+ */
+export const esMarcador = (c: Cobro) => c.origen === 'plan' && c.mensual && !c.tramos.some((t) => t.cuota > 0) && !c.plazos.some((p) => p.pagos.length > 0);
+
+/** La cuota del plan de cada cliente de redes (si por lo que fuera hay dos, la que tiene algo). */
+function cuotasDePlan(cobros: Cobro[]): Map<Id, Cobro> {
+  const res = new Map<Id, Cobro>();
+  for (const c of cobros) {
+    if (c.origen !== 'plan') continue;
+    const otra = res.get(c.clienteId);
+    if (!otra || (esMarcador(otra) && !esMarcador(c))) res.set(c.clienteId, c);
+  }
+  return res;
+}
+
+/** La cuota del plan de un cliente de redes (también la vacía), si tiene. */
+export const cuotaDePlan = (cobros: Cobro[], clienteId: Id): Cobro | null => cuotasDePlan(cobros).get(clienteId) ?? null;
+
+/**
+ * Los cobros mensuales que se le hicieron a mano a un cliente de redes y aún
+ * se cobran: si se le añade la cuota del plan, se sumarían. Uno de ellos
+ * puede pasar a ser su cuota (ver `adoptarCuota`).
+ */
+export function mensualesPropios(cobros: Cobro[], clienteId: Id): Cobro[] {
+  return cobros.filter((x) => x.parte === 'redes' && x.clienteId === clienteId && x.origen === 'manual' && x.mensual && cuotaFinal(x) > 0);
+}
+
+/** El cliente tal y como quedaría con otro plan: lo que habría que decidir de su cuota. */
+export function cambioDePlan(cliente: Cliente, plan: Plan | undefined, cobros: Cobro[]): CambioCuota {
+  const nuevo = { ...cliente, planId: plan ? plan.id : null };
+  const cobro = cuotaDePlan(cobros, cliente.id);
+  return {
+    cliente: nuevo,
+    plan,
+    cobro,
+    actual: cobro ? cuotaFinal(cobro) : 0,
+    ivaActual: cobro ? ivaFinal(cobro) : 0,
+    nueva: cuotaSegunPlan(nuevo, plan),
+    visto: vistoDe(nuevo, plan),
+  };
+}
+
 export function cuotasPorRevisar(clientes: Cliente[], planes: Plan[], cobros: Cobro[]): CambioCuota[] {
   const porId = new Map(planes.map((p) => [p.id, p]));
-  const cuotas = new Map(cobros.filter((c) => c.origen === 'plan').map((c) => [c.clienteId, c]));
+  const cuotas = cuotasDePlan(cobros);
   const res: CambioCuota[] = [];
   for (const cliente of clientes) {
     const plan = cliente.planId ? porId.get(cliente.planId) : undefined;
@@ -708,16 +787,24 @@ export function cuotasPorRevisar(clientes: Cliente[], planes: Plan[], cobros: Co
 
 /**
  * Lo que se decide para cada cliente: dejarle lo que paga, pasarle a lo de su
- * plan desde un mes (con ese IVA encima), o ponerle otro precio (con IVA, si
- * lleva) desde un mes.
+ * plan desde un mes (con ese IVA encima), ponerle otro precio (con IVA, si
+ * lleva) desde un mes, o dejar de cobrarle desde un mes.
  */
-export type DecisionCuota = { tipo: 'mantener' } | { tipo: 'cambiar'; desde: Mes; iva: number } | { tipo: 'otro'; desde: Mes; cuota: number; iva: number };
+export type DecisionCuota =
+  | { tipo: 'mantener' }
+  | { tipo: 'cambiar'; desde: Mes; iva: number }
+  | { tipo: 'otro'; desde: Mes; cuota: number; iva: number }
+  | { tipo: 'nada'; desde: Mes };
 
-/** Lo que pagaría al mes con lo decidido (con IVA). */
-export function cuotaDecidida(cambio: CambioCuota, d: DecisionCuota): number {
-  if (d.tipo === 'mantener') return cambio.actual;
+/** Lo que pagaría al mes con lo decidido (con IVA). `actual`: lo que paga ahora (si se adopta un cobro suyo, el de ese cobro). */
+export function cuotaDecidida(cambio: CambioCuota, d: DecisionCuota, actual = cambio.actual): number {
+  if (d.tipo === 'mantener') return actual;
+  if (d.tipo === 'nada') return 0;
   return d.tipo === 'otro' ? d.cuota : conIva(cambio.nueva, d.iva);
 }
+
+/** Un cobro mensual hecho a mano que pasa a ser la cuota del plan: se queda con todo lo suyo (precios y lo cobrado). */
+export const adoptarCuota = (c: Cobro): Cobro => ({ ...c, origen: 'plan', refId: null });
 
 /** ¿Con lo nuevo pagaría lo mismo que ahora? (otro plan con el mismo precio, ya no se le cobraba…) */
 export const pagaLoMismo = (c: CambioCuota) => !!c.cobro && c.actual === conIva(c.nueva, c.ivaActual);
@@ -742,10 +829,15 @@ export function cuotaNueva(cliente: Cliente): Cobro {
   };
 }
 
-/** La cuota del cliente después de decidir. Se apunta lo visto para no volver a preguntar. */
-export function aplicarDecision(cambio: CambioCuota, decision: DecisionCuota): Cobro {
-  let c = cambio.cobro ?? cuotaNueva(cambio.cliente);
-  if (decision.tipo !== 'mantener') c = cambiarCuota(c, decision.desde, cuotaDecidida(cambio, decision), decision.iva);
+/**
+ * La cuota del cliente después de decidir. Se apunta lo visto para no volver
+ * a preguntar. Con `adoptado`, ese cobro mensual suyo pasa a ser la cuota (y
+ * la vacía que hubiera sobra: hay que borrarla).
+ */
+export function aplicarDecision(cambio: CambioCuota, decision: DecisionCuota, adoptado: Cobro | null = null): Cobro {
+  let c = adoptado ? adoptarCuota(adoptado) : (cambio.cobro ?? cuotaNueva(cambio.cliente));
+  if (decision.tipo === 'nada') c = cambiarCuota(c, decision.desde, 0, 0);
+  else if (decision.tipo !== 'mantener') c = cambiarCuota(c, decision.desde, cuotaDecidida(cambio, decision), decision.iva);
   return { ...c, planVisto: cambio.visto };
 }
 
@@ -767,6 +859,8 @@ export function resolverCobros(cobros: Cobro[], proyecto: (id: Id) => DatosProye
   const vivos: Cobro[] = [];
   const presupuestos: Cobro[] = [];
   for (const c of cobros) {
+    // Las cuotas vacías solo recuerdan una decisión: no se enseñan.
+    if (esMarcador(c)) continue;
     const p = c.origen === 'proyecto' && c.refId ? proyecto(c.refId) : undefined;
     if (!p) {
       vivos.push(c);
@@ -835,9 +929,15 @@ export function mesesTrimestre(t: Trimestre): { desde: Mes; hasta: Mes } {
   return { desde: m(primero), hasta: m(primero + 2) };
 }
 
-/** Hasta cuándo se puede pagar el IVA de un trimestre (modelo 303): el 20 del mes siguiente, y el del cuarto, el 30 de enero. */
+/**
+ * Hasta cuándo se puede pagar el IVA de un trimestre (modelo 303): hasta el
+ * 20 del mes siguiente, y el del cuarto, hasta el 30 de enero. Si ese día cae
+ * en sábado o domingo, el plazo acaba el lunes.
+ */
 export function limiteTrimestre(t: Trimestre): FechaISO {
-  return t.n === 4 ? `${t.anio + 1}-01-30` : `${t.anio}-${String(t.n * 3 + 1).padStart(2, '0')}-20`;
+  let f = t.n === 4 ? `${t.anio + 1}-01-30` : `${t.anio}-${String(t.n * 3 + 1).padStart(2, '0')}-20`;
+  while (diaSemana(f) >= 5) f = sumarDias(f, 1);
+  return f;
 }
 
 export interface IvaTrimestre {
@@ -847,40 +947,66 @@ export interface IvaTrimestre {
   base: number;
   /** Del IVA, lo de plazos que aún no tienen la factura marcada (solo al facturar). */
   sinFactura: number;
+  /** Del IVA, lo que los clientes aún no han pagado: se paga igual a Hacienda, así que hay que adelantarlo. */
+  sinCobrar: number;
   /** Cuántos plazos o cuotas con IVA cuentan. */
   plazos: number;
 }
 
 /**
- * El IVA de un trimestre. Lo normal: el de lo que vence en esos meses (cada
- * cuota en su mes, se haya cobrado o no). Con criterio de caja: el de lo que
- * ha llegado en esos meses. Solo cuenta lo que lleva IVA.
+ * El IVA de un trimestre, como se declara:
+ * - Lo normal: cada plazo o cuota cuenta en su fecha (cuando se puede
+ *   cobrar), se haya cobrado o no. Lo que se cobró antes de esa fecha (un
+ *   adelanto) cuenta cuando se cobró.
+ * - Con criterio de caja: cuenta lo que se cobra, cuando se cobra; lo que el
+ *   31 de diciembre del año siguiente aún no se ha cobrado, cuenta ese día.
+ * Los presupuestos sin aceptar solo cuentan por lo que ya se haya cobrado.
+ * Solo cuenta lo que lleva IVA, y lo pagado de más no cuenta.
  */
-export function ivaDelTrimestre(cobros: Cobro[], t: Trimestre, criterioCaja: boolean): IvaTrimestre {
+export function ivaDelTrimestre(cobros: Cobro[], t: Trimestre, criterioCaja: boolean, presupuestos: Cobro[] = []): IvaTrimestre {
   const { desde, hasta } = mesesTrimestre(t);
-  const res: IvaTrimestre = { iva: 0, base: 0, sinFactura: 0, plazos: 0 };
+  const res: IvaTrimestre = { iva: 0, base: 0, sinFactura: 0, sinCobrar: 0, plazos: 0 };
   const dentro = (f: FechaISO) => {
     const m = mesDeFecha(f);
     return m >= desde && m <= hasta;
   };
-  for (const c of cobros) {
-    for (const p of plazosDe(c, hasta)) {
-      if (p.iva <= 0 || p.importe <= 0) continue;
-      const ivaPlazo = ivaDentro(p.importe, p.iva);
-      if (criterioCaja) {
-        const llegado = p.pagos.filter((x) => dentro(x.fecha)).reduce((n, x) => n + x.importe, 0);
-        if (!llegado) continue;
-        const iva = Math.round((Math.min(llegado, p.importe) * ivaPlazo) / p.importe);
-        res.iva += iva;
-        res.base += Math.min(llegado, p.importe) - iva;
-        res.plazos++;
-      } else if (dentro(p.fecha)) {
-        res.iva += ivaPlazo;
-        res.base += p.importe - ivaPlazo;
-        if (!p.facturado) res.sinFactura += ivaPlazo;
-        res.plazos++;
+  // Los pagos pueden adelantar cuotas hasta dos años.
+  const horizonte = sumarMeses(hasta, MESES_ADELANTO);
+  const contar = (p: Plazo, presupuesto: boolean) => {
+    if (p.iva <= 0 || p.importe <= 0) return;
+    const cubierto = cubiertoPorPagos(p);
+    const ivas = ivaDePagos(p);
+    const ivaPlazo = ivaDentro(p.importe, p.iva);
+    const ivaCobrado = ivas.reduce((n, x) => n + x, 0);
+    let iva = 0;
+    let total = 0;
+    // Lo que se cobra antes de que cuente lo demás (con caja, hasta el tope; si no, antes de su fecha).
+    const tope = criterioCaja ? `${Number(p.fecha.slice(0, 4)) + 1}-12-31` : p.fecha;
+    let ivaAntes = 0;
+    let totalAntes = 0;
+    p.pagos.forEach((x, i) => {
+      const cuentaAlCobrar = presupuesto || (criterioCaja ? x.fecha <= tope : x.fecha < tope);
+      if (!cuentaAlCobrar) return;
+      ivaAntes += ivas[i];
+      totalAntes += cubierto[i];
+      if (dentro(x.fecha)) {
+        iva += ivas[i];
+        total += cubierto[i];
       }
+    });
+    // El resto cuenta de golpe: en su fecha o, con caja, el último día.
+    if (!presupuesto && dentro(tope) && totalAntes < p.importe) {
+      iva += ivaPlazo - ivaAntes;
+      total += p.importe - totalAntes;
+      res.sinCobrar += ivaPlazo - ivaCobrado;
     }
-  }
+    if (total <= 0) return;
+    res.iva += iva;
+    res.base += total - iva;
+    if (!criterioCaja && !p.facturado) res.sinFactura += iva;
+    res.plazos++;
+  };
+  for (const c of cobros) for (const p of plazosDe(c, horizonte)) contar(p, false);
+  for (const c of presupuestos) for (const p of plazosDe(c, horizonte)) contar(p, true);
   return res;
 }
